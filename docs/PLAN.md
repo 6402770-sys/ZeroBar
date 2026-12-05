@@ -16,7 +16,7 @@ Flujo /savvy-flow: el orquestador planifica, diseÃ±a y revisa; los workers sav
 |---|---|---|---|---|
 | T1 | Scaffold | light | â€” | pendiente |
 | T2a | Spike ManagedShell | heavy | T1 | hecho |
-| T2b | Spike de render de bordes | heavy | T1 | pendiente |
+| T2b | Spike de render de bordes | heavy | T1 | hecho |
 | T3 | Core: settings, tema, geometrÃ­a | careful | T1 | pendiente |
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | pendiente |
 | T5 | Ventana de la barra y bordes dinÃ¡micos | careful | T2b, T3, T4 | pendiente |
@@ -101,3 +101,10 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   CsWin32. `ShellLogger.Severity = Warning`. El `trayMonitor` de 100 ms de `TrayService` (privado, ~0,1 % de un núcleo)
   se acepta en el MVP; fork mínimo del paquete después si hace falta CPU 0 estricto. En pantalla completa la barra baja
   del orden Z en vez de ocultarse. La licencia de ManagedShell es Apache-2.0: conservar su aviso (README/Acerca de).
+- 2026-12-05 (T2b, `docs/SPIKE-render.md` §Técnica elegida): híbrido. Ventana frontal única no layered (frame DWM
+  extendido, fondo transparente, esquinas DONOTROUND) que dibuja las islas como `Border` con `CornerRadius` y una
+  región de ventana para que los clics pasen entre islas. Solo con Acrílico/Mica, una ventana trasera dueña de la
+  frontal con clip redondeado de composición + `HostBackdropBrush`/fondo de pantalla difuminado, tinte y contorno.
+  `ACCENT_ENABLE_HOSTBACKDROP` es API no documentada: si falla, volver a Sólido y avisar. Registro AppBar **propio**
+  con CsWin32 (no `AppBarWindow`) para soportar "Reservar el margen = no". Tinte de Acrílico en claro: `#F3F3F3` al 70 %
+  (oscuro: `#1C1E24` al 70 %).

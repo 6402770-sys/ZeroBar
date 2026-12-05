@@ -1,0 +1,64 @@
+{
+  "tech": "a2",
+  "showMs": 20.052,
+  "aa": {
+    "light_r4": {
+      "intermediate": 5,
+      "contrast": 198
+    },
+    "light_r12": {
+      "intermediate": 18,
+      "contrast": 198
+    },
+    "light_r24": {
+      "intermediate": 40,
+      "contrast": 198
+    },
+    "dark_r4": {
+      "intermediate": 0,
+      "contrast": 15
+    },
+    "dark_r12": {
+      "intermediate": 0,
+      "contrast": 15
+    },
+    "dark_r24": {
+      "intermediate": 0,
+      "contrast": 15
+    }
+  },
+  "hit": {
+    "huecoEntreIslas": "fondo",
+    "margenArriba": "fondo",
+    "dentroIsla": "barra",
+    "esquinaFuera(1,1)": "barra",
+    "bordeCentralSup": "barra"
+  },
+  "idle": {
+    "seconds": 60.0007187,
+    "cyclesPerSec": 622808.8564545811,
+    "pctOneCore@4.69GHz": 0.013276675686518464,
+    "cpuMs": 15.625,
+    "dwmCyclesPerSec": -1,
+    "dwmPctOneCore": -1
+  },
+  "privateMB": 59.015625,
+  "workingSetMB": 107.484375,
+  "anim": {
+    "seconds": 30.0007242,
+    "cyclesPerSec": 76006688.89852999,
+    "pctOneCore@4.69GHz": 1.6202662310494564,
+    "cpuMs": 546.875,
+    "dwmCyclesPerSec": -1,
+    "dwmPctOneCore": -1
+  },
+  "privateMBAfterAnim": 62.4453125,
+  "workingSetMBAfterAnim": 111.41015625,
+  "frames": {
+    "count": 411,
+    "meanMs": 9.480471532846684,
+    "maxMs": 24.391,
+    "over25ms(60Hz perdido)": 0,
+    "framesPorAnimacion": 27.4
+  }
+}
