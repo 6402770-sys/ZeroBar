@@ -44,6 +44,12 @@ public static class NativeWindow
         return new PixelRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
     }
 
+    /// <summary>
+    /// Pone la ventana en primer plano (<c>SetForegroundWindow</c>) aunque sea <c>WS_EX_NOACTIVATE</c>: antes de abrir un menú propio, para
+    /// que reciba el teclado y se cierre con un clic afuera. Windows lo permite porque el último input (el clic) fue para este proceso.
+    /// </summary>
+    public static bool BringToForeground(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
+
     /// <summary>Posición del cursor en píxeles físicos de pantalla (<c>GetCursorPos</c>); null si no se pudo leer.</summary>
     public static (int X, int Y)? CursorPosition() =>
         PInvoke.GetCursorPos(out System.Drawing.Point p) ? (p.X, p.Y) : null;

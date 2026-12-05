@@ -59,6 +59,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Nada.
 
 ## Próximo paso
-- T6–T10 (widgets reales, medium). Sin verificar de T5c: el menú abierto reteniendo la barra (clic derecho real del usuario) y el hook de
-  ubicación de la ventana en primer plano (maximizar/arrastrar la ventana activa).
+- T6–T10 (widgets reales, medium). Un widget con menú o popup propio tiene que hacer lo mismo que el menú del área vacía: llamar a
+  `NativeWindow.BringToForeground` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y retener el auto-ocultar mientras
+  está abierto (`AutoHideController.SetHeld`).
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

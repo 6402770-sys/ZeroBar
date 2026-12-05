@@ -192,7 +192,12 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   minimizándolas (vuelve) y con una ventana de prueba: show/hide, minimizar/restaurar, terminando 10 px arriba de la banda (no toca), proceso
   cerrado; vuelta a Never; `--quit` con `WhenTouched` activo. CPU en reposo con `WhenTouched` + Acrílico: 0 ms en 15 s.
   Observado: al pasar entre Never y auto-ocultar cambia el área de trabajo y el Explorador vuelve a mostrar su barra 3 veces
-  (el re-ocultado de T4 lo corrige; queda lejos del límite de 10 en 5 s). Sin verificar en vivo: el menú abierto que retiene
-  la barra (hace falta un clic derecho real), el hook de ubicación del proceso en primer plano (maximizar o arrastrar la
-  ventana activa; no se le robó el foco al usuario), DPI ≠ 100 % y multi-monitor. Limitación conocida: una ventana que no
+  (el re-ocultado de T4 lo corrige; queda lejos del límite de 10 en 5 s). Probado a mano por el usuario: el menú abierto
+  retiene la barra en `Always` y al cerrarlo se oculta; `WhenTouched` con la ventana activa (restaurar Chrome la muestra,
+  arrastrarlo sobre la barra la oculta y la vuelve a mostrar en vivo, maximizarlo la oculta). En esa prueba apareció un bug de
+  T5a: el menú del área vacía no se cerraba con Esc ni con un clic afuera porque la barra (`WS_EX_NOACTIVATE`) nunca está en
+  primer plano y la captura del mouse de un hilo que no es el del primer plano no ve clics en otras ventanas. Corregido como
+  con `TrackPopupMenu` en la bandeja: `NativeWindow.BringToForeground` (`SetForegroundWindow`) antes de abrir el menú; si se
+  cierra con Esc, el foco queda en la barra (igual que la nativa). Verificado por el usuario (Esc y clic afuera). Sin
+  verificar: DPI ≠ 100 % y multi-monitor. Limitación conocida: una ventana que no
   está en primer plano y otra app la mueve por código no se detecta hasta el próximo evento.

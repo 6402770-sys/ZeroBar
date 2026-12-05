@@ -98,6 +98,9 @@ public sealed class BarController
     {
         if (e.Handled) return; // un widget con su propio menú lo marcó
         e.Handled = true;
+        // La barra es WS_EX_NOACTIVATE y nunca queda en primer plano: sin esto el menú no recibe Esc ni se entera de un clic afuera
+        // (la captura del mouse solo ve clics en otras ventanas si su hilo es el del primer plano). Como con TrackPopupMenu en la bandeja.
+        NativeWindow.BringToForeground(_window.Handle);
         _menu.Show(_window.InputRoot);
     }
 
