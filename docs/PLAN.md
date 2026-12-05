@@ -21,7 +21,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | hecho |
 | T5a | Ventana de la barra: Sólido, modos, región, animación | careful | T2b, T3, T4 | hecho |
 | T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | hecho |
-| T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | pendiente |
+| T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | hecho |
 | T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
 | T8 | Widget de bandeja | medium | T5 | pendiente |
@@ -164,3 +164,35 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   Islas con animación en composición (contorno y desenfoque se mueven juntos), cambio en vivo Sólido ↔ Acrílico ↔ Mica,
   orden Z al subir la barra y en pantalla completa, crash simulado con Acrílico activo. Sin verificar: DPI ≠ 100 % y
   multi-monitor, `EnableTransparency` = 0.
+- 2026-12-05 (T5c): auto-ocultar sin mover ventanas. `Bar/AutoHideController` desliza el contenido (RenderTransform de la raíz
+  de WPF + `BackdropCompositor.Slide`, Offset de la raíz de composición) el alto entero de la ventana hacia el borde, 150 ms
+  ease-out (0 sin animaciones), y la región de **las dos ventanas** (la aplica `BarController`, que ya la copiaba a la de fondo)
+  pasa por fases (`AutoHidePolicy.RegionFor`): oculta = franja de 2 px pegada al borde; deslizando = la ventana entera (para no
+  recortar el movimiento); visible por auto-ocultar (`Always`, o `WhenTouched` con algo tocándola) = la ventana entera, así
+  "salir" es salir de la banda y no de una isla (con `Always` los huecos entre islas no dejan pasar clics mientras se ve, como
+  la nativa); si no, la del layout. Como nada se mueve ni cambia de orden Z, `NativeWindow.PlaceBehind` y el seguimiento desde
+  `WM_WINDOWPOSCHANGED` no se tocan; oculta, la composición queda con `IsVisible = false`.
+  Mouse: `WM_MOUSEMOVE` en la franja muestra; `WM_MOUSELEAVE` (`TrackMouseEvent`) arranca una gracia de un tiro de 400 ms
+  (`DispatcherTimer` que se detiene al vencer; no es permanente) y después oculta. El menú del área vacía la mantiene visible
+  mientras está abierto (al cerrarse se mira una vez `GetCursorPos`). Al cambiar de modo también se lee una vez el cursor.
+  `WhenTouched` (`Platform/Shell/WindowTouchWatcher`): `SetWinEventHook` fuera de contexto con `SKIPOWNPROCESS` para foreground,
+  fin de mover/redimensionar, minimizar/restaurar, show/hide y cloak/uncloak (filtrados a ventanas de nivel superior; un
+  hide/cloak/minimizar solo cuenta si la ventana estaba tocando, porque puede estar destruida), más
+  `EVENT_OBJECT_LOCATIONCHANGE` solo del proceso en primer plano (se re-engancha en cada cambio de foreground). Cada evento
+  relevante pide un `EnumWindows`, uno por tanda. Los hooks existen solo en `WhenTouched`. "Tocar" (`AutoHidePolicy.Touches`):
+  rect visible (DWM `EXTENDED_FRAME_BOUNDS`) que pisa la banda de la ventana de la barra, en ancho limitada a las superficies +
+  el margen al borde; no cuentan ventanas propias, del shell (Progman, WorkerW, Shell_TrayWnd), minimizadas, cloaked,
+  herramienta, sin activar, transparentes al clic ni siempre visibles (Inicio, menús, overlays). Reservado = 0 con auto-ocultar
+  (T3): `ShellHost` hace un `ABM_SETPOS` de alto 0 y el área de trabajo queda entera; sin cambios en `ShellHost`. Apagado
+  limpio: paso nuevo "detener el auto-ocultar" (suelta los hooks).
+  Verificado en vivo (2560×1440 al 100 %, cursor con `SetCursorPos`, sin `SendInput`): Sólido y Acrílico × abajo y arriba ×
+  Never/Always/WhenTouched con cambio en vivo de `settings.json` (área de trabajo 0,0,2560,1380 / 0,60,2560,1440 con Never y
+  pantalla entera con auto-ocultar; las dos ventanas con la misma región y juntas en el orden Z); cuadros de la animación al
+  mostrar y ocultar (el desenfoque y el contenido se deslizan juntos); `WhenTouched` con ventanas reales maximizadas (se oculta),
+  minimizándolas (vuelve) y con una ventana de prueba: show/hide, minimizar/restaurar, terminando 10 px arriba de la banda (no toca), proceso
+  cerrado; vuelta a Never; `--quit` con `WhenTouched` activo. CPU en reposo con `WhenTouched` + Acrílico: 0 ms en 15 s.
+  Observado: al pasar entre Never y auto-ocultar cambia el área de trabajo y el Explorador vuelve a mostrar su barra 3 veces
+  (el re-ocultado de T4 lo corrige; queda lejos del límite de 10 en 5 s). Sin verificar en vivo: el menú abierto que retiene
+  la barra (hace falta un clic derecho real), el hook de ubicación del proceso en primer plano (maximizar o arrastrar la
+  ventana activa; no se le robó el foco al usuario), DPI ≠ 100 % y multi-monitor. Limitación conocida: una ventana que no
+  está en primer plano y otra app la mueve por código no se detecta hasta el próximo evento.

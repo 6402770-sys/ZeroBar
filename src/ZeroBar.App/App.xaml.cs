@@ -148,6 +148,7 @@ public partial class App : Application
         [
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
+            ("detener el auto-ocultar", () => _bar?.StopAutoHide()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña
             ("cerrar la ventana", () => _window?.CloseForShutdown()),

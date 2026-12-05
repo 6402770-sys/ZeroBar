@@ -44,10 +44,21 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   descartables): orden Z con dueña/poseída y la composición en una ventana WPF fuera de pantalla (crea, anima, cambia de tipo y se libera sin errores).
 - Para probar Acrílico/Mica en vivo: `%LOCALAPPDATA%\Zero\theme.json` con `"backdrop": "Acrylic"` o `"Mica"` (se recarga solo). Borrarlo al
   terminar. Para juzgar el desenfoque hace falta algo colorido debajo de la barra (Mica desenfoca el fondo de pantalla, no las ventanas).
+- T5c auto-ocultar (commit "T5c: …", verificado en vivo; mecanismo y lista en PLAN §Decisiones T5c): Core `Geometry/AutoHidePolicy`
+  (cuándo ocultar, región por fase, franja de 2 px, desplazamiento, zona y "tocar"; 253 tests); Platform `Shell/WindowTouchWatcher`
+  (hooks de eventos acotados, solo en `WhenTouched`), `NativeWindow.CursorPosition/TrackMouseLeave`, `ShellMessages.ClassifyPointer`,
+  `BackdropCompositor.Slide/SetVisible`; App `Bar/AutoHideController` (las ventanas no se mueven: se desliza el contenido de WPF y la
+  composición, y la región de las dos ventanas pasa a la franja del borde), `BarController` enruta la región por él, `BarContextMenu.OpenChanged`
+  retiene la barra, paso "detener el auto-ocultar" en el apagado limpio.
+- Para probar auto-ocultar en vivo: `"autoHide": "Always"` o `"WhenTouched"` en `appearance` de `settings.json`; mover el cursor con
+  `SetCursorPos` al borde (no es SendInput) y leer la región con `GetWindowRgnBox` (oculta = franja de 2 px). En `WhenTouched` las ventanas
+  maximizadas del usuario la ocultan siempre: para ver "nada toca" hay que minimizarlas sin activar (`ShowWindow` 7 y después 4, que las
+  devuelve maximizadas sin cambiar el foco), con permiso del usuario.
 
 ## En curso
 - Nada.
 
 ## Próximo paso
-- T5c (careful): auto-ocultar `Always` / `WhenTouched` (SPEC §Bordes dinámicos; con dos ventanas en Acrílico/Mica, ocultar las dos).
+- T6–T10 (widgets reales, medium). Sin verificar de T5c: el menú abierto reteniendo la barra (clic derecho real del usuario) y el hook de
+  ubicación de la ventana en primer plano (maximizar/arrastrar la ventana activa).
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

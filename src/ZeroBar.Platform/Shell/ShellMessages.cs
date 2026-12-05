@@ -3,6 +3,9 @@ using Windows.Win32;
 
 namespace ZeroBar.Platform.Shell;
 
+/// <summary>Mensajes del mouse que le importan al auto-ocultar.</summary>
+public enum PointerMessage { None, Move, Leave }
+
 public enum ShellMessage
 {
     None,
@@ -35,6 +38,12 @@ public static class ShellMessages
         if (message == PInvoke.WM_SYSCOMMAND && ((uint)wParam & 0xFFF0) == PInvoke.SC_MINIMIZE) return ShellMessage.MinimizeRequested;
         return ShellMessage.None;
     }
+
+    /// <summary><c>WM_MOUSEMOVE</c> → <see cref="PointerMessage.Move"/>; <c>WM_MOUSELEAVE</c> → <see cref="PointerMessage.Leave"/>.</summary>
+    public static PointerMessage ClassifyPointer(uint message) =>
+        message == PInvoke.WM_MOUSEMOVE ? PointerMessage.Move
+        : message == PInvoke.WM_MOUSELEAVE ? PointerMessage.Leave
+        : PointerMessage.None;
 
     /// <summary>
     /// <c>WM_SETTINGCHANGE</c> con lParam <c>"ImmersiveColorSet"</c>: cambió el tema claro/oscuro o el acento de Windows.

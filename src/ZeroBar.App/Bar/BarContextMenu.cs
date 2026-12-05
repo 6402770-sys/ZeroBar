@@ -16,6 +16,9 @@ public sealed class BarContextMenu(Action openSettings, Action restoreTaskbar)
 {
     private ContextMenu? _menu;
 
+    /// <summary>El menú se abrió (true) o se cerró (false): el auto-ocultar no esconde la barra con el menú abierto.</summary>
+    public event Action<bool>? OpenChanged;
+
     public void Show(FrameworkElement target)
     {
         _menu ??= Build();
@@ -28,6 +31,8 @@ public sealed class BarContextMenu(Action openSettings, Action restoreTaskbar)
     {
         // FontFamily/FontSize explícitos: no heredar nada de la barra.
         var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14 };
+        menu.Opened += (_, _) => OpenChanged?.Invoke(true);
+        menu.Closed += (_, _) => OpenChanged?.Invoke(false);
         menu.Items.Add(Item(L.T("Configuración de ZeroBar", "ZeroBar settings"), openSettings));
         menu.Items.Add(Item(L.T("Administrador de tareas", "Task Manager"), OpenTaskManager));
         menu.Items.Add(new Separator());

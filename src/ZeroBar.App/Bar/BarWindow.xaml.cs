@@ -41,6 +41,9 @@ public partial class BarWindow : Window
     /// <summary>Windows cambió el tema claro/oscuro o el acento (<c>WM_SETTINGCHANGE "ImmersiveColorSet"</c>).</summary>
     public event Action? SystemColorsChanged;
 
+    /// <summary><c>WM_MOUSEMOVE</c> / <c>WM_MOUSELEAVE</c> de la ventana (para el auto-ocultar; no se marcan como manejados).</summary>
+    public event Action<PointerMessage>? Pointer;
+
     /// <summary>
     /// La ventana cambió de lugar, de tamaño o de orden Z (<c>WM_WINDOWPOSCHANGED</c>; el argumento dice si cambió el orden Z). La
     /// <see cref="BackdropWindow"/> la sigue desde acá (rect y justo debajo en el orden Z).
@@ -76,7 +79,9 @@ public partial class BarWindow : Window
 
     private nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (ShellMessages.IsColorSetChange((uint)msg, lParam)) SystemColorsChanged?.Invoke();
+        PointerMessage pointer = ShellMessages.ClassifyPointer((uint)msg);
+        if (pointer != PointerMessage.None) Pointer?.Invoke(pointer);
+        else if (ShellMessages.IsColorSetChange((uint)msg, lParam)) SystemColorsChanged?.Invoke();
         else if (ShellMessages.IsWindowPosChanged((uint)msg, lParam, out bool zOrderChanged)) PositionChanged?.Invoke(zOrderChanged);
         return 0;
     }

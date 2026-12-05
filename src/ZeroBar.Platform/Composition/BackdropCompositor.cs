@@ -181,6 +181,33 @@ public sealed class BackdropCompositor : IDisposable
         s.Dispose();
     }
 
+    /// <summary>
+    /// Auto-ocultar (T5c): desliza todas las superficies juntas en vertical hasta <paramref name="offsetY"/> px (Offset de la raíz; 0 =
+    /// visible) con la misma curva que WPF, o de golpe con duración 0. Independiente de las animaciones de cada superficie.
+    /// </summary>
+    public void Slide(int offsetY, int durationMs)
+    {
+        if (_disposed) return;
+        var to = new Vector3(0, offsetY, 0);
+        if (durationMs <= 0)
+        {
+            _root.StopAnimation("Offset");
+            _root.Offset = to;
+            return;
+        }
+        var offset = _compositor.CreateVector3KeyFrameAnimation();
+        offset.InsertKeyFrame(1f, to, _ease);
+        offset.Duration = TimeSpan.FromMilliseconds(durationMs);
+        _root.StartAnimation("Offset", offset);
+    }
+
+    /// <summary>Muestra u oculta todo el árbol (oculta del todo, DWM no compone el desenfoque de algo que ya salió de la ventana).</summary>
+    public void SetVisible(bool visible)
+    {
+        if (_disposed) return;
+        _root.IsVisible = visible;
+    }
+
     /// <summary>Quita todas las superficies cuya clave no esté en <paramref name="keep"/> (las que terminaron de desvanecerse).</summary>
     public void Prune(IReadOnlyCollection<int> keep)
     {

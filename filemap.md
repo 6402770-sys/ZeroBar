@@ -22,6 +22,7 @@ src/ZeroBar.Core/Theme/ZeroTheme.cs — tema compartido Zero (modo, acento, fond
 src/ZeroBar.Core/Geometry/BarGeometry.cs — geometría pura: ventana, rect reservado, superficies, regiones de hit-test, slots de zona, MaxZoneWidth
 src/ZeroBar.Core/Geometry/RegionPlan.cs — qué región de ventana aplicar al empezar y al terminar un cambio (unión durante la animación)
 src/ZeroBar.Core/Geometry/SurfaceTransitions.cs — qué hace cada superficie al cambiar el layout (Snap/Resize/Appear/Disappear) y duración de 150 ms
+src/ZeroBar.Core/Geometry/AutoHidePolicy.cs — auto-ocultar puro (T5c): cuándo ocultar, región por fase (layout/ventana/franja de 2 px), desplazamiento al borde, zona y qué ventana "toca" la barra
 src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, alfa por porcentaje)
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
 src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
@@ -39,6 +40,7 @@ src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
 src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
 src/ZeroBar.Platform/Shell/AppBarRegistration.cs — AppBar propio (ABM_NEW/QUERYPOS/SETPOS/REMOVE) con el rect reservado
 src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVENT_OBJECT_SHOW con límite de frecuencia
+src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T5c): hooks de eventos acotados + EnumWindows por tanda; avisa si alguna ventana toca la barra
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
 src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema (CsWin32)
@@ -56,6 +58,7 @@ src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranq
 src/ZeroBar.App/App.xaml.cs — arranque, caminos de salida (limpio, excepciones, fin de sesión) y pipe de control
 src/ZeroBar.App/Bar/BarWindow.xaml(.cs) — ventana definitiva de la barra (T5a): WPF sin AllowsTransparency + vidrio de DWM, dos capas (superficies y contenido), hook de ImmersiveColorSet; evento PositionChanged (WM_WINDOWPOSCHANGED)
 src/ZeroBar.App/Bar/BackdropWindow.cs — ventana de atrás con Acrílico/Mica (T5b): Window de WPF vacío, dueña de la barra, sigue su rect y orden Z, misma región
+src/ZeroBar.App/Bar/AutoHideController.cs — auto-ocultar (T5c): desliza el contenido de WPF y la composición hacia el borde, región por fase, mouse (franja + WM_MOUSELEAVE con gracia), menú que la retiene, WhenTouched
 src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y animación de ancho desde ajustes + tema + anchos medidos; menú del área vacía; elige el fondo efectivo y crea/destruye la BackdropWindow, y le pasa los mismos cambios de superficie a la composición
 src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorno y relleno) y SurfaceKeys
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
@@ -74,7 +77,7 @@ src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumen
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

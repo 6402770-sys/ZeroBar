@@ -37,7 +37,9 @@ public sealed class BarController
     private BarLayout? _layout;
     private AppearanceSettings? _appearance;
     private int _builtHeight = -1;
-    private IReadOnlyList<HitRegion> _region = [];
+    private readonly AutoHideController _autoHide;
+    private IReadOnlyList<HitRegion> _desired = []; // la región que pide el layout (antes del auto-ocultar)
+    private IReadOnlyList<HitRegion> _region = [];  // la aplicada de verdad
     private bool _regionSet;
     private IReadOnlyList<HitRegion>? _endRegion;
     private bool _queued;
@@ -59,6 +61,8 @@ public sealed class BarController
         _theme = theme;
         _monitor = monitor;
         _menu = new BarContextMenu(openSettings, restoreTaskbar);
+        _autoHide = new AutoHideController(window, () => ApplyRegion(_desired));
+        _menu.OpenChanged += _autoHide.SetHeld;
 
         foreach (BarZone zone in new[] { BarZone.Left, BarZone.Center, BarZone.Right })
         {
@@ -137,7 +141,11 @@ public sealed class BarController
         foreach (var change in changes) ApplyChange(change, paint, scale, duration, token, composition);
         PlaceContent(layout, scale);
 
-        var plan = RegionPlan.Create(_region, layout.HitRegions, animated || wasAnimating);
+        // Auto-ocultar: la composición vigente arranca en la posición actual; después, modo, borde y zona nuevos (puede deslizar).
+        _autoHide.SetComposition(_backdrop?.Compositor);
+        _autoHide.Update(layout, a, scale);
+
+        var plan = RegionPlan.Create(_desired, layout.HitRegions, animated || wasAnimating);
         ApplyRegion(plan.Start);
         _endRegion = plan.End;
 
@@ -364,8 +372,14 @@ public sealed class BarController
 
     // ---- Región ----
 
-    private void ApplyRegion(IReadOnlyList<HitRegion> regions)
+    /// <summary>
+    /// Pide la región <paramref name="desired"/> del layout; lo que se aplica (a la barra y a la ventana de fondo) es lo que diga el
+    /// auto-ocultar (<see cref="AutoHideController.Region"/>): la misma, la ventana entera o la franja del borde.
+    /// </summary>
+    private void ApplyRegion(IReadOnlyList<HitRegion> desired)
     {
+        _desired = desired;
+        IReadOnlyList<HitRegion> regions = _autoHide.Region(desired);
         if (_regionSet && _region.SequenceEqual(regions)) return;
         try
         {
@@ -458,6 +472,10 @@ public sealed class BarController
     public void CloseBackdrop()
     {
         _shutdown = true;
+        _autoHide.SetComposition(null);
         ReleaseBackdrop();
     }
+
+    /// <summary>Apagado limpio: suelta los hooks del auto-ocultar (<c>WhenTouched</c>) y su gracia. Idempotente.</summary>
+    public void StopAutoHide() => _autoHide.Stop();
 }

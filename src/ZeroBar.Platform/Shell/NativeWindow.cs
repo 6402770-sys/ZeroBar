@@ -1,5 +1,6 @@
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 using ZeroBar.Core.Geometry;
 
@@ -41,6 +42,25 @@ public static class NativeWindow
     {
         if (!PInvoke.GetWindowRect(new HWND(hwnd), out RECT r)) throw new InvalidOperationException("GetWindowRect falló");
         return new PixelRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    }
+
+    /// <summary>Posición del cursor en píxeles físicos de pantalla (<c>GetCursorPos</c>); null si no se pudo leer.</summary>
+    public static (int X, int Y)? CursorPosition() =>
+        PInvoke.GetCursorPos(out System.Drawing.Point p) ? (p.X, p.Y) : null;
+
+    /// <summary>
+    /// Pide <c>WM_MOUSELEAVE</c> para cuando el mouse salga de la ventana (o de su región): <c>TrackMouseEvent(TME_LEAVE)</c>. Hay que
+    /// volver a pedirlo después de cada <c>WM_MOUSELEAVE</c>.
+    /// </summary>
+    public static unsafe bool TrackMouseLeave(nint hwnd)
+    {
+        var track = new TRACKMOUSEEVENT
+        {
+            cbSize = (uint)sizeof(TRACKMOUSEEVENT),
+            dwFlags = TRACKMOUSEEVENT_FLAGS.TME_LEAVE,
+            hwndTrack = new HWND(hwnd),
+        };
+        return PInvoke.TrackMouseEvent(ref track);
     }
 
     /// <summary>
