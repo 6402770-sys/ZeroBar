@@ -31,11 +31,17 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   `Shell/ControlPipe.cs`, `Shell/CrashSimulator.cs` y la ventana provisoria `MainWindow`. 149 tests, Debug/Release sin
   warnings. Verificado en vivo (lista y decisiones en PLAN §Decisiones T4). Log: `%LOCALAPPDATA%\ZeroBar\zerobar.log`.
 
+- T5a ventana de la barra (commit "T5a: …"): `Bar/` (BarWindow, BarController, SurfaceView, ZonePanel, BarContextMenu),
+  `Widgets/` (contrato `WidgetView` + rellenos), `Theming/`, `Live/ConfigWatcher`; Core `RegionPlan`, `SurfaceTransitions`,
+  `BarPalette`; Platform `Glass`, `WindowRegion`. 196 tests. Verificado en vivo (PLAN §Decisiones T5a).
+- Para probar modos en vivo: escribir `%LOCALAPPDATA%\ZeroBar\settings.json` (camelCase, p. ej.
+  `{"version":1,"appearance":{"mode":"Islands"}}`) con ZeroBar corriendo; se recarga solo. Borrarlo al terminar.
+
 ## En curso
 - Nada.
 
 ## Próximo paso
-- T5 (careful): ventana de la barra según `docs/SPIKE-render.md` §Técnica elegida, que reemplaza a la `MainWindow`
-  provisoria. `ShellHost` recibe un hwnd y no depende del XAML; la toma de control corre en `Loaded` + `ContextIdle`.
-  Región = unión de `BarLayout.HitRegions`; durante una animación, la unión de la vieja y la nueva.
+- Verificar el menú del área vacía con un clic derecho real (no se pudo simular).
+- T5b (careful): `BackdropWindow` de Acrílico/Mica (`docs/SPIKE-render.md` §Técnica elegida, punto 4 y §Fondos);
+  hoy Acrylic/Mica se dibujan como Sólido y se loguea "pendiente de T5b". Después T5c (auto-ocultar).
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

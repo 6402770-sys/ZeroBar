@@ -1,0 +1,353 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using ZeroBar.App.Shell;
+using ZeroBar.App.Theming;
+using ZeroBar.App.Widgets;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Settings;
+using ZeroBar.Core.Theme;
+using ZeroBar.Platform.Shell;
+
+namespace ZeroBar.App.Bar;
+
+/// <summary>
+/// Arma lo que se ve en <see cref="BarWindow"/> a partir de los ajustes, el tema y el ancho medido de las zonas: superficies,
+/// contenido, región y animación de ancho (SPEC §Bordes dinámicos, docs/SPIKE-render.md). Toda la geometría sale de
+/// <see cref="BarGeometry"/>; las decisiones puras (qué superficie se anima, qué región aplicar) son de Core
+/// (<see cref="SurfaceTransitions"/>, <see cref="RegionPlan"/>). No mueve la ventana: eso es de <see cref="ShellHost"/>, que avisa
+/// con <see cref="ShellHost.LayoutApplied"/>. Hilo de UI. Recalcula a lo sumo una vez por tanda (flag + prioridad Background).
+/// </summary>
+public sealed class BarController
+{
+    private readonly BarWindow _window;
+    private readonly ShellHost _host;
+    private readonly SettingsStore _settings;
+    private readonly ThemeService _theme;
+    private readonly IPrimaryMonitor _monitor;
+    private readonly BarContextMenu _menu;
+    private readonly Dictionary<int, SurfaceView> _views = [];
+    private readonly Dictionary<BarZone, ZonePanel> _panels = [];
+
+    private BarLayout? _layout;
+    private AppearanceSettings? _appearance;
+    private int _builtHeight = -1;
+    private IReadOnlyList<HitRegion> _region = [];
+    private bool _regionSet;
+    private IReadOnlyList<HitRegion>? _endRegion;
+    private bool _queued;
+    private int _token, _pending;
+    private (double Monitor, double Window)? _loggedScales;
+
+    public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
+        Action openSettings, Action restoreTaskbar)
+    {
+        _window = window;
+        _host = host;
+        _settings = settings;
+        _theme = theme;
+        _monitor = monitor;
+        _menu = new BarContextMenu(openSettings, restoreTaskbar);
+
+        foreach (BarZone zone in new[] { BarZone.Left, BarZone.Center, BarZone.Right })
+        {
+            var panel = new ZonePanel(zone) { Visibility = Visibility.Hidden };
+            panel.SizeChanged += (_, _) => RequestRender();
+            _panels[zone] = panel;
+            _window.ContentCanvas.Children.Add(panel);
+        }
+
+        _window.Loaded += (_, _) => RequestRender();
+        _window.DpiChanged += (_, _) => RequestRender();
+        _window.InputRoot.MouseRightButtonUp += OnRightClick;
+        _host.LayoutApplied += RequestRender;
+        _theme.Changed += RequestRender;
+    }
+
+    /// <summary>Pide recalcular y redibujar (una sola vez por tanda de cambios).</summary>
+    public void RequestRender()
+    {
+        if (_queued) return;
+        _queued = true;
+        _window.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _queued = false;
+            try { Render(); }
+            catch (Exception ex) { Log.Error("no se pudo dibujar la barra", ex); }
+        }), DispatcherPriority.Background);
+    }
+
+    // ---- Menú del área vacía ----
+
+    private void OnRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled) return; // un widget con su propio menú lo marcó
+        e.Handled = true;
+        _menu.Show(_window.InputRoot);
+    }
+
+    // ---- Dibujo ----
+
+    private void Render()
+    {
+        if (!_window.IsLoaded || _window.Handle == 0) return;
+
+        AppearanceSettings a = _settings.Current.Appearance.Normalized();
+        MonitorInfo monitor = _monitor.Get();
+        double scale = VisualTreeHelper.GetDpi(_window).DpiScaleX;
+        LogScales(monitor.Scale, scale);
+
+        BarPalette palette = _theme.Palette(a);
+        EnsureWidgets(_settings.Current.Zones, a.Height);
+        ZoneWidths widths = MeasureZones();
+        BarLayout layout = BarGeometry.Compute(new BarGeometryInput(monitor.Rect, monitor.Scale, a, widths));
+
+        int duration = SurfaceTransitions.DurationMs(a.Animations, SystemParameters.ClientAreaAnimation);
+        bool continuous = _layout is not null && _appearance?.Mode == a.Mode && _layout.Window == layout.Window;
+        var changes = SurfaceTransitions.Diff(_layout?.Surfaces ?? [], layout.Surfaces, animate: duration > 0 && continuous);
+        bool animated = changes.Any(c => c.Kind is SurfaceChangeKind.Resize or SurfaceChangeKind.Appear or SurfaceChangeKind.Disappear);
+
+        bool wasAnimating = _pending > 0; // llegó un cambio con otra animación a mitad
+        int token = ++_token;
+        _pending = 0;
+        var paint = new Paint(BarResources.ToBrush(palette.Background), BarResources.ToBrush(palette.Outline), a.OutlineWidth);
+        foreach (var change in changes) ApplyChange(change, paint, scale, duration, token);
+        PlaceContent(layout, scale);
+
+        var plan = RegionPlan.Create(_region, layout.HitRegions, animated || wasAnimating);
+        ApplyRegion(plan.Start);
+        _endRegion = plan.End;
+
+        _layout = layout;
+        _appearance = a;
+        if (_pending == 0) Finish(token); // sin animaciones en curso: nada que esperar
+    }
+
+    private void LogScales(double monitor, double window)
+    {
+        if (_loggedScales == (monitor, window) || Math.Abs(monitor - window) < 0.001) return;
+        _loggedScales = (monitor, window);
+        Log.Warn($"la escala de la ventana ({window:0.###}) difiere de la del monitor principal ({monitor:0.###}); las coordenadas WPF usan la de la ventana");
+    }
+
+    // ---- Widgets y medidas ----
+
+    private void EnsureWidgets(ZoneSettings zones, int barHeight)
+    {
+        var context = new WidgetContext(barHeight);
+        foreach (var (zone, panel) in _panels)
+        {
+            if (barHeight == _builtHeight && SameWidgets(panel.Built, zones[zone])) continue;
+            panel.Rebuild(zones[zone], context);
+        }
+        _builtHeight = barHeight;
+    }
+
+    // Mismo id y tipo en el mismo orden. (Los ajustes propios de cada widget los manejará su vista cuando exista.)
+    private static bool SameWidgets(IReadOnlyList<WidgetInstance> a, IReadOnlyList<WidgetInstance> b) =>
+        a.Count == b.Count && a.Zip(b).All(p => p.First.Id == p.Second.Id && p.First.Type == p.Second.Type);
+
+    /// <summary>Ancho natural de cada zona en DIPs (= píxeles lógicos). Los paneles del Canvas se miden sin límite.</summary>
+    private ZoneWidths MeasureZones()
+    {
+        foreach (var panel in _panels.Values) panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return new ZoneWidths(
+            _panels[BarZone.Left].DesiredSize.Width,
+            _panels[BarZone.Center].DesiredSize.Width,
+            _panels[BarZone.Right].DesiredSize.Width);
+    }
+
+    /// <summary>Cada panel en su slot: Left a la izquierda, Center centrado, Right a la derecha; centrado vertical. No se anima.</summary>
+    private void PlaceContent(BarLayout layout, double scale)
+    {
+        foreach (var (zone, panel) in _panels)
+        {
+            var slot = layout.Slots.FirstOrDefault(s => s.Zone == zone);
+            if (slot is null)
+            {
+                panel.Visibility = Visibility.Hidden; // Hidden, no Collapsed: sigue midiendo su ancho natural
+                continue;
+            }
+            double x = slot.Rect.X / scale, w = slot.Rect.Width / scale, natural = panel.DesiredSize.Width;
+            double left = zone switch
+            {
+                BarZone.Left => x,
+                BarZone.Right => x + w - natural,
+                _ => x + (w - natural) / 2,
+            };
+            panel.Height = slot.Rect.Height / scale;
+            Canvas.SetLeft(panel, left);
+            Canvas.SetTop(panel, slot.Rect.Y / scale);
+            panel.Visibility = Visibility.Visible;
+        }
+    }
+
+    // ---- Superficies y animación ----
+
+    private readonly record struct Paint(Brush Background, Brush Outline, double OutlineWidth);
+
+    private void ApplyChange(SurfaceChange change, Paint paint, double scale, int duration, int token)
+    {
+        int key = SurfaceKeys.Of(change.Zone);
+        _views.TryGetValue(key, out SurfaceView? view);
+
+        if (change.To is null)
+        {
+            if (view is null) return;
+            if (change.Kind == SurfaceChangeKind.Disappear)
+            {
+                view.Target = null;
+                Animate(view, UIElement.OpacityProperty, 0, duration, token);
+            }
+            else
+            {
+                Remove(view);
+                _views.Remove(key); // si no, una superficie que vuelve con la misma clave reusaría una vista fuera del Canvas
+            }
+            return;
+        }
+
+        bool isNew = view is null;
+        if (view is null)
+        {
+            view = new SurfaceView(key);
+            _window.SurfaceCanvas.Children.Add(view);
+            _views[key] = view;
+        }
+        view.Target = change.To;
+        view.Paint(paint.Background, paint.Outline, paint.OutlineWidth);
+
+        switch (change.Kind)
+        {
+            case SurfaceChangeKind.Resize when !isNew:
+                AnimateRect(view, change.To, scale, duration, token);
+                break;
+            case SurfaceChangeKind.Appear when isNew:
+                SnapRect(view, change.To, scale);
+                view.Opacity = 0;
+                Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                break;
+            case SurfaceChangeKind.Appear:
+                // Reaparece una isla que se estaba desvaneciendo: vuelve desde donde está.
+                AnimateRect(view, change.To, scale, duration, token);
+                Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                break;
+            case SurfaceChangeKind.None when duration > 0 && view.HasAnimatedProperties:
+                // Había una animación a mitad hacia este mismo destino: se retoma desde donde está bajo la tanda nueva.
+                AnimateRect(view, change.To, scale, duration, token);
+                Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                break;
+            default:
+                SnapRect(view, change.To, scale);
+                break;
+        }
+    }
+
+    private static void SnapRect(SurfaceView view, BarSurface s, double scale)
+    {
+        ClearAnimations(view);
+        SetRect(view, s, scale);
+        view.Opacity = 1;
+    }
+
+    private static void SetRect(SurfaceView view, BarSurface s, double scale)
+    {
+        Canvas.SetLeft(view, s.Rect.X / scale);
+        view.Width = s.Rect.Width / scale;
+        SetBand(view, s, scale);
+    }
+
+    // Lo que no se anima: arriba, alto y radio.
+    private static void SetBand(SurfaceView view, BarSurface s, double scale)
+    {
+        Canvas.SetTop(view, s.Rect.Y / scale);
+        view.Height = s.Rect.Height / scale;
+        view.CornerRadius = new CornerRadius(s.Radius / scale);
+    }
+
+    private void AnimateRect(SurfaceView view, BarSurface s, double scale, int duration, int token)
+    {
+        SetBand(view, s, scale);
+        Animate(view, FrameworkElement.WidthProperty, s.Rect.Width / scale, duration, token);
+        Animate(view, Canvas.LeftProperty, s.Rect.X / scale, duration, token);
+    }
+
+    /// <summary>
+    /// Anima <paramref name="property"/> hasta <paramref name="to"/> (150 ms, CubicEase EaseOut) desde su valor actual:
+    /// <see cref="HandoffBehavior.SnapshotAndReplace"/> toma lo que se ve ahora aunque haya otra animación en curso.
+    /// </summary>
+    private void Animate(SurfaceView view, DependencyProperty property, double to, int duration, int token)
+    {
+        var animation = new DoubleAnimation(to, TimeSpan.FromMilliseconds(duration))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        _pending++;
+        animation.Completed += (_, _) =>
+        {
+            if (token != _token) return; // otra tanda tomó el control
+            if (--_pending == 0) Finish(token);
+        };
+        view.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private static void ClearAnimations(SurfaceView view)
+    {
+        view.BeginAnimation(FrameworkElement.WidthProperty, null);
+        view.BeginAnimation(Canvas.LeftProperty, null);
+        view.BeginAnimation(UIElement.OpacityProperty, null);
+    }
+
+    private static void Remove(SurfaceView view)
+    {
+        ClearAnimations(view);
+        if (view.Parent is Panel parent) parent.Children.Remove(view);
+    }
+
+    /// <summary>Terminó la tanda: valores finales sin animación, se quitan las islas desvanecidas y se aplica la región final.</summary>
+    private void Finish(int token)
+    {
+        if (token != _token) return;
+        double scale = VisualTreeHelper.GetDpi(_window).DpiScaleX;
+        foreach (var view in _views.Values.ToArray())
+        {
+            if (view.Target is null)
+            {
+                Remove(view);
+                _views.Remove(view.Key);
+                continue;
+            }
+            // Primero el valor final local y después se suelta la animación: sin parpadeo.
+            Canvas.SetLeft(view, view.Target.Rect.X / scale);
+            view.Width = view.Target.Rect.Width / scale;
+            view.Opacity = 1;
+            ClearAnimations(view);
+        }
+        if (_endRegion is { } end)
+        {
+            _endRegion = null;
+            ApplyRegion(end);
+        }
+    }
+
+    // ---- Región ----
+
+    private void ApplyRegion(IReadOnlyList<HitRegion> regions)
+    {
+        if (_regionSet && _region.SequenceEqual(regions)) return;
+        try
+        {
+            WindowRegion.Apply(_window.Handle, regions);
+            _region = regions;
+            _regionSet = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo aplicar la región de la ventana", ex);
+        }
+    }
+}

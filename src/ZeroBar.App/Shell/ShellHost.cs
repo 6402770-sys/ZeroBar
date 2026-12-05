@@ -33,7 +33,8 @@ public sealed class ShellHost
     private nint _hwnd, _tray;
     private uint _explorerPid;
     private volatile int _savedState = NoState; // estado original de la nativa; lo leen también los handlers de otros hilos
-    private bool _layoutQueued, _fullScreenActive;
+    private bool _layoutQueued, _forceLayout, _fullScreenActive;
+    private (PixelRect Window, PixelRect Reserved, BarEdge Edge, nint Tray) _lastApplied;
     private volatile bool _restored;
 
     public ShellHost(Dispatcher dispatcher, SettingsStore settings, IPrimaryMonitor monitor, TaskbarStateFile stateFile)
@@ -42,21 +43,34 @@ public sealed class ShellHost
         _settings = settings;
         _monitor = monitor;
         _stateFile = stateFile;
+        _settings.Changed += OnSettingsChanged;
     }
+
+    /// <summary>
+    /// La ventana y el rect reservado ya se reaplicaron (tras cada <see cref="RequestLayout"/>): la barra redibuja sus superficies. Hilo de UI.
+    /// </summary>
+    public event Action? LayoutApplied;
 
     /// <summary>Posiciona la ventana según la geometría actual, sin tocar la barra nativa (antes de mostrarla).</summary>
     public void PlaceWindow(nint hwnd) => NativeWindow.SetBounds(hwnd, ComputeLayout().Window);
 
     /// <summary>Pide recalcular y reaplicar la posición (una sola vez por tanda de mensajes, sin timers).</summary>
-    public void RequestLayout()
+    public void RequestLayout() => RequestLayout(force: true);
+
+    // force = false (cambio de ajustes): si la ventana, el rect reservado y el borde no cambiaron, no se vuelve a pedir nada al sistema
+    // (un slider de opacidad no debe disparar ABM_SETPOS por cada paso); igual se avisa con LayoutApplied para que la barra se redibuje.
+    private void RequestLayout(bool force)
     {
+        if (force) _forceLayout = true;
         if (_layoutQueued || _restored) return;
         _layoutQueued = true;
         _dispatcher.BeginInvoke(new Action(() =>
         {
             _layoutQueued = false;
+            bool forced = _forceLayout;
+            _forceLayout = false;
             if (_restored) return;
-            try { ApplyLayout(); }
+            try { ApplyLayout(forced); }
             catch (Exception ex) { Log.Error("no se pudo reaplicar la geometría", ex); }
         }), DispatcherPriority.Background);
     }
@@ -166,13 +180,33 @@ public sealed class ShellHost
         return BarGeometry.Compute(new BarGeometryInput(monitor.Rect, monitor.Scale, _settings.Current.Appearance, new ZoneWidths(0, 0, 0)));
     }
 
-    private void ApplyLayout()
+    private void ApplyLayout(bool force = true)
     {
-        BarLayout layout = ComputeLayout();
-        NativeWindow.SetBounds(_hwnd, layout.Window);
-        if (_tray == 0) return; // sin Explorador no hay a quién registrarle el AppBar
-        PixelRect granted = _appBar.SetPos(_hwnd, _settings.Current.Appearance.Position, layout.Reserved);
-        if (granted != layout.Reserved) Log.Info($"appbar: se pidió {layout.Reserved} y el sistema concedió {granted}");
+        if (_hwnd == 0) return;
+        try
+        {
+            BarLayout layout = ComputeLayout();
+            var edge = _settings.Current.Appearance.Position;
+            var applied = (layout.Window, layout.Reserved, edge, _tray);
+            if (!force && applied == _lastApplied && (_tray == 0 || _appBar.IsRegistered)) return;
+            _lastApplied = applied;
+            NativeWindow.SetBounds(_hwnd, layout.Window);
+            if (_tray == 0) return; // sin Explorador no hay a quién registrarle el AppBar
+            // El borde sale de los ajustes en cada llamada: cambiar de Top a Bottom es un SetPos con el edge nuevo.
+            PixelRect granted = _appBar.SetPos(_hwnd, edge, layout.Reserved);
+            if (granted != layout.Reserved) Log.Info($"appbar: se pidió {layout.Reserved} y el sistema concedió {granted}");
+        }
+        finally
+        {
+            LayoutApplied?.Invoke();
+        }
+    }
+
+    /// <summary>Cambió alguna opción de apariencia: alto, margen, modo o posición mueven la ventana y el rect reservado.</summary>
+    private void OnSettingsChanged(BarSettings _)
+    {
+        if (_dispatcher.CheckAccess()) RequestLayout(force: false);
+        else _dispatcher.BeginInvoke(new Action(() => RequestLayout(force: false)));
     }
 
     /// <summary>Guarda el estado original en disco (si no hay uno) y lo toma como el estado a restaurar. False si no se pudo guardar: entonces no se oculta nada.</summary>

@@ -34,4 +34,15 @@ public static class ShellMessages
         if (message == PInvoke.WM_SYSCOMMAND && ((uint)wParam & 0xFFF0) == PInvoke.SC_MINIMIZE) return ShellMessage.MinimizeRequested;
         return ShellMessage.None;
     }
+
+    /// <summary>
+    /// <c>WM_SETTINGCHANGE</c> con lParam <c>"ImmersiveColorSet"</c>: cambió el tema claro/oscuro o el acento de Windows.
+    /// (En ese mensaje lParam apunta a una cadena; solo se lee si el mensaje es ese.)
+    /// </summary>
+    public static bool IsColorSetChange(uint message, nint lParam)
+    {
+        if (message != PInvoke.WM_SETTINGCHANGE || lParam == 0) return false;
+        try { return string.Equals(System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam), "ImmersiveColorSet", StringComparison.Ordinal); }
+        catch { return false; }
+    }
 }

@@ -1,0 +1,83 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using ZeroBar.App.Shell;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Platform.Shell;
+
+namespace ZeroBar.App.Bar;
+
+/// <summary>
+/// La ventana de la barra (docs/SPIKE-render.md §Técnica elegida): WPF sin <c>AllowsTransparency</c>, con el marco de DWM extendido
+/// para que el alfa 0 sea transparente de verdad. Su rect lo fija <see cref="ShellHost"/> en píxeles físicos (nada de
+/// Left/Top de WPF) y su forma es una región de ventana que arma <see cref="BarController"/>. Solo se cierra por el apagado propio.
+/// </summary>
+public partial class BarWindow : Window
+{
+    private readonly ShellHost _host;
+    private bool _allowClose;
+
+    public BarWindow(ShellHost host)
+    {
+        _host = host;
+        InitializeComponent();
+        SourceInitialized += OnSourceInitialized;
+        StateChanged += OnStateChanged;
+    }
+
+    public nint Handle => new WindowInteropHelper(this).Handle;
+
+    /// <summary>Capa de las superficies (una <see cref="SurfaceView"/> por isla).</summary>
+    public Canvas SurfaceCanvas => SurfaceLayer;
+
+    /// <summary>Capa del contenido (un <see cref="ZonePanel"/> por zona).</summary>
+    public Canvas ContentCanvas => ContentLayer;
+
+    /// <summary>Raíz de las dos capas: ahí llegan los clics que ningún widget marcó como manejados.</summary>
+    public FrameworkElement InputRoot => Root;
+
+    /// <summary>Windows cambió el tema claro/oscuro o el acento (<c>WM_SETTINGCHANGE "ImmersiveColorSet"</c>).</summary>
+    public event Action? SystemColorsChanged;
+
+    /// <summary>La ventana solo se cierra por el apagado propio (no por Alt+F4 ni nada externo).</summary>
+    public void CloseForShutdown()
+    {
+        _allowClose = true;
+        Close();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        e.Cancel = !_allowClose;
+        base.OnClosing(e);
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        nint hwnd = Handle;
+        NativeWindow.AddToolWindowStyles(hwnd);
+
+        var source = HwndSource.FromHwnd(hwnd);
+        if (source?.CompositionTarget is { } target) target.BackgroundColor = Colors.Transparent;
+        foreach (string step in Glass.Apply(hwnd)) Log.Warn($"vidrio de DWM: falló {step}");
+
+        _host.PlaceWindow(hwnd);
+        source?.AddHook(_host.WndProc);
+        source?.AddHook(OnMessage);
+    }
+
+    private nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (ShellMessages.IsColorSetChange((uint)msg, lParam)) SystemColorsChanged?.Invoke();
+        return 0;
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Minimized) return;
+        WindowState = WindowState.Normal;
+        _host.RequestLayout();
+    }
+}

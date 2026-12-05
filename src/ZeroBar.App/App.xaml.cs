@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Threading;
+using ZeroBar.App.Bar;
+using ZeroBar.App.Live;
 using ZeroBar.App.Shell;
+using ZeroBar.App.Theming;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
@@ -17,7 +20,10 @@ public partial class App : Application
 
     private SettingsStore? _settings;
     private ShellHost? _host;
-    private MainWindow? _window;
+    private BarWindow? _window;
+    private BarController? _bar;
+    private ThemeService? _theme;
+    private ConfigWatcher? _live;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
 
@@ -31,8 +37,20 @@ public partial class App : Application
         BarSettings settings = _settings.Load();
         L.Set(L.Resolve(settings.General.Language, CultureInfo.CurrentUICulture));
 
-        _host = new ShellHost(Dispatcher, _settings, new PrimaryMonitor(), new TaskbarStateFile());
-        _window = new MainWindow(_host);
+        _theme = new ThemeService();
+        _theme.Reload();
+
+        var monitor = new PrimaryMonitor();
+        _host = new ShellHost(Dispatcher, _settings, monitor, new TaskbarStateFile());
+        _window = new BarWindow(_host);
+        _window.SystemColorsChanged += () => Dispatcher.BeginInvoke(new Action(_theme.OnSystemColorsChanged));
+        _bar = new BarController(_window, _host, _settings, _theme, monitor,
+            openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
+            restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
+
+        // Cambios en vivo: settings.json y theme.json (el pipe reload-theme llega por OnPipeCommand).
+        _live = new ConfigWatcher(Dispatcher, _settings, reloadTheme: _theme.Reload, settingsReloaded: ApplyReloadedSettings);
+        _live.Start();
         // Tras el primer render: Loaded + ContextIdle (ContentRendered no se dispara en una ventana sin contenido).
         _window.Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(OnFirstRender), DispatcherPriority.ContextIdle);
 
@@ -49,6 +67,14 @@ public partial class App : Application
         _host?.RestoreAll(deleteState: true, "Application.Exit");
         Log.Info("ZeroBar terminó");
         base.OnExit(e);
+    }
+
+    /// <summary>settings.json cambió desde afuera: <c>SettingsStore.Load</c> no avisa, así que se reaplica ventana/AppBar y se redibuja.</summary>
+    private void ApplyReloadedSettings()
+    {
+        if (_quitting != 0) return;
+        _host?.RequestLayout();
+        _bar?.RequestRender();
     }
 
     private void OnFirstRender()
@@ -80,7 +106,8 @@ public partial class App : Application
                 Log.Info("pipe: show-settings recibido (pendiente de T11/T5)");
                 break;
             case ReloadThemeCommand:
-                Log.Info("pipe: reload-theme recibido (pendiente de T11/T5)");
+                Log.Info("pipe: reload-theme recibido");
+                Dispatcher.BeginInvoke(new Action(() => _theme?.Reload()));
                 break;
         }
     }
@@ -116,6 +143,7 @@ public partial class App : Application
         SafeSteps.Run(
         [
             ("detener el pipe", StopPipe),
+            ("detener los watchers", () => _live?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana", () => _window?.CloseForShutdown()),
             ("Shutdown", Shutdown),

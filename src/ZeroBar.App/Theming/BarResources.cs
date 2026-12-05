@@ -1,0 +1,37 @@
+using System.Windows;
+using System.Windows.Media;
+using ZeroBar.Core.Theme;
+
+namespace ZeroBar.App.Theming;
+
+/// <summary>
+/// Pinceles de la paleta como recursos de la aplicación: los widgets los enlazan con <c>SetResourceReference</c> y cambian solos
+/// cuando cambia el tema, sin recrear nada. Se escriben una vez por cambio de paleta.
+/// </summary>
+public static class BarResources
+{
+    public const string Text = "ZeroBar.TextBrush";
+    public const string Accent = "ZeroBar.AccentBrush";
+    public const string Hover = "ZeroBar.HoverBrush";
+    public const string Separator = "ZeroBar.SeparatorBrush";
+    public const string Gray = "ZeroBar.GrayBrush";
+
+    public static Color ToColor(Argb c) => Color.FromArgb(c.A, c.R, c.G, c.B);
+
+    public static SolidColorBrush ToBrush(Argb c)
+    {
+        var brush = new SolidColorBrush(ToColor(c));
+        brush.Freeze();
+        return brush;
+    }
+
+    public static void Apply(BarPalette palette)
+    {
+        ResourceDictionary resources = Application.Current.Resources;
+        resources[Text] = ToBrush(palette.Text);
+        resources[Accent] = ToBrush(palette.Accent);
+        resources[Hover] = ToBrush(palette.Hover);
+        resources[Separator] = ToBrush(palette.Separator);
+        resources[Gray] = ToBrush(palette.Gray);
+    }
+}

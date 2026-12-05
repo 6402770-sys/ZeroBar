@@ -19,7 +19,9 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T2b | Spike de render de bordes | heavy | T1 | hecho |
 | T3 | Core: settings, tema, geometría | careful | T1 | hecho |
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | hecho |
-| T5 | Ventana de la barra y bordes dinámicos | careful | T2b, T3, T4 | pendiente |
+| T5a | Ventana de la barra: Sólido, modos, región, animación | careful | T2b, T3, T4 | hecho |
+| T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | pendiente |
+| T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | pendiente |
 | T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
 | T8 | Widget de bandeja | medium | T5 | pendiente |
@@ -69,6 +71,9 @@ completa, modo `--restore-taskbar`, pipe `ZeroBar.Control`. Verifica en vivo: sa
 Con la técnica de `docs/SPIKE-render.md`. Superficies según `BarGeometry`, los cuatro modos, arriba/abajo, contorno,
 fondo, animación de ancho de 150 ms (Motion), auto-ocultar (Never/Always/WhenTouched), widgets de placeholder para
 medir. Cambios de settings en vivo sin recrear ventanas. Menú de clic derecho del área vacía (SPEC §Diseño).
+Se parte en tres (2026-12-05): **T5a** `BarWindow` con fondo Sólido, los cuatro modos arriba/abajo, contorno, región,
+animación de ancho, contrato `WidgetView` con widgets de relleno, tema (`theme.json` + sistema) y settings en vivo, menú
+del área vacía; **T5b** `BackdropWindow` de composición para Acrílico/Mica (SPIKE-render §Fondos); **T5c** auto-ocultar.
 
 ### T6 Tareas (medium) · T7 Botón Zero (medium) · T8 Bandeja (medium) · T9 Reloj/volumen/red/batería (medium) · T10 Multimedia y CPU/RAM (medium)
 Cada widget según SPEC §Modelo de la barra y §Diseño, sobre el contrato de T5. T7: `toggle-at` con fallback a
@@ -134,3 +139,14 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   Pendiente (mejora): el Explorador difunde `TaskbarCreated` 6 a 11 s después de reiniciarse y en ese intervalo la nativa
   queda visible. Se podría detectar antes con un hook temporal de `EVENT_OBJECT_SHOW` global, activo solo desde que muere
   el Explorador vigilado hasta que aparece el `Shell_TrayWnd` nuevo.
+- 2026-12-05 (T5a): `Bar/BarWindow` (vidrio de DWM, sin layered) + `Bar/BarController` (superficies, contenido anclado,
+  región y animación). `ShellHost` sigue siendo el único que mueve la ventana y el AppBar; avisa con `LayoutApplied` y
+  la barra se redibuja. Un cambio de ajustes que no mueve ventana/reservado/borde no repite `ABM_SETPOS`. Animación
+  interrumpida: región = unión de la aplicada y la nueva, y sigue desde donde está. Celdas de `min(40, alto)`. Paleta y
+  plan de región como funciones puras en Core (`BarPalette`, `RegionPlan`, `SurfaceTransitions`). `ConfigWatcher` vigila
+  `settings.json` y `theme.json` (debounce de 200 ms con un timer de un tiro, ignora los guardados propios).
+  Verificado en vivo: los cuatro modos abajo, Flotante arriba con alto 32, áreas reservadas, antialiasing de esquinas,
+  recarga en vivo de `settings.json` y animación de ancho en Dinámica (~120 ms, sin saltos). En la revisión se corrigió
+  que una superficie que volvía con la misma clave no se dibujaba. CPU en reposo 0; 69,5 MB privados en Debug.
+  Sin verificar: el menú del área vacía con un clic real (por `PostMessage` no abrió; WPF lo ubica con el cursor real),
+  DPI ≠ 100 % y multi-monitor.

@@ -1,0 +1,12 @@
+<Window x:Class="ZeroBar.App.Bar.BarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ZeroBar" Width="800" Height="48"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        AllowsTransparency="False" Background="Transparent" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <!-- Dos capas: las superficies (una por isla) debajo y el contenido de las zonas encima. El código arma ambas. -->
+    <Grid x:Name="Root">
+        <Canvas x:Name="SurfaceLayer" />
+        <Canvas x:Name="ContentLayer" />
+    </Grid>
+</Window>
