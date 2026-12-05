@@ -22,8 +22,10 @@ se desactiva o se desinstala.
 ## Stack
 - C# 14 / **.NET 10** (`net10.0-windows10.0.22621.0`), **WPF**, igual que ZeroStart.
 - `WPF-UI` 4.x (configuración), `CommunityToolkit.Mvvm` 8.x, `Microsoft.Windows.CsWin32` (P/Invoke).
-- **`ManagedShell`** (MIT, cairoshell): AppBar, ventanas abiertas (`TasksService`), bandeja (`NotificationArea`),
-  ocultar la barra nativa. Se valida en el spike T2 sobre la build de Windows del usuario (11 Pro 26300).
+- **`ManagedShell` 0.0.379** (Apache-2.0, cairoshell), en parte según `docs/SPIKE-managedshell.md`: ventanas abiertas
+  (`Tasks.GroupedWindows`), bandeja (`NotificationArea`, sin reenviar el clic del ícono de volumen), `FullScreenHelper` y,
+  si T2b lo permite, `AppBarWindow` con subclase. El ocultado de la barra nativa es propio (no `HideExplorerTaskbar`).
+  Nunca usar `ShellHelper.ShowActionCenter/ShowStartMenu/ShellKeyCombo` (mandan teclas con `SendInput`).
 - Tests: xUnit 2.x + FluentAssertions 7, solo sobre `ZeroBar.Core`.
 - Se copian de ZeroStart (no se comparte un paquete): `L.cs`/`Loc.cs` (es/en), `ColorMath`, `AppPaths`,
   `SettingsStore` atómico, `WorkingSet`, `Motion`. Cada copia lleva un comentario con su origen.
@@ -34,7 +36,7 @@ se desactiva o se desinstala.
 | CPU en reposo con los widgets por defecto | ~0 % (todo por eventos; el reloj hace un tick alineado al minuto) |
 | CPU con el widget de CPU/RAM activo | ≤ 0,2 % (un muestreo cada 2 s, solo si el widget está en la barra) |
 | RAM en reposo (> 30 s sin interacción) | ≤ 60 MB de working set y ≤ 90 MB de private bytes |
-| Arranque hasta barra visible | ≤ 400 ms (ReadyToRun) |
+| Arranque hasta barra visible | ≤ 400 ms (ReadyToRun; la barra se muestra antes de crear `ShellManager`, bandeja y tareas llegan después del primer render) |
 | Animación de ancho (modo Dinámica / Islas) | 150 ms, sin caer frames, sin blur por software |
 
 Reglas: sin Generic Host, GC como ZeroStart (`ConserveMemory=7`, sin server GC), listas virtualizadas, íconos
@@ -59,9 +61,18 @@ La barra nativa **siempre** vuelve si ZeroBar deja de correr:
 - Salida normal, `Application.Exit`, fin de sesión (`SessionEnding`), excepción no manejada (Dispatcher,
   AppDomain, TaskScheduler) → restaurar antes de morir.
 - `ZeroBar.exe --restore-taskbar`: restaura sin abrir la barra (lo usa el instalador y sirve de rescate).
-- Si el proceso muere sin poder ejecutar código (taskkill /f), reiniciar el Explorador devuelve la barra nativa; el README lo explica.
+- El estado original de la barra nativa (auto-ocultar o no) se guarda **en disco** antes de ocultarla; todos los caminos
+  restauran ese estado (el Explorador persiste el auto-ocultar si se lo mata sin restaurar).
+- Handlers de excepción: restaurar paso por paso en try/catch y después `Environment.Exit` (si no, el proceso queda
+  vivo y su `Shell_TrayWnd` falso cuelga las llamadas `SHAppBarMessage` de otras apps).
+- Si el proceso muere sin poder ejecutar código (taskkill /f): un **watchdog** (`ZeroBar.exe --watchdog <pid>`, mismo exe,
+  sin relación padre-hijo, espera con `WaitForSingleObject`) restaura la nativa. Rescate manual: `--restore-taskbar`
+  (y `--restore-taskbar --deep`, que además hace una salida limpia del Explorador para borrar un auto-ocultar persistido).
 - Reinicio del Explorador (`TaskbarCreated`): volver a ocultar la nativa y a registrar el AppBar.
-- Apps en pantalla completa (`ABN_FULLSCREENAPP`): la barra se oculta y vuelve al salir de pantalla completa.
+- Apps en pantalla completa (`FullScreenHelper`): la barra deja de ser topmost y queda debajo; vuelve al salir.
+- Otras herramientas que tocan la barra nativa (RoundedTB, TranslucentTB…) chocan con ZeroBar: al arrancar se detectan
+  por nombre de proceso y se avisa una vez (no se cierran solas).
+- Si alguien minimiza la barra (`SC_MINIMIZE`, "minimizar todo"), se bloquea o se restaura en el acto.
 
 ### Pipes
 - `ZeroBar.Control` (servidor en ZeroBar, una línea por comando): `show-settings`, `reload-theme`, `quit`.

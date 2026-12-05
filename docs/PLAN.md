@@ -15,7 +15,7 @@ Flujo /savvy-flow: el orquestador planifica, diseÃ±a y revisa; los workers sav
 | # | Tarea | Tier | Depende de | Estado |
 |---|---|---|---|---|
 | T1 | Scaffold | light | â€” | pendiente |
-| T2a | Spike ManagedShell | heavy | T1 | pendiente |
+| T2a | Spike ManagedShell | heavy | T1 | hecho |
 | T2b | Spike de render de bordes | heavy | T1 | pendiente |
 | T3 | Core: settings, tema, geometrÃ­a | careful | T1 | pendiente |
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | pendiente |
@@ -94,3 +94,10 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
 ## Decisiones
 - 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinÃ¡micos son
   solo de ZeroBar, sin modo "solo bordes" sobre la nativa (usuario). CÃ³digo de ZeroStart copiado, no compartido.
+- 2026-12-05 (T2a, `docs/SPIKE-managedshell.md`): ManagedShell en parte. Se usan `Tasks`, `NotificationArea` y
+  `FullScreenHelper`. El ocultado de la nativa es propio en Platform: estado original en disco, `ABM_SETSTATE(AutoHide)` +
+  ocultar, re-ocultar por `TaskbarCreated`/`EVENT_OBJECT_SHOW` (sin timer), watchdog `--watchdog <pid>` y
+  `--restore-taskbar [--deep]`. `AppBarWindow` solo si T2b elige una sola ventana; si no, registro AppBar propio con
+  CsWin32. `ShellLogger.Severity = Warning`. El `trayMonitor` de 100 ms de `TrayService` (privado, ~0,1 % de un núcleo)
+  se acepta en el MVP; fork mínimo del paquete después si hace falta CPU 0 estricto. En pantalla completa la barra baja
+  del orden Z en vez de ocultarse. La licencia de ManagedShell es Apache-2.0: conservar su aviso (README/Acerca de).
