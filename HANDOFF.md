@@ -19,10 +19,17 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Decisiones de los dos spikes: PLAN §Decisiones (ManagedShell en parte con ocultado propio y watchdog; render
   híbrido: ventana frontal no layered + ventana trasera de composición solo para Acrílico/Mica; AppBar propio con CsWin32).
 
+- T3 Core (commit "T3: Core…"): `BarSettings` + `SettingsStore` (copiado de ZeroStart), `ZeroTheme`, `BarGeometry`
+  (ventana, reservado, superficies, hit-test por isla 1 px afuera con radio + 1, slots de zona, `MaxZoneWidth`),
+  `ZoneLayout` (modelo de zonas y compresión de `tasks`), `PipeProtocol`. 94 tests en verde, Release sin warnings.
+  Decisiones de geometría en PLAN §Decisiones (T3). Se hizo sin workers: el skill `savvy-flow` no lo puede invocar el
+  modelo (solo el usuario tipeando `/savvy-flow`).
+
 ## En curso
 - Nada.
 
 ## Próximo paso
-- T3 (Core: settings, tema, geometría; careful). Agregar a `BarGeometry` la región de hit-test por isla (redondeada
-  1 px hacia afuera) que pide `docs/SPIKE-render.md`. Después T4 (shell host y seguridad; careful, riesgo alto: seguir
-  `docs/SPIKE-managedshell.md` §Receta de restauración) y T5 (ventana de la barra según `docs/SPIKE-render.md` §Técnica elegida).
+- T4 (shell host y seguridad; careful, riesgo alto): seguir `docs/SPIKE-managedshell.md` §Receta de restauración y SPEC
+  §Invariante de seguridad. El AppBar usa `BarLayout.Reserved` y la ventana `BarLayout.Window` (`BarGeometry.Compute`).
+  Después T5 (ventana de la barra según `docs/SPIKE-render.md` §Técnica elegida; región = unión de `BarLayout.HitRegions`,
+  durante una animación unión de la vieja y la nueva).

@@ -1,0 +1,119 @@
+using System.Text;
+using FluentAssertions;
+using ZeroBar.Core.Settings;
+
+namespace ZeroBar.Core.Tests;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ZeroBarTests", Guid.NewGuid().ToString("N"));
+    private string FilePath => Path.Combine(_dir, "settings.json");
+
+    public SettingsStoreTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    private SettingsStore StoreWith(string json, bool bom = false)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        File.WriteAllBytes(FilePath, bom ? [0xEF, 0xBB, 0xBF, .. bytes] : bytes);
+        return new SettingsStore(FilePath);
+    }
+
+    [Fact]
+    public void Defaults_match_spec()
+    {
+        var a = new BarSettings().Appearance;
+        a.Mode.Should().Be(BarMode.Floating);
+        a.Position.Should().Be(BarEdge.Bottom);
+        (a.Height, a.CornerRadius, a.SideMargin, a.EdgeMargin, a.IslandGap).Should().Be((44, 12, 8, 8, 8));
+        (a.OutlineWidth, a.OutlineColor, a.OutlineOpacity).Should().Be((1, "#FFFFFF", 8));
+        a.BackgroundOpacity.Should().Be(92);
+        a.ReserveMargin.Should().BeTrue();
+        a.AutoHide.Should().Be(AutoHideMode.Never);
+        a.Animations.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Missing_file_gives_defaults_without_writing()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Load().Should().BeEquivalentTo(new BarSettings());
+        File.Exists(FilePath).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Old_partial_json_keeps_its_values_and_fills_the_rest()
+    {
+        var s = StoreWith("""
+            // comentario
+            { "appearance": { "mode": "Islands", "height": 40, }, "unknownSection": { "x": 1 } }
+            """, bom: true).Load();
+
+        s.Appearance.Mode.Should().Be(BarMode.Islands);
+        s.Appearance.Height.Should().Be(40);
+        s.Appearance.CornerRadius.Should().Be(12);
+        s.General.LaunchAtStartup.Should().BeTrue();
+        s.Zones.Center.Select(w => w.Type).Should().Equal("start", "tasks");
+    }
+
+    [Fact]
+    public void Unknown_enum_values_and_out_of_range_numbers_are_corrected()
+    {
+        var s = StoreWith("""
+            { "appearance": { "mode": "Wobbly", "position": 3, "autoHide": "always", "height": 500, "cornerRadius": -3,
+              "islandGap": 0, "backgroundOpacity": 5, "outlineColor": "#abcdef" },
+              "general": { "language": "fr" },
+              "zones": { "left": null, "center": [ { "id": "x", "type": "tasks" }, { "type": "tasks" } ] } }
+            """).Load();
+
+        s.Appearance.Mode.Should().Be(BarMode.Floating);
+        s.Appearance.Position.Should().Be(BarEdge.Bottom);
+        s.Appearance.AutoHide.Should().Be(AutoHideMode.Always);
+        s.Appearance.Height.Should().Be(64);
+        s.Appearance.CornerRadius.Should().Be(0);
+        s.Appearance.IslandGap.Should().Be(4);
+        s.Appearance.BackgroundOpacity.Should().Be(40);
+        s.Appearance.OutlineColor.Should().Be("#ABCDEF");
+        s.General.Language.Should().Be("System");
+        s.Zones.Left.Should().BeEmpty();
+        s.Zones.Center.Should().ContainSingle().Which.Id.Should().Be("x");
+        s.Zones.Right.Should().BeEmpty("la zona vino ausente en un objeto zones presente");
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("null")]
+    [InlineData("[1, 2]")]
+    [InlineData("{ \"appearance\": { \"height\": \"alto\" } }")]
+    public void Corrupt_file_is_quarantined_and_defaults_are_used(string json)
+    {
+        var s = StoreWith(json).Load();
+
+        s.Should().BeEquivalentTo(new BarSettings());
+        File.Exists(FilePath).Should().BeFalse();
+        Directory.GetFiles(_dir, "settings.corrupt-*.json").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Save_round_trips_writes_atomically_and_raises_Changed()
+    {
+        var store = new SettingsStore(FilePath);
+        BarSettings? changed = null;
+        store.Changed += s => changed = s;
+
+        var saved = store.Update(s => s with { Appearance = s.Appearance with { Mode = BarMode.Dynamic, CornerRadius = 99 } });
+
+        saved.Appearance.CornerRadius.Should().Be(24, "se normaliza al guardar");
+        changed.Should().BeSameAs(saved);
+        store.Current.Should().BeSameAs(saved);
+        Directory.GetFiles(_dir).Should().ContainSingle().Which.Should().Be(FilePath, "no quedan temporales");
+        File.ReadAllText(FilePath).Should().Contain("\"mode\": \"Dynamic\"");
+
+        var reloaded = new SettingsStore(FilePath).Load();
+        reloaded.Should().BeEquivalentTo(saved);
+    }
+}

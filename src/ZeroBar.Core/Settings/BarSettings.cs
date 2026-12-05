@@ -1,0 +1,138 @@
+using ZeroBar.Core.Layout;
+using ZeroBar.Core.Localization;
+
+namespace ZeroBar.Core.Settings;
+
+/// <summary>
+/// Árbol de configuración de ZeroBar (<c>%LOCALAPPDATA%\ZeroBar\settings.json</c>). Todas las propiedades tienen default, así
+/// un settings.json viejo o parcial se completa solo. Se trata como inmutable: se modifica con <c>with</c> vía
+/// <see cref="SettingsStore.Update"/>. Usa set y no init: el source generator de System.Text.Json asigna null a los init
+/// faltantes en vez de conservar el default. Lo común con ZeroStart (tema, acento, tipo de fondo) va en
+/// <see cref="Theme.ZeroTheme"/>, no acá.
+/// </summary>
+public sealed record BarSettings
+{
+    public const int CurrentVersion = 1;
+
+    public int Version { get; set; } = CurrentVersion;
+    public GeneralSettings General { get; set; } = new();
+    public AppearanceSettings Appearance { get; set; } = new();
+    public ZoneSettings Zones { get; set; } = ZoneLayout.CreateDefault();
+
+    /// <summary>Copia con nulls reemplazados por defaults, números dentro de rango y zonas válidas (ver <see cref="ZoneLayout.Normalize"/>).</summary>
+    public BarSettings Normalized() => this with
+    {
+        Version = CurrentVersion,
+        General = (General ?? new()).Normalized(),
+        Appearance = (Appearance ?? new()).Normalized(),
+        Zones = ZoneLayout.Normalize(Zones),
+    };
+}
+
+public sealed record GeneralSettings
+{
+    public bool LaunchAtStartup { get; set; } = true;
+
+    /// <summary>"System" (el de Windows), "es" o "en" (ver <see cref="L"/>). Cambiarlo pide reiniciar.</summary>
+    public string Language { get; set; } = L.System;
+
+    internal GeneralSettings Normalized() => this with
+    {
+        Language = Language is L.Spanish or L.English ? Language : L.System,
+    };
+}
+
+/// <summary>Ajustes de SPEC §Bordes dinámicos. Medidas en píxeles lógicos (96 DPI); opacidades en %.</summary>
+public sealed record AppearanceSettings
+{
+    public const int MinHeight = 32, MaxHeight = 64;
+    public const int MaxCornerRadius = 24, MaxMargin = 24;
+    public const int MinIslandGap = 4, MaxIslandGap = 24;
+    public const int MaxOutlineWidth = 2;
+    public const int MinBackgroundOpacity = 40;
+
+    /// <summary>Valor de <see cref="OutlineColor"/> que usa el acento del tema.</summary>
+    public const string AccentColor = "Accent";
+
+    public BarMode Mode { get; set; } = BarMode.Floating;
+    public BarEdge Position { get; set; } = BarEdge.Bottom;
+    public int Height { get; set; } = 44;
+    public int CornerRadius { get; set; } = 12;
+
+    /// <summary>Margen a los costados de la pantalla.</summary>
+    public int SideMargin { get; set; } = 8;
+
+    /// <summary>Margen al borde de la pantalla (abajo o arriba según <see cref="Position"/>); también separa la barra de las ventanas maximizadas.</summary>
+    public int EdgeMargin { get; set; } = 8;
+
+    public int IslandGap { get; set; } = 8;
+    public int OutlineWidth { get; set; } = 1;
+
+    /// <summary>"#RRGGBB" o <see cref="AccentColor"/>.</summary>
+    public string OutlineColor { get; set; } = "#FFFFFF";
+
+    public int OutlineOpacity { get; set; } = 8;
+
+    /// <summary>Opacidad del relleno (Solid) o del tinte (Acrylic/Mica). El tipo de fondo está en el tema compartido.</summary>
+    public int BackgroundOpacity { get; set; } = 92;
+
+    /// <summary>true: las ventanas maximizadas paran antes del margen. false: se reserva solo hasta el borde interno de la barra.</summary>
+    public bool ReserveMargin { get; set; } = true;
+
+    public AutoHideMode AutoHide { get; set; } = AutoHideMode.Never;
+
+    /// <summary>Animaciones de ancho y aparición (además respetan "Efectos de animación" de Windows).</summary>
+    public bool Animations { get; set; } = true;
+
+    public AppearanceSettings Normalized() => this with
+    {
+        Mode = Enum.IsDefined(Mode) ? Mode : BarMode.Floating,
+        Position = Enum.IsDefined(Position) ? Position : BarEdge.Bottom,
+        AutoHide = Enum.IsDefined(AutoHide) ? AutoHide : AutoHideMode.Never,
+        Height = Math.Clamp(Height, MinHeight, MaxHeight),
+        CornerRadius = Math.Clamp(CornerRadius, 0, MaxCornerRadius),
+        SideMargin = Math.Clamp(SideMargin, 0, MaxMargin),
+        EdgeMargin = Math.Clamp(EdgeMargin, 0, MaxMargin),
+        IslandGap = Math.Clamp(IslandGap, MinIslandGap, MaxIslandGap),
+        OutlineWidth = Math.Clamp(OutlineWidth, 0, MaxOutlineWidth),
+        OutlineColor = NormalizeColor(OutlineColor, fallback: "#FFFFFF"),
+        OutlineOpacity = Math.Clamp(OutlineOpacity, 0, 100),
+        BackgroundOpacity = Math.Clamp(BackgroundOpacity, MinBackgroundOpacity, 100),
+    };
+
+    private static string NormalizeColor(string? value, string fallback)
+    {
+        if (string.Equals(value, AccentColor, StringComparison.OrdinalIgnoreCase)) return AccentColor;
+        return Theme.ZeroTheme.TryNormalizeHexColor(value, out string hex) ? hex : fallback;
+    }
+}
+
+/// <summary>Widgets de cada zona, en orden (SPEC §Modelo de la barra).</summary>
+public sealed record ZoneSettings
+{
+    public IReadOnlyList<WidgetInstance> Left { get; set; } = [];
+    public IReadOnlyList<WidgetInstance> Center { get; set; } = [];
+    public IReadOnlyList<WidgetInstance> Right { get; set; } = [];
+
+    public IReadOnlyList<WidgetInstance> this[BarZone zone] => zone switch
+    {
+        BarZone.Left => Left,
+        BarZone.Right => Right,
+        _ => Center,
+    };
+
+    public ZoneSettings With(BarZone zone, IReadOnlyList<WidgetInstance> widgets) => zone switch
+    {
+        BarZone.Left => this with { Left = widgets },
+        BarZone.Right => this with { Right = widgets },
+        _ => this with { Center = widgets },
+    };
+}
+
+/// <summary>Instancia de un widget en una zona. <see cref="Settings"/> son los ajustes propios del tipo (clave → valor).</summary>
+public sealed record WidgetInstance
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = "";
+    public IReadOnlyDictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+}

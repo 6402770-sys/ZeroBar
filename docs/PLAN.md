@@ -14,10 +14,10 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 
 | # | Tarea | Tier | Depende de | Estado |
 |---|---|---|---|---|
-| T1 | Scaffold | light | — | pendiente |
+| T1 | Scaffold | light | — | hecho |
 | T2a | Spike ManagedShell | heavy | T1 | hecho |
 | T2b | Spike de render de bordes | heavy | T1 | hecho |
-| T3 | Core: settings, tema, geometría | careful | T1 | pendiente |
+| T3 | Core: settings, tema, geometría | careful | T1 | hecho |
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | pendiente |
 | T5 | Ventana de la barra y bordes dinámicos | careful | T2b, T3, T4 | pendiente |
 | T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
@@ -108,3 +108,13 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   `ACCENT_ENABLE_HOSTBACKDROP` es API no documentada: si falla, volver a Sólido y avisar. Registro AppBar **propio**
   con CsWin32 (no `AppBarWindow`) para soportar "Reservar el margen = no". Tinte de Acrílico en claro: `#F3F3F3` al 70 %
   (oscuro: `#1C1E24` al 70 %).
+- 2026-12-05 (T3): la ventana de la barra mide alto + 2 × margen al borde (simétrica: arriba y abajo quedan iguales
+  dentro de la ventana). Reservar el margen = sí → se reserva la ventana entera (las maximizadas quedan a un margen de la
+  barra); = no → margen al borde + alto (las maximizadas llegan hasta la barra sin taparla; se aparta de la lectura
+  literal "solo el alto" para que nunca queden debajo). Auto-ocultar `Always`/`WhenTouched` → no se reserva nada.
+  El tipo de fondo (Solid/Acrylic/Mica) vive solo en el tema compartido; `BarSettings` guarda la opacidad. Relleno
+  interno de cada superficie: 4 px lógicos; dentro de una superficie las zonas se separan con la separación entre islas.
+  Si aun así no entra, `BarGeometry` recorta (las laterales tienen prioridad sobre el centro), pero antes
+  `ZoneLayout.FitTasks` comprime `tasks` con `BarGeometry.MaxZoneWidth`. `spacer` y `separator` pueden repetirse en una
+  zona. `theme.json` corrupto no se renombra (es de las dos apps) y al guardar se conservan propiedades desconocidas.
+  Enums de settings tolerantes: un valor desconocido cae al default sin invalidar el archivo.
