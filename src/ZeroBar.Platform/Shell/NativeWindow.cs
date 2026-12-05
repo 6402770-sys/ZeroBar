@@ -35,4 +35,48 @@ public static class NativeWindow
         PInvoke.SetWindowPos(h, HWND.HWND_NOTOPMOST, 0, 0, 0, 0, NoMoveSizeActivate);
         PInvoke.SetWindowPos(h, HWND.HWND_BOTTOM, 0, 0, 0, 0, NoMoveSizeActivate);
     }
+
+    /// <summary>Rect de la ventana en píxeles físicos de pantalla (<c>GetWindowRect</c>).</summary>
+    public static PixelRect GetBounds(nint hwnd)
+    {
+        if (!PInvoke.GetWindowRect(new HWND(hwnd), out RECT r)) throw new InvalidOperationException("GetWindowRect falló");
+        return new PixelRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    }
+
+    /// <summary>
+    /// Cambia el dueño de la ventana (<c>GWLP_HWNDPARENT</c>; 0 = sin dueño) sin recrearla. Una ventana dueña siempre queda debajo de las
+    /// que posee, y al destruirse se lleva las que posee: antes de destruir un dueño hay que soltar a sus ventanas con <c>owner = 0</c>.
+    /// </summary>
+    public static void SetOwner(nint hwnd, nint owner) =>
+        PInvoke.SetWindowLongPtr(new HWND(hwnd), WINDOW_LONG_PTR_INDEX.GWL_HWNDPARENT, owner);
+
+    /// <summary>
+    /// Deja <paramref name="hwnd"/> justo debajo de <paramref name="above"/> en el orden Z (<c>SetWindowPos</c> con insertAfter =
+    /// <paramref name="above"/>, sin activar) y, a la vez, en <paramref name="rect"/>. Si <paramref name="above"/> es topmost,
+    /// <paramref name="hwnd"/> pasa a serlo; si no, deja de serlo.
+    /// <para>
+    /// Medido con dos ventanas (dueña y poseída): cuando la poseída pasa a topmost, Windows no cambia a la dueña ("its owners are not
+    /// changed"), y el primer <c>SetWindowPos</c> sobre la dueña solo la hace topmost sin dejarla pegada; el segundo sí. Por eso se verifica
+    /// con <c>GetWindow(GW_HWNDPREV)</c> y se repite una vez. Al bajar (NOTOPMOST / BOTTOM) Windows ya arrastra a la dueña pegada.
+    /// </para>
+    /// </summary>
+    public static void PlaceBehind(nint hwnd, nint above, PixelRect rect)
+    {
+        var h = new HWND(hwnd);
+        var target = new HWND(above);
+        // Si la de arriba es topmost (y es de esta dueña), basta con subir a la dueña a HWND_TOPMOST: Windows deja a sus ventanas justo
+        // encima. Con insertAfter = la poseída, el ancla se corre al mover el grupo y otra ventana topmost podía quedar en el medio
+        // (visto en vivo en T5b).
+        nint ex = PInvoke.GetWindowLongPtr(target, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        if ((ex & (nint)WINDOW_EX_STYLE.WS_EX_TOPMOST) != 0)
+        {
+            PInvoke.SetWindowPos(h, HWND.HWND_TOPMOST, rect.X, rect.Y, rect.Width, rect.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+            if (PInvoke.GetWindow(h, GET_WINDOW_CMD.GW_HWNDPREV) == target) return;
+        }
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            PInvoke.SetWindowPos(h, target, rect.X, rect.Y, rect.Width, rect.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+            if (PInvoke.GetWindow(h, GET_WINDOW_CMD.GW_HWNDPREV) == target) return;
+        }
+    }
 }

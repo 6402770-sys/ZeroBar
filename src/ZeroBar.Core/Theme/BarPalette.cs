@@ -5,10 +5,11 @@ namespace ZeroBar.Core.Theme;
 /// <summary>
 /// Colores de la barra ya resueltos (SPEC §Diseño). <see cref="Background"/> y <see cref="Outline"/> llevan en el alfa la opacidad
 /// de los ajustes; <see cref="Text"/> es el color del texto; <see cref="Hover"/> (8 %), <see cref="Separator"/> (12 %) y
-/// <see cref="Gray"/> (40 %, para los íconos de relleno) son el color de texto con ese alfa.
+/// <see cref="Gray"/> (40 %, para los íconos de relleno) son el color de texto con ese alfa. <see cref="Tint"/> es el tinte que va
+/// sobre el backdrop de Acrílico/Mica: color de fondo del tema con la opacidad de los ajustes × <see cref="BarPaletteResolver.TintFactor"/>.
 /// </summary>
 public sealed record BarPalette(
-    bool IsDark, Argb Background, Argb Text, Argb Accent, Argb Outline, Argb Hover, Argb Separator, Argb Gray);
+    bool IsDark, Argb Background, Argb Text, Argb Accent, Argb Outline, Argb Hover, Argb Separator, Argb Gray, Argb Tint);
 
 /// <summary>Resolución pura de la paleta: modo claro/oscuro, acento y colores derivados de los ajustes de apariencia.</summary>
 public static class BarPaletteResolver
@@ -22,6 +23,16 @@ public static class BarPaletteResolver
     public static readonly Argb FallbackAccent = Argb.Opaque(0x00, 0x78, 0xD4);
 
     public const int HoverPercent = 8, SeparatorPercent = 12, GrayPercent = 40;
+
+    /// <summary>
+    /// Qué parte de la opacidad de los ajustes va en el tinte de Acrílico/Mica: el backdrop ya aporta su propio cuerpo, así que con
+    /// la misma opacidad que en Sólido el fondo quedaría casi opaco (docs/SPIKE-render.md; 92 → 70, 40 → 30, 100 → 76).
+    /// </summary>
+    public const double TintFactor = 0.76;
+
+    /// <summary>Porcentaje de opacidad del tinte de Acrílico/Mica para una opacidad de fondo (0–100) de los ajustes.</summary>
+    public static int TintPercent(int backgroundOpacity) =>
+        (int)Math.Round(Math.Clamp(backgroundOpacity, 0, 100) * TintFactor, MidpointRounding.AwayFromZero);
 
     /// <summary>true = oscuro. <see cref="ThemeMode.System"/> sigue a <c>AppsUseLightTheme</c>.</summary>
     public static bool ResolveDark(ThemeMode mode, bool systemAppsUseLightTheme) => mode switch
@@ -49,6 +60,7 @@ public static class BarPaletteResolver
             Outline: outline.WithPercent(a.OutlineOpacity),
             Hover: textRgb.WithPercent(HoverPercent),
             Separator: textRgb.WithPercent(SeparatorPercent),
-            Gray: textRgb.WithPercent(GrayPercent));
+            Gray: textRgb.WithPercent(GrayPercent),
+            Tint: (dark ? DarkBackground : LightBackground).WithPercent(TintPercent(a.BackgroundOpacity)));
     }
 }

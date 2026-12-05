@@ -20,7 +20,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T3 | Core: settings, tema, geometría | careful | T1 | hecho |
 | T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | hecho |
 | T5a | Ventana de la barra: Sólido, modos, región, animación | careful | T2b, T3, T4 | hecho |
-| T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | pendiente |
+| T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | hecho |
 | T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | pendiente |
 | T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
@@ -152,3 +152,15 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   "Restaurar la barra de Windows" hace la salida limpia). Por `PostMessage` no abre: WPF lo ubica con el cursor real.
   Sin verificar:
   DPI ≠ 100 % y multi-monitor.
+- 2026-12-05 (T5b): `Bar/BackdropWindow` (WPF vacía, dueña de `BarWindow`) + `Platform/Composition/BackdropCompositor`
+  (HostBackdropBrush / BlurredWallpaperBackdropBrush, tinte, contorno en composición, animación en DWM a la par de WPF).
+  Tinte = `BackgroundOpacity` × 0,76 (92 → 70). Con `EnableTransparency` = 0 o sin Mica → Sólido. Única excepción a CsWin32:
+  `SetWindowCompositionAttribute` (`Composition/Accent.cs`). Corregido en la revisión en vivo:
+  (1) la app no tiene `MainWindow` (`App.xaml.cs`): Wpf.Ui `ApplicationThemeManager.Apply` le pintaba a la ventana principal
+  su fondo opaco (#202020 / #FAFAFA) en cada cambio de tema, tapaba el Acrílico y dejaba el Sólido opaco;
+  (2) `NativeWindow.PlaceBehind`: con la barra topmost se sube a la dueña a `HWND_TOPMOST` (con insertAfter = la poseída otra
+  ventana topmost quedaba en el medio); (3) `ActiveLook`: `WM_NCACTIVATE` siempre activo en la ventana de fondo (truco del spike).
+  Verificado en vivo sobre franjas de colores: Acrílico oscuro y claro con desenfoque real, Mica (desenfoca el fondo de pantalla),
+  Islas con animación en composición (contorno y desenfoque se mueven juntos), cambio en vivo Sólido ↔ Acrílico ↔ Mica,
+  orden Z al subir la barra y en pantalla completa, crash simulado con Acrílico activo. Sin verificar: DPI ≠ 100 % y
+  multi-monitor, `EnableTransparency` = 0.

@@ -99,4 +99,32 @@ public class BarPaletteTests
     [InlineData(-5, 0)]
     [InlineData(150, 255)]
     public void Percent_to_alpha(int percent, int alpha) => Assert.Equal(alpha, Argb.PercentToAlpha(percent));
+
+    [Theory]
+    [InlineData(92, 70)]
+    [InlineData(40, 30)]
+    [InlineData(100, 76)]
+    [InlineData(0, 0)]
+    [InlineData(150, 76)]
+    public void Tint_percent_is_the_background_opacity_times_076(int opacity, int percent)
+        => Assert.Equal(percent, BarPaletteResolver.TintPercent(opacity));
+
+    [Fact]
+    public void Tint_is_the_theme_background_with_the_reduced_opacity()
+    {
+        var dark = BarPaletteResolver.Resolve(true, Accent, new AppearanceSettings());           // 92 % -> 70 %
+        Assert.Equal(new Argb(Argb.PercentToAlpha(70), 0x1C, 0x1E, 0x24), dark.Tint);
+        Assert.Equal(179, dark.Tint.A);
+        var light = BarPaletteResolver.Resolve(false, Accent, new AppearanceSettings { BackgroundOpacity = 100 });
+        Assert.Equal(new Argb(Argb.PercentToAlpha(76), 0xF3, 0xF3, 0xF3), light.Tint);
+        Assert.Equal(194, light.Tint.A);
+    }
+
+    [Fact]
+    public void Tint_does_not_change_the_outline()
+    {
+        var a = new AppearanceSettings { BackgroundOpacity = 50 };
+        var p = BarPaletteResolver.Resolve(true, Accent, a);
+        Assert.Equal(new Argb(20, 255, 255, 255), p.Outline);
+    }
 }

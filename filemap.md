@@ -24,6 +24,7 @@ src/ZeroBar.Core/Geometry/RegionPlan.cs — qué región de ventana aplicar al e
 src/ZeroBar.Core/Geometry/SurfaceTransitions.cs — qué hace cada superficie al cambiar el layout (Snap/Resize/Appear/Disappear) y duración de 150 ms
 src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, alfa por porcentaje)
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
+src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover/quitar, compresión de tasks (FitTasks)
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit)
 src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
@@ -41,6 +42,9 @@ src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVE
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
 src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema (CsWin32)
+src/ZeroBar.Platform/Composition/BackdropCompositor.cs — Windows.UI.Composition detrás de la barra (T5b): cola de despacho y Compositor únicos, DesktopWindowTarget, backdrop + tinte + contorno por superficie y animación de Offset/Size/Opacity (datos planos, sin WPF)
+src/ZeroBar.Platform/Composition/Accent.cs — única excepción de P/Invoke a mano: SetWindowCompositionAttribute (ACCENT_ENABLE_HOSTBACKDROP)
+src/ZeroBar.Platform/Composition/ActiveLook.cs — WM_NCACTIVATE siempre activo para que DWM no pase el backdrop a su color de reserva
 src/ZeroBar.Platform/Shell/WindowRegion.cs — SetWindowRgn con la unión de HitRegion (CreateRoundRectRgn + CombineRgn)
 src/ZeroBar.Platform/Shell/PrimaryMonitor.cs — rect (px físicos) y escala del monitor principal
 src/ZeroBar.Platform/Shell/ProcessWait.cs — espera a que un proceso termine (OpenProcess + WaitForSingleObject)
@@ -50,8 +54,9 @@ src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
 src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranque de la barra
 src/ZeroBar.App/App.xaml.cs — arranque, caminos de salida (limpio, excepciones, fin de sesión) y pipe de control
-src/ZeroBar.App/Bar/BarWindow.xaml(.cs) — ventana definitiva de la barra (T5a): WPF sin AllowsTransparency + vidrio de DWM, dos capas (superficies y contenido), hook de ImmersiveColorSet
-src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y animación de ancho desde ajustes + tema + anchos medidos; menú del área vacía
+src/ZeroBar.App/Bar/BarWindow.xaml(.cs) — ventana definitiva de la barra (T5a): WPF sin AllowsTransparency + vidrio de DWM, dos capas (superficies y contenido), hook de ImmersiveColorSet; evento PositionChanged (WM_WINDOWPOSCHANGED)
+src/ZeroBar.App/Bar/BackdropWindow.cs — ventana de atrás con Acrílico/Mica (T5b): Window de WPF vacío, dueña de la barra, sigue su rect y orden Z, misma región
+src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y animación de ancho desde ajustes + tema + anchos medidos; menú del área vacía; elige el fondo efectivo y crea/destruye la BackdropWindow, y le pasa los mismos cambios de superficie a la composición
 src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorno y relleno) y SurfaceKeys
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
@@ -59,7 +64,7 @@ src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (Widg
 src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (hoy todas de relleno; T6-T10 las reemplazan)
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a (inicio, tareas, bandeja, glifos, reloj, espaciador, separador)
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover, cajas grises, textos, glifos)
-src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui
+src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
 src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con debounce de 200 ms; ignora los guardados propios
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
@@ -69,7 +74,7 @@ src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumen
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, RegionPlan, SurfaceTransitions, BarPalette, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

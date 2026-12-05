@@ -36,11 +36,18 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   `BarPalette`; Platform `Glass`, `WindowRegion`. 196 tests. Verificado en vivo (PLAN §Decisiones T5a).
 - Para probar modos en vivo: escribir `%LOCALAPPDATA%\ZeroBar\settings.json` (camelCase, p. ej.
   `{"version":1,"appearance":{"mode":"Islands"}}`) con ZeroBar corriendo; se recarga solo. Borrarlo al terminar.
+- T5b fondos Acrílico y Mica (commit "T5b: …", verificado en vivo; 3 correcciones de la revisión en PLAN §Decisiones T5b): Core `BackdropResolver` + `BarPalette.Tint`
+  (76 % de la opacidad, 217 tests); Platform `Composition/` (`BackdropCompositor`, `Accent.cs` = única excepción de P/Invoke a mano);
+  App `Bar/BackdropWindow` (Window de WPF vacío, dueña de la barra, sigue rect y orden Z desde `WM_WINDOWPOSCHANGED`),
+  `BarController` (fondo efectivo, composición en espejo de las animaciones de WPF, región para las dos ventanas),
+  `ThemeService.TransparencyEnabled`, paso "cerrar la ventana de fondo" en el apagado limpio. Probado sin la app (experimentos
+  descartables): orden Z con dueña/poseída y la composición en una ventana WPF fuera de pantalla (crea, anima, cambia de tipo y se libera sin errores).
+- Para probar Acrílico/Mica en vivo: `%LOCALAPPDATA%\Zero\theme.json` con `"backdrop": "Acrylic"` o `"Mica"` (se recarga solo). Borrarlo al
+  terminar. Para juzgar el desenfoque hace falta algo colorido debajo de la barra (Mica desenfoca el fondo de pantalla, no las ventanas).
 
 ## En curso
 - Nada.
 
 ## Próximo paso
-- T5b (careful): `BackdropWindow` de Acrílico/Mica (`docs/SPIKE-render.md` §Técnica elegida, punto 4 y §Fondos);
-  hoy Acrylic/Mica se dibujan como Sólido y se loguea "pendiente de T5b". Después T5c (auto-ocultar).
+- T5c (careful): auto-ocultar `Always` / `WhenTouched` (SPEC §Bordes dinámicos; con dos ventanas en Acrílico/Mica, ocultar las dos).
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

@@ -26,7 +26,10 @@ public sealed class ThemeService
     public Argb Accent { get; private set; } = BarPaletteResolver.FallbackAccent;
     public Backdrop Backdrop => Theme.Backdrop;
 
-    /// <summary>Cambió el modo resuelto, el acento resuelto o el fondo (hilo de UI).</summary>
+    /// <summary>"Efectos de transparencia" de Windows (<c>EnableTransparency</c>). Apagada: Acrílico y Mica se dibujan como Sólido (el backdrop saldría opaco).</summary>
+    public bool TransparencyEnabled { get; private set; } = true;
+
+    /// <summary>Cambió el modo resuelto, el acento resuelto, el fondo o la transparencia del sistema (hilo de UI).</summary>
     public event Action? Changed;
 
     /// <summary>Paleta para los ajustes de apariencia dados.</summary>
@@ -46,17 +49,18 @@ public sealed class ThemeService
     {
         bool dark = BarPaletteResolver.ResolveDark(Theme.Mode, SystemAppsUseLightTheme());
         Argb accent = BarPaletteResolver.ResolveAccent(Theme.Accent, SystemAccent());
-        bool changed = !_applied || dark != IsDark || accent != Accent || Theme.Backdrop != _lastBackdrop;
+        bool transparency = SystemTransparencyEnabled();
+        bool changed = !_applied || dark != IsDark || accent != Accent || Theme.Backdrop != _lastBackdrop || transparency != TransparencyEnabled;
         IsDark = dark;
         Accent = accent;
         _lastBackdrop = Theme.Backdrop;
+        TransparencyEnabled = transparency;
         if (!changed) return;
 
-        if (Theme.Backdrop != Backdrop.Solid) Log.Info($"tema: fondo {Theme.Backdrop} pendiente de T5b; se dibuja como Solid");
         ApplyToWpfUi(dark, accent);
         BarResources.Apply(BarPaletteResolver.Resolve(dark, accent, new AppearanceSettings()));
         _applied = true;
-        Log.Info($"tema: {(dark ? "oscuro" : "claro")}, acento {accent}, fondo {Theme.Backdrop}");
+        Log.Info($"tema: {(dark ? "oscuro" : "claro")}, acento {accent}, fondo {Theme.Backdrop}, transparencia del sistema {(transparency ? "activada" : "desactivada")}");
         Changed?.Invoke();
     }
 
@@ -73,6 +77,17 @@ public sealed class ThemeService
         {
             Log.Warn("tema: no se pudo aplicar a Wpf.Ui", ex);
         }
+    }
+
+    /// <summary><c>HKCU\...\Themes\Personalize\EnableTransparency</c>: solo 0 la apaga (ausente o ilegible = activada). Se relee en el mismo <c>ImmersiveColorSet</c>.</summary>
+    private static bool SystemTransparencyEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return BackdropResolver.TransparencyFromRegistry(key?.GetValue("EnableTransparency") as int?);
+        }
+        catch { return true; }
     }
 
     private static bool SystemAppsUseLightTheme()

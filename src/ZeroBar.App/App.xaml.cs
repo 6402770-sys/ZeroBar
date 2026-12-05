@@ -43,6 +43,10 @@ public partial class App : Application
         var monitor = new PrimaryMonitor();
         _host = new ShellHost(Dispatcher, _settings, monitor, new TaskbarStateFile());
         _window = new BarWindow(_host);
+        // Sin MainWindow: Wpf.Ui (ApplicationThemeManager.Apply, en cada cambio de tema) le pone a la ventana principal su fondo de
+        // aplicación opaco (#202020 / #FAFAFA) y le toca el backdrop de DWM, lo que tapaba el Acrílico. La barra no lo necesita
+        // (ShutdownMode es explícito).
+        MainWindow = null;
         _window.SystemColorsChanged += () => Dispatcher.BeginInvoke(new Action(_theme.OnSystemColorsChanged));
         _bar = new BarController(_window, _host, _settings, _theme, monitor,
             openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
@@ -145,6 +149,7 @@ public partial class App : Application
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
+            ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña
             ("cerrar la ventana", () => _window?.CloseForShutdown()),
             ("Shutdown", Shutdown),
         ], f => Log.Error($"apagado: falló el paso '{f.Name}'", f.Error));

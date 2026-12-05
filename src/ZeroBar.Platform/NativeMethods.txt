@@ -54,3 +54,15 @@ CombineRgn
 SetWindowRgn
 DeleteObject
 RGN_COMBINE_MODE
+GetWindowRect
+WINDOWPOS
+CreateDispatcherQueueController
+DispatcherQueueOptions
+ICompositorDesktopInterop
+DISPATCHERQUEUE_THREAD_TYPE
+DISPATCHERQUEUE_THREAD_APARTMENTTYPE
+GetWindow
+GET_WINDOW_CMD
+DefWindowProc
+SendMessage
+WM_NCACTIVATE

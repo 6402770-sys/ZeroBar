@@ -1,3 +1,4 @@
+using Windows.Win32.UI.WindowsAndMessaging;
 using Windows.Win32;
 
 namespace ZeroBar.Platform.Shell;
@@ -44,5 +45,18 @@ public static class ShellMessages
         if (message != PInvoke.WM_SETTINGCHANGE || lParam == 0) return false;
         try { return string.Equals(System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam), "ImmersiveColorSet", StringComparison.Ordinal); }
         catch { return false; }
+    }
+
+    /// <summary>
+    /// <c>WM_WINDOWPOSCHANGED</c>: la ventana cambió de lugar, de tamaño o de orden Z. <paramref name="zOrderChanged"/> es false si el
+    /// mensaje trae <c>SWP_NOZORDER</c>. (lParam apunta a un <c>WINDOWPOS</c>; solo se lee si el mensaje es ese.)
+    /// </summary>
+    public static unsafe bool IsWindowPosChanged(uint message, nint lParam, out bool zOrderChanged)
+    {
+        zOrderChanged = false;
+        if (message != PInvoke.WM_WINDOWPOSCHANGED || lParam == 0) return false;
+        var pos = (WINDOWPOS*)lParam;
+        zOrderChanged = (pos->flags & SET_WINDOW_POS_FLAGS.SWP_NOZORDER) == 0;
+        return true;
     }
 }

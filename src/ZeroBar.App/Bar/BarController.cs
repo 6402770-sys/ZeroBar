@@ -11,6 +11,7 @@ using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
+using ZeroBar.Platform.Composition;
 using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App.Bar;
@@ -42,6 +43,12 @@ public sealed class BarController
     private bool _queued;
     private int _token, _pending;
     private (double Monitor, double Window)? _loggedScales;
+
+    // Acrílico/Mica: la ventana de composición de atrás existe solo mientras el fondo efectivo no es Solid.
+    private BackdropWindow? _backdrop;
+    private bool _micaAvailable = BackdropCompositor.IsMicaSupported;
+    private bool _compositionBroken, _shutdown;
+    private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
         Action openSettings, Action restoreTaskbar)
@@ -102,6 +109,7 @@ public sealed class BarController
         LogScales(monitor.Scale, scale);
 
         BarPalette palette = _theme.Palette(a);
+        Backdrop backdrop = ResolveBackdrop(palette, a, scale, out bool freshBackdrop);
         EnsureWidgets(_settings.Current.Zones, a.Height);
         ZoneWidths widths = MeasureZones();
         BarLayout layout = BarGeometry.Compute(new BarGeometryInput(monitor.Rect, monitor.Scale, a, widths));
@@ -114,8 +122,19 @@ public sealed class BarController
         bool wasAnimating = _pending > 0; // llegó un cambio con otra animación a mitad
         int token = ++_token;
         _pending = 0;
-        var paint = new Paint(BarResources.ToBrush(palette.Background), BarResources.ToBrush(palette.Outline), a.OutlineWidth);
-        foreach (var change in changes) ApplyChange(change, paint, scale, duration, token);
+        // Sólido: WPF dibuja relleno y contorno. Acrílico/Mica: WPF no dibuja nada (el transparente sí recibe clics) y todo va en composición.
+        var paint = backdrop == Backdrop.Solid
+            ? new Paint(BarResources.ToBrush(palette.Background), BarResources.ToBrush(palette.Outline), a.OutlineWidth)
+            : new Paint(Brushes.Transparent, Brushes.Transparent, 0);
+        // La composición recibe los mismos cambios, en el mismo momento que las animaciones de WPF. Una ventana de fondo recién creada
+        // arranca con las superficies finales (sin animar) y recién desde el próximo cambio se anima.
+        BackdropCompositor? composition = _backdrop is null ? null : _backdrop.Compositor;
+        if (freshBackdrop && composition is not null)
+        {
+            foreach (var s in layout.Surfaces) composition.Place(SurfaceKeys.Of(s.Zone), s.Rect, s.Radius, 0, animate: false, fadeIn: false);
+            composition = null;
+        }
+        foreach (var change in changes) ApplyChange(change, paint, scale, duration, token, composition);
         PlaceContent(layout, scale);
 
         var plan = RegionPlan.Create(_region, layout.HitRegions, animated || wasAnimating);
@@ -190,7 +209,7 @@ public sealed class BarController
 
     private readonly record struct Paint(Brush Background, Brush Outline, double OutlineWidth);
 
-    private void ApplyChange(SurfaceChange change, Paint paint, double scale, int duration, int token)
+    private void ApplyChange(SurfaceChange change, Paint paint, double scale, int duration, int token, BackdropCompositor? composition)
     {
         int key = SurfaceKeys.Of(change.Zone);
         _views.TryGetValue(key, out SurfaceView? view);
@@ -201,11 +220,13 @@ public sealed class BarController
             if (change.Kind == SurfaceChangeKind.Disappear)
             {
                 view.Target = null;
+                composition?.Fade(key, duration);
                 Animate(view, UIElement.OpacityProperty, 0, duration, token);
             }
             else
             {
                 Remove(view);
+                composition?.Remove(key);
                 _views.Remove(key); // si no, una superficie que vuelve con la misma clave reusaría una vista fuera del Canvas
             }
             return;
@@ -225,24 +246,30 @@ public sealed class BarController
         {
             case SurfaceChangeKind.Resize when !isNew:
                 AnimateRect(view, change.To, scale, duration, token);
+                composition?.Place(key, change.To.Rect, change.To.Radius, duration, animate: true, fadeIn: false);
                 break;
             case SurfaceChangeKind.Appear when isNew:
                 SnapRect(view, change.To, scale);
                 view.Opacity = 0;
                 Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                composition?.Place(key, change.To.Rect, change.To.Radius, duration, animate: false, fadeIn: true);
                 break;
             case SurfaceChangeKind.Appear:
                 // Reaparece una isla que se estaba desvaneciendo: vuelve desde donde está.
                 AnimateRect(view, change.To, scale, duration, token);
                 Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                composition?.Place(key, change.To.Rect, change.To.Radius, duration, animate: true, fadeIn: true);
                 break;
             case SurfaceChangeKind.None when duration > 0 && view.HasAnimatedProperties:
                 // Había una animación a mitad hacia este mismo destino: se retoma desde donde está bajo la tanda nueva.
                 AnimateRect(view, change.To, scale, duration, token);
                 Animate(view, UIElement.OpacityProperty, 1, duration, token);
+                composition?.Place(key, change.To.Rect, change.To.Radius, duration, animate: true, fadeIn: true);
                 break;
             default:
                 SnapRect(view, change.To, scale);
+                // Sin cambio (None) no se toca la composición: un Snap cortaría una animación suya que todavía corre.
+                if (change.Kind != SurfaceChangeKind.None) composition?.Place(key, change.To.Rect, change.To.Radius, 0, animate: false, fadeIn: false);
                 break;
         }
     }
@@ -327,6 +354,7 @@ public sealed class BarController
             view.Opacity = 1;
             ClearAnimations(view);
         }
+        _backdrop?.Compositor.Prune(_views.Keys); // las islas que terminaron de desvanecerse
         if (_endRegion is { } end)
         {
             _endRegion = null;
@@ -344,10 +372,92 @@ public sealed class BarController
             WindowRegion.Apply(_window.Handle, regions);
             _region = regions;
             _regionSet = true;
+            _backdrop?.ApplyRegion(regions); // la ventana de fondo lleva la misma región (su propia HRGN)
         }
         catch (Exception ex)
         {
             Log.Error("no se pudo aplicar la región de la ventana", ex);
         }
+    }
+
+    // ---- Fondo: Sólido (WPF) o Acrílico/Mica (ventana de composición de atrás) ----
+
+    /// <summary>
+    /// Decide el fondo efectivo (función pura <see cref="BackdropResolver"/> + lo que se descubre al crear la composición) y deja la
+    /// ventana de fondo en consecuencia: la crea al pasar a Acrílico/Mica (<paramref name="fresh"/> = true), cambia de tipo y de estilo si
+    /// ya existe, y la libera al volver a Sólido. Si no se puede, cae a Sólido y lo loguea.
+    /// </summary>
+    private Backdrop ResolveBackdrop(BarPalette palette, AppearanceSettings a, double scale, out bool fresh)
+    {
+        fresh = false;
+        Backdrop requested = _theme.Backdrop;
+        BackdropDecision decision = BackdropResolver.Resolve(requested, _theme.TransparencyEnabled, _micaAvailable);
+        Backdrop effective = decision.Effective;
+        string? reason = decision.FallbackReason;
+
+        if (effective != Backdrop.Solid && _shutdown) (effective, reason) = (Backdrop.Solid, "la barra se está cerrando");
+        if (effective != Backdrop.Solid && _compositionBroken) (effective, reason) = (Backdrop.Solid, "la composición falló antes en esta sesión");
+
+        if (effective == Backdrop.Solid)
+        {
+            ReleaseBackdrop();
+        }
+        else
+        {
+            BackdropKind kind = effective == Backdrop.Mica ? BackdropKind.Mica : BackdropKind.Acrylic;
+            // El trazo se ve en píxeles enteros (como el borde de WPF con UseLayoutRounding).
+            var style = new BackdropStyle(palette.Tint, palette.Outline, (int)Math.Round(a.OutlineWidth * scale));
+            if (_backdrop is null)
+            {
+                _backdrop = BackdropWindow.TryOpen(_window, kind, style, out BackdropFailure failure, out string? detail);
+                if (_backdrop is null)
+                {
+                    if (failure == BackdropFailure.MicaUnavailable) _micaAvailable = false;
+                    else _compositionBroken = true;
+                    (effective, reason) = (Backdrop.Solid, failure == BackdropFailure.MicaUnavailable
+                        ? $"Mica no disponible: {detail}" : $"no se pudo crear la composición: {detail}");
+                }
+                else
+                {
+                    fresh = true;
+                    if (_regionSet) _backdrop.ApplyRegion(_region);
+                }
+            }
+            else if (!_backdrop.Compositor.SetKind(kind))
+            {
+                _micaAvailable = false;
+                ReleaseBackdrop();
+                (effective, reason) = (Backdrop.Solid, "Mica no disponible: el compositor no dio el pincel");
+            }
+            else
+            {
+                _backdrop.Compositor.SetStyle(style);
+            }
+        }
+
+        if (_loggedBackdrop != (requested, effective, reason))
+        {
+            _loggedBackdrop = (requested, effective, reason);
+            Log.Info(reason is null
+                ? $"fondo: {effective}"
+                : $"fondo: {requested} pedido, se dibuja {effective} porque {reason}");
+        }
+        return effective;
+    }
+
+    private void ReleaseBackdrop()
+    {
+        BackdropWindow? backdrop = _backdrop;
+        _backdrop = null;
+        backdrop?.Release();
+    }
+
+    /// <summary>
+    /// Apagado limpio: suelta y cierra la ventana de fondo (si hay) antes de cerrar la barra, y no la vuelve a crear. Idempotente.
+    /// </summary>
+    public void CloseBackdrop()
+    {
+        _shutdown = true;
+        ReleaseBackdrop();
     }
 }
