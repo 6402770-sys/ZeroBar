@@ -1,0 +1,300 @@
+using System.Collections.Specialized;
+using System.Windows;
+using System.Windows.Threading;
+using ManagedShell;
+using ManagedShell.AppBar;
+using ManagedShell.Common.Logging;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
+using ZeroBar.Core.Shell;
+using ZeroBar.Platform.Shell;
+
+namespace ZeroBar.App.Shell;
+
+/// <summary>
+/// El anfitrión del shell: oculta la barra nativa, registra el AppBar, mantiene ManagedShell y garantiza que la nativa vuelva
+/// (SPEC §Invariante de seguridad). Recibe el hwnd de la ventana de la barra y no depende de su XAML. Todo, salvo
+/// <see cref="RestoreNativeOnly"/>, se usa desde el hilo de UI.
+/// </summary>
+public sealed class ShellHost
+{
+    private const int NoState = -1;
+
+    private readonly Dispatcher _dispatcher;
+    private readonly SettingsStore _settings;
+    private readonly IPrimaryMonitor _monitor;
+    private readonly TaskbarStateFile _stateFile;
+    private readonly AppBarRegistration _appBar = new();
+    private readonly TaskbarShowWatcher _watcher = new(NativeTaskbar.Hide);
+
+    private ShellManager? _shell;
+    private nint _hwnd, _tray;
+    private uint _explorerPid;
+    private volatile int _savedState = NoState; // estado original de la nativa; lo leen también los handlers de otros hilos
+    private bool _layoutQueued, _fullScreenActive;
+    private volatile bool _restored;
+
+    public ShellHost(Dispatcher dispatcher, SettingsStore settings, IPrimaryMonitor monitor, TaskbarStateFile stateFile)
+    {
+        _dispatcher = dispatcher;
+        _settings = settings;
+        _monitor = monitor;
+        _stateFile = stateFile;
+    }
+
+    /// <summary>Posiciona la ventana según la geometría actual, sin tocar la barra nativa (antes de mostrarla).</summary>
+    public void PlaceWindow(nint hwnd) => NativeWindow.SetBounds(hwnd, ComputeLayout().Window);
+
+    /// <summary>Pide recalcular y reaplicar la posición (una sola vez por tanda de mensajes, sin timers).</summary>
+    public void RequestLayout()
+    {
+        if (_layoutQueued || _restored) return;
+        _layoutQueued = true;
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            _layoutQueued = false;
+            if (_restored) return;
+            try { ApplyLayout(); }
+            catch (Exception ex) { Log.Error("no se pudo reaplicar la geometría", ex); }
+        }), DispatcherPriority.Background);
+    }
+
+    /// <summary>Secuencia de arranque; llamar tras el primer render (<c>Loaded</c> + <c>ContextIdle</c>).</summary>
+    public void Start(nint hwnd)
+    {
+        if (_restored) return;
+        _hwnd = hwnd;
+
+        nint tray = NativeTaskbar.FindExplorerTray();
+        bool canHide = false;
+        if (tray == 0) Log.Warn("start: no hay Explorador (Shell_TrayWnd); no se oculta nada hasta que llegue TaskbarCreated");
+        else canHide = CaptureState(tray);
+
+        try { SelfProcess.Start($"{LaunchMode.WatchdogLaunchArg} {Environment.ProcessId}"); Log.Info("start: watchdog pedido"); }
+        catch (Exception ex) { Log.Error("start: no se pudo lanzar el watchdog", ex); }
+
+        if (canHide) TakeOver(tray);
+        else ApplyLayout();
+
+        StartShellManager();
+        DetectConflictingTools();
+    }
+
+    /// <summary>Hook de mensajes de la ventana (<c>HwndSource.AddHook</c>).</summary>
+    public nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (_restored) return 0;
+        try
+        {
+            switch (ShellMessages.Classify((uint)msg, wParam))
+            {
+                case ShellMessage.Activate: _appBar.Activate(); break;
+                case ShellMessage.WindowPosChanged: _appBar.WindowPosChanged(); break;
+                case ShellMessage.AppBarPosChanged:
+                case ShellMessage.DisplayChanged:
+                case ShellMessage.DpiChanged: RequestLayout(); break;
+                case ShellMessage.MinimizeRequested: handled = true; break;
+                case ShellMessage.TaskbarCreated: OnTaskbarCreated(); break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"error en el hook de mensajes (0x{msg:X})", ex);
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Restaura todo en el hilo de UI: re-ocultado, barra nativa, AppBar y ManagedShell. Idempotente. Con
+    /// <paramref name="deleteState"/> borra el archivo de estado si la restauración salió bien (los caminos de emergencia no lo borran:
+    /// lo hace el watchdog).
+    /// </summary>
+    public void RestoreAll(bool deleteState, string reason)
+    {
+        if (_restored) return;
+        _restored = true;
+        Log.Info($"restaurando la barra nativa ({reason})");
+
+        bool restored = false, shellDisposed = false;
+        var failed = SafeSteps.Run(
+        [
+            ("watcher.Detach", _watcher.Detach),
+            ("restaurar la barra nativa", () =>
+            {
+                if (_savedState != NoState) restored = NativeTaskbar.Restore(_savedState);
+            }),
+            ("appBar.Remove", _appBar.Remove),
+            ("ShellManager.Dispose", () =>
+            {
+                ShellManager? shell = _shell;
+                _shell = null;
+                shell?.Dispose(); // destruye su Shell_TrayWnd falso y difunde TaskbarCreated
+                shellDisposed = shell is not null;
+            }),
+            ("difundir TaskbarCreated", () =>
+            {
+                if (!shellDisposed) NativeTaskbar.BroadcastTaskbarCreated();
+            }),
+            ("borrar el estado guardado", () =>
+            {
+                if (deleteState && restored) _stateFile.Delete();
+            }),
+        ], f => Log.Error($"restaurar: falló el paso '{f.Name}'", f.Error));
+
+        Log.Info($"restauración terminada (barra restaurada={restored}, pasos fallidos={failed.Count})");
+    }
+
+    /// <summary>Solo Win32 puro, seguro desde cualquier hilo: para el handler de excepciones de un hilo que no es el de UI.</summary>
+    public void RestoreNativeOnly()
+    {
+        Log.Info("restaurando la barra nativa (solo Win32)");
+        SafeSteps.Run(
+        [
+            ("restaurar la barra nativa", () =>
+            {
+                if (_savedState != NoState) NativeTaskbar.Restore(_savedState);
+            }),
+            ("difundir TaskbarCreated", NativeTaskbar.BroadcastTaskbarCreated),
+        ], f => Log.Error($"restaurar: falló el paso '{f.Name}'", f.Error));
+    }
+
+    private BarLayout ComputeLayout()
+    {
+        MonitorInfo monitor = _monitor.Get();
+        return BarGeometry.Compute(new BarGeometryInput(monitor.Rect, monitor.Scale, _settings.Current.Appearance, new ZoneWidths(0, 0, 0)));
+    }
+
+    private void ApplyLayout()
+    {
+        BarLayout layout = ComputeLayout();
+        NativeWindow.SetBounds(_hwnd, layout.Window);
+        if (_tray == 0) return; // sin Explorador no hay a quién registrarle el AppBar
+        PixelRect granted = _appBar.SetPos(_hwnd, _settings.Current.Appearance.Position, layout.Reserved);
+        if (granted != layout.Reserved) Log.Info($"appbar: se pidió {layout.Reserved} y el sistema concedió {granted}");
+    }
+
+    /// <summary>Guarda el estado original en disco (si no hay uno) y lo toma como el estado a restaurar. False si no se pudo guardar: entonces no se oculta nada.</summary>
+    private bool CaptureState(nint tray)
+    {
+        try
+        {
+            int live = NativeTaskbar.GetState(tray);
+            bool wrote = _stateFile.WriteIfAbsent(live);
+            int? stored = _stateFile.TryRead();
+            _savedState = TaskbarPolicy.ResolveState(stored, live);
+            Log.Info(wrote
+                ? $"estado original de la barra nativa guardado: {live}"
+                : $"ya había un estado guardado ({(stored is null ? "ilegible" : stored)}): un arranque anterior no restauró; en vivo {live}, se restaurará {_savedState}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo guardar el estado de la barra nativa; no se la oculta", ex);
+            return false;
+        }
+    }
+
+    private void TakeOver(nint tray)
+    {
+        _tray = tray;
+        _explorerPid = NativeTaskbar.ProcessIdOf(tray);
+        NativeTaskbar.Hide(tray);
+        ApplyLayout();
+        _watcher.Attach(tray, _explorerPid);
+        Log.Info($"barra nativa oculta (Explorador {_explorerPid})");
+    }
+
+    private void OnTaskbarCreated()
+    {
+        nint tray = NativeTaskbar.FindExplorerTray();
+        uint pid = NativeTaskbar.ProcessIdOf(tray);
+        Log.Info($"TaskbarCreated recibido (barra del Explorador {tray}, pid {pid})");
+        if (!TaskbarPolicy.IsExplorerRestart(_tray, _explorerPid, tray, pid)) return;
+
+        Log.Info($"el Explorador se reinició (barra {_tray} -> {tray}, pid {_explorerPid} -> {pid})");
+        if (_savedState == NoState && !CaptureState(tray)) return; // no había Explorador al arrancar
+        _tray = tray;
+        _explorerPid = pid;
+        NativeTaskbar.Hide(tray);
+        _appBar.Remove();
+        ApplyLayout();
+        _watcher.Attach(tray, pid);
+    }
+
+    private void StartShellManager()
+    {
+        try
+        {
+            ShellLogger.Severity = LogSeverity.Warning;
+            ShellLogger.Log += OnShellLog;
+            // No se toca ExplorerHelper.HideExplorerTaskbar: ocultar la nativa es responsabilidad de este host.
+            _shell = new ShellManager(ShellManager.DefaultShellConfig);
+            _shell.FullScreenHelper.FullScreenApps.CollectionChanged += OnFullScreenAppsChanged;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo iniciar ManagedShell; se sigue sin él", ex);
+        }
+    }
+
+    private static void OnShellLog(object? sender, LogEventArgs e)
+        => Log.Warn($"[ManagedShell {e.Severity}] {e.Message}", e.Exception);
+
+    private void OnFullScreenAppsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(new Action(UpdateFullScreen));
+            return;
+        }
+        UpdateFullScreen();
+    }
+
+    /// <summary>La barra baja al fondo mientras haya una app en pantalla completa en el monitor principal y vuelve a topmost al salir.</summary>
+    private void UpdateFullScreen()
+    {
+        if (_restored || _shell is null) return;
+        try
+        {
+            PixelRect primary = _monitor.Get().Rect;
+            bool any = _shell.FullScreenHelper.FullScreenApps.ToArray().Any(app => app.screen is { } s
+                && (s.IsVirtualScreen || (s.Bounds.X == primary.X && s.Bounds.Y == primary.Y
+                    && s.Bounds.Width == primary.Width && s.Bounds.Height == primary.Height)));
+            if (any == _fullScreenActive) return;
+            _fullScreenActive = any;
+            if (any) NativeWindow.SendToBottom(_hwnd);
+            else NativeWindow.SetTopmost(_hwnd);
+            Log.Info(any ? "pantalla completa: la barra queda debajo" : "pantalla completa terminó: la barra vuelve arriba");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo actualizar el estado de pantalla completa", ex);
+        }
+    }
+
+    /// <summary>Avisa una sola vez por arranque si hay otras herramientas que tocan la barra nativa. No las cierra.</summary>
+    private void DetectConflictingTools()
+    {
+        IReadOnlyList<string> tools;
+        try { tools = ConflictingTools.DetectRunning(); }
+        catch (Exception ex)
+        {
+            Log.Warn("no se pudieron detectar herramientas en conflicto", ex);
+            return;
+        }
+        if (tools.Count == 0) return;
+
+        string names = string.Join(", ", tools);
+        Log.Warn($"herramientas que tocan la barra nativa y chocan con ZeroBar: {names}");
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_restored) return;
+            MessageBox.Show(
+                L.T($"ZeroBar detectó que {names} está en ejecución. Esas herramientas también modifican la barra de tareas nativa y chocan con ZeroBar. Conviene cerrarlas.",
+                    $"ZeroBar detected that {names} is running. Those tools also modify the native taskbar and conflict with ZeroBar. You should close them."),
+                "ZeroBar", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }), DispatcherPriority.Background);
+    }
+}

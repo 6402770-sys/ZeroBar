@@ -25,11 +25,17 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   Decisiones de geometría en PLAN §Decisiones (T3). Se hizo sin workers: el skill `savvy-flow` no lo puede invocar el
   modelo (solo el usuario tipeando `/savvy-flow`).
 
+- T4 shell host y seguridad (commit "T4: …"): Core `Shell/` (LaunchMode, TaskbarStateFile, SingleInstance, SafeSteps,
+  RateLimiter, TaskbarPolicy) y `Diagnostics/Log`; Platform `Shell/` (NativeTaskbar, AppBarRegistration,
+  TaskbarShowWatcher, etc.); App `Program.cs` (modos de línea de comandos), `Shell/ShellHost.cs`, `Shell/RescueModes.cs`,
+  `Shell/ControlPipe.cs`, `Shell/CrashSimulator.cs` y la ventana provisoria `MainWindow`. 149 tests, Debug/Release sin
+  warnings. Verificado en vivo (lista y decisiones en PLAN §Decisiones T4). Log: `%LOCALAPPDATA%\ZeroBar\zerobar.log`.
+
 ## En curso
 - Nada.
 
 ## Próximo paso
-- T4 (shell host y seguridad; careful, riesgo alto): seguir `docs/SPIKE-managedshell.md` §Receta de restauración y SPEC
-  §Invariante de seguridad. El AppBar usa `BarLayout.Reserved` y la ventana `BarLayout.Window` (`BarGeometry.Compute`).
-  Después T5 (ventana de la barra según `docs/SPIKE-render.md` §Técnica elegida; región = unión de `BarLayout.HitRegions`,
-  durante una animación unión de la vieja y la nueva).
+- T5 (careful): ventana de la barra según `docs/SPIKE-render.md` §Técnica elegida, que reemplaza a la `MainWindow`
+  provisoria. `ShellHost` recibe un hwnd y no depende del XAML; la toma de control corre en `Loaded` + `ContextIdle`.
+  Región = unión de `BarLayout.HitRegions`; durante una animación, la unión de la vieja y la nueva.
+- Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

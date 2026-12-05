@@ -22,14 +22,37 @@ src/ZeroBar.Core/Theme/ZeroTheme.cs — tema compartido Zero (modo, acento, fond
 src/ZeroBar.Core/Geometry/BarGeometry.cs — geometría pura: ventana, rect reservado, superficies, regiones de hit-test, slots de zona, MaxZoneWidth
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover/quitar, compresión de tasks (FitTasks)
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit)
+src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
+src/ZeroBar.Core/Shell/LaunchMode.cs — parseo de argumentos (barra, --restore-taskbar [--deep], --watchdog, --watchdog-launch, --quit)
+src/ZeroBar.Core/Shell/TaskbarStateFile.cs — estado original de la barra nativa en disco (escribe si no existe, borra tras restaurar)
+src/ZeroBar.Core/Shell/SingleInstance.cs — mutex de instancia única Local\ZeroBar.Instance
+src/ZeroBar.Core/Shell/SafeSteps.cs — corre pasos nombrados, cada uno en su try/catch
+src/ZeroBar.Core/Shell/RateLimiter.cs — ventana deslizante (límite de re-ocultados)
+src/ZeroBar.Core/Shell/TaskbarPolicy.cs — decisiones puras: qué estado restaurar y si un TaskbarCreated es un reinicio del Explorador
 src/ZeroBar.Platform/ — código nativo: CsWin32 y ManagedShell
 src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
+src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
+src/ZeroBar.Platform/Shell/AppBarRegistration.cs — AppBar propio (ABM_NEW/QUERYPOS/SETPOS/REMOVE) con el rect reservado
+src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVENT_OBJECT_SHOW con límite de frecuencia
+src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
+src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
+src/ZeroBar.Platform/Shell/PrimaryMonitor.cs — rect (px físicos) y escala del monitor principal
+src/ZeroBar.Platform/Shell/ProcessWait.cs — espera a que un proceso termine (OpenProcess + WaitForSingleObject)
+src/ZeroBar.Platform/Shell/ConflictingTools.cs — detecta RoundedTB/TranslucentTB corriendo
+src/ZeroBar.Platform/Shell/PipeInfo.cs — PID del servidor de un pipe
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
-src/ZeroBar.App/MainWindow.xaml — ventana vacía provisional
+src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranque de la barra
+src/ZeroBar.App/App.xaml.cs — arranque, caminos de salida (limpio, excepciones, fin de sesión) y pipe de control
+src/ZeroBar.App/MainWindow.xaml(.cs) — ventana provisoria de T4 (sin bordes, topmost, tool window); T5 la reemplaza
+src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
+src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
+src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control
+src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumentos
+src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

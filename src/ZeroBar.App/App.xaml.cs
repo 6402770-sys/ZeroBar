@@ -1,7 +1,150 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Threading;
+using ZeroBar.App.Shell;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Ipc;
+using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
+using ZeroBar.Core.Shell;
+using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App;
 
 public partial class App : Application
 {
+    private const int CrashExitCode = 3;
+
+    private SettingsStore? _settings;
+    private ShellHost? _host;
+    private MainWindow? _window;
+    private CancellationTokenSource? _pipeCts;
+    private int _quitting, _crashing;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        Log.Info("ZeroBar arrancando");
+        InstallExitPaths();
+
+        _settings = new SettingsStore();
+        BarSettings settings = _settings.Load();
+        L.Set(L.Resolve(settings.General.Language, CultureInfo.CurrentUICulture));
+
+        _host = new ShellHost(Dispatcher, _settings, new PrimaryMonitor(), new TaskbarStateFile());
+        _window = new MainWindow(_host);
+        // Tras el primer render: Loaded + ContextIdle (ContentRendered no se dispara en una ventana sin contenido).
+        _window.Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(OnFirstRender), DispatcherPriority.ContextIdle);
+
+        _pipeCts = new CancellationTokenSource();
+        _ = ControlPipe.RunServerAsync(OnPipeCommand, _pipeCts.Token);
+
+        _window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // Red final: cualquier camino que llegue acá sin haber pasado por el apagado limpio también restaura.
+        StopPipe();
+        _host?.RestoreAll(deleteState: true, "Application.Exit");
+        Log.Info("ZeroBar terminó");
+        base.OnExit(e);
+    }
+
+    private void OnFirstRender()
+    {
+        if (_quitting != 0) return;
+        try
+        {
+            _host!.Start(_window!.Handle);
+#if DEBUG
+            CrashSimulator.ArmFromEnvironment(Dispatcher);
+#endif
+        }
+        catch (Exception ex)
+        {
+            // Falló el arranque del shell: salir limpio (restaura lo que se hubiera alcanzado a hacer).
+            Log.Error("falló el arranque del shell host", ex);
+            BeginShutdown("fallo de arranque");
+        }
+    }
+
+    private void OnPipeCommand(PipeCommand command)
+    {
+        switch (command)
+        {
+            case QuitCommand:
+                Dispatcher.BeginInvoke(new Action(() => BeginShutdown("comando quit")));
+                break;
+            case ShowSettingsCommand:
+                Log.Info("pipe: show-settings recibido (pendiente de T11/T5)");
+                break;
+            case ReloadThemeCommand:
+                Log.Info("pipe: reload-theme recibido (pendiente de T11/T5)");
+                break;
+        }
+    }
+
+    // ---- Caminos de salida (SPEC §Invariante de seguridad) ----
+
+    private void InstallExitPaths()
+    {
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Error("DispatcherUnhandledException", e.Exception);
+            e.Handled = true;
+            CrashExit(onUiThread: true);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Log.Error($"AppDomain.UnhandledException (terminating={e.IsTerminating})", e.ExceptionObject as Exception);
+            CrashExit(onUiThread: Dispatcher.CheckAccess());
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Warn("TaskScheduler.UnobservedTaskException (no mata el proceso)", e.Exception);
+            e.SetObserved();
+        };
+        SessionEnding += (_, e) => BeginShutdown($"fin de sesión ({e.ReasonSessionEnding})");
+    }
+
+    /// <summary>Apagado limpio, en el hilo de UI. Idempotente.</summary>
+    private void BeginShutdown(string reason)
+    {
+        if (Interlocked.Exchange(ref _quitting, 1) == 1) return;
+        Log.Info($"apagado limpio: {reason}");
+        SafeSteps.Run(
+        [
+            ("detener el pipe", StopPipe),
+            ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
+            ("cerrar la ventana", () => _window?.CloseForShutdown()),
+            ("Shutdown", Shutdown),
+        ], f => Log.Error($"apagado: falló el paso '{f.Name}'", f.Error));
+    }
+
+    /// <summary>
+    /// Crash: restaurar paso por paso (sin borrar el archivo de estado: lo hace el watchdog) y salir con <see cref="Environment.Exit"/>;
+    /// si no, el proceso queda vivo y su Shell_TrayWnd falso cuelga las llamadas SHAppBarMessage de otras apps.
+    /// </summary>
+    private void CrashExit(bool onUiThread)
+    {
+        if (Interlocked.Exchange(ref _crashing, 1) == 1) Thread.Sleep(Timeout.Infinite); // otro hilo ya está saliendo
+        try
+        {
+            if (onUiThread) _host?.RestoreAll(deleteState: false, "excepción no manejada");
+            else _host?.RestoreNativeOnly();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("falló la restauración de emergencia", ex);
+        }
+        Log.Error($"saliendo con código {CrashExitCode}");
+        Environment.Exit(CrashExitCode);
+    }
+
+    private void StopPipe()
+    {
+        try { _pipeCts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
 }

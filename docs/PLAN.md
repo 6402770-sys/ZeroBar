@@ -18,7 +18,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T2a | Spike ManagedShell | heavy | T1 | hecho |
 | T2b | Spike de render de bordes | heavy | T1 | hecho |
 | T3 | Core: settings, tema, geometría | careful | T1 | hecho |
-| T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | pendiente |
+| T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | hecho |
 | T5 | Ventana de la barra y bordes dinámicos | careful | T2b, T3, T4 | pendiente |
 | T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
@@ -118,3 +118,19 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   `ZoneLayout.FitTasks` comprime `tasks` con `BarGeometry.MaxZoneWidth`. `spacer` y `separator` pueden repetirse en una
   zona. `theme.json` corrupto no se renombra (es de las dos apps) y al guardar se conservan propiedades desconocidas.
   Enums de settings tolerantes: un valor desconocido cae al default sin invalidar el archivo.
+- 2026-12-05 (T4): estado original de la nativa en `%LOCALAPPDATA%\ZeroBar\taskbar-state.json` (se escribe solo si no
+  existe; lo borran solo la salida limpia, el watchdog y `--restore-taskbar` tras restaurar bien; los caminos de crash
+  restauran pero no lo borran). Si no se puede guardar, no se oculta la nativa. Solo se oculta el `Shell_TrayWnd`
+  principal. Re-ocultado por `EVENT_OBJECT_SHOW` del proceso del Explorador, máx. 10 en 5 s (después se rinde y lo
+  loguea). Watchdog con doble salto (`--watchdog-launch` → `--watchdog`, sin padre vivo); no hace nada si ya corre otra
+  instancia o si no hay archivo de estado. La toma de control corre tras el primer render con `Loaded` + `ContextIdle`
+  (`ContentRendered` no se dispara en una ventana sin contenido). `ShellManager` se crea después de ocultar y registrar el
+  AppBar. Pantalla completa: la barra baja al fondo si hay una app en el monitor principal (`FullScreenApps`). `ZB_CRASH`
+  solo en Debug. Log en `%LOCALAPPDATA%\ZeroBar\zerobar.log`.
+  Verificado en vivo: salida normal, `--quit`, `ZB_CRASH=1` y `2` (restaura y sale con 3), `ZB_CRASH=3` (sigue vivo),
+  `taskkill /f` (el watchdog restaura en ~50 ms), reinicio del Explorador (dos veces), pantalla completa y
+  `--restore-taskbar` con una instancia corriendo. Sin probar en vivo: `--restore-taskbar --deep` y el aviso de
+  RoundedTB/TranslucentTB (no estaban corriendo).
+  Pendiente (mejora): el Explorador difunde `TaskbarCreated` 6 a 11 s después de reiniciarse y en ese intervalo la nativa
+  queda visible. Se podría detectar antes con un hook temporal de `EVENT_OBJECT_SHOW` global, activo solo desde que muere
+  el Explorador vigilado hasta que aparece el `Shell_TrayWnd` nuevo.

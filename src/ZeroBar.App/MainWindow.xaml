@@ -1,4 +1,6 @@
 <Window x:Class="ZeroBar.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ZeroBar" Width="480" Height="200" />
+        Title="ZeroBar" Width="800" Height="48"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        Background="#202020" />

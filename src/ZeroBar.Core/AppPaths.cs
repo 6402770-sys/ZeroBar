@@ -8,6 +8,11 @@ public static class AppPaths
 
     public static string SettingsFile { get; } = Path.Combine(Root, "settings.json");
 
+    /// <summary>Estado original de la barra nativa (SPEC §Invariante de seguridad): existe mientras ZeroBar la tiene oculta.</summary>
+    public static string TaskbarStateFile { get; } = Path.Combine(Root, "taskbar-state.json");
+
+    public static string LogFile { get; } = Path.Combine(Root, "zerobar.log");
+
     /// <summary>Carpeta común a ZeroBar y ZeroStart (<c>%LOCALAPPDATA%\Zero</c>).</summary>
     public static string SharedRoot { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zero");
