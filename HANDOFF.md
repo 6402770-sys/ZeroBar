@@ -41,7 +41,6 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Nada.
 
 ## Próximo paso
-- Verificar el menú del área vacía con un clic derecho real (no se pudo simular).
 - T5b (careful): `BackdropWindow` de Acrílico/Mica (`docs/SPIKE-render.md` §Técnica elegida, punto 4 y §Fondos);
   hoy Acrylic/Mica se dibujan como Sólido y se loguea "pendiente de T5b". Después T5c (auto-ocultar).
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

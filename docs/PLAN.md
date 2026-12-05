@@ -148,5 +148,7 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   Verificado en vivo: los cuatro modos abajo, Flotante arriba con alto 32, áreas reservadas, antialiasing de esquinas,
   recarga en vivo de `settings.json` y animación de ancho en Dinámica (~120 ms, sin saltos). En la revisión se corrigió
   que una superficie que volvía con la misma clave no se dibujaba. CPU en reposo 0; 69,5 MB privados en Debug.
-  Sin verificar: el menú del área vacía con un clic real (por `PostMessage` no abrió; WPF lo ubica con el cursor real),
+  Menú del área vacía verificado con un clic real del usuario (tema oscuro de WPF-UI; "Configuración" loguea y
+  "Restaurar la barra de Windows" hace la salida limpia). Por `PostMessage` no abre: WPF lo ubica con el cursor real.
+  Sin verificar:
   DPI ≠ 100 % y multi-monitor.
