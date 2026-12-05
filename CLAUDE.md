@@ -1,0 +1,23 @@
+# ZeroBar
+
+Reemplazo de la barra de tareas de Windows 11. C# / .NET 10 / WPF + WPF-UI, ManagedShell, CsWin32.
+
+## Comandos
+- Build: `dotnet build ZeroBar.sln`
+- Test: `dotnet test ZeroBar.sln`
+- Run: `dotnet run --project src/ZeroBar.App`
+- Rescate de la barra nativa: `dotnet run --project src/ZeroBar.App -- --restore-taskbar`
+
+## Reglas no obvias
+- La barra nativa SIEMPRE vuelve si ZeroBar deja de correr (SPEC §Invariante de seguridad). Todo camino de salida nuevo la restaura.
+- `ZeroBar.Core` no referencia WPF, Win32 ni ManagedShell. Lo nativo va en `ZeroBar.Platform` detrás de interfaces de Core.
+- P/Invoke solo con CsWin32 (`src/ZeroBar.Platform/NativeMethods.txt`), sin `DllImport` a mano.
+- La geometría de la barra sale solo de `BarGeometry` (Core, pura y testeada); nada calcula rects por su cuenta.
+- La barra está siempre visible: nada de polling ni timers salvo los de SPEC §Presupuesto.
+- Textos visibles bilingües: `L.T("es", "en")` en C# y `{l:T 'es', 'en'}` en XAML.
+- Pruebas en vivo: leer `docs/PLAN.md` §Reglas para pruebas en vivo antes de ejecutar la app.
+- Código copiado de ZeroStart (`..\ZeroStart`) lleva un comentario `// Origen: ZeroStart/<ruta>`.
+
+## Docs
+- Spec: `docs/SPEC.md` · Plan, decisiones y estado: `docs/PLAN.md` · Estado para retomar: `HANDOFF.md`
+- Mapa de archivos: `filemap.md` (actualizarlo al agregar o mover archivos)

@@ -1,0 +1,136 @@
+# ZeroBar: especificación
+
+Reemplazo de la barra de tareas de Windows 11, muy personalizable, hermano de ZeroStart (menú Inicio,
+`..\ZeroStart`). Mientras ZeroBar está activo, la barra nativa no se ve. Vuelve cuando ZeroBar se cierra,
+se desactiva o se desinstala.
+
+## Objetivos (MVP)
+1. Reemplazar la barra nativa en el monitor principal: la oculta, reserva su espacio (AppBar) y la restaura siempre al salir.
+2. Mostrar y manejar las apps fijadas y abiertas, la bandeja del sistema, el reloj y los controles rápidos.
+3. **Bordes dinámicos propios** (inspirados en RoundedTB, sin su código): modos Pegada, Flotante, Islas y
+   Dinámica, radio, margen, contorno, auto-ocultar (ver §Bordes dinámicos).
+4. Diseño 100 % configurable: zonas con widgets que se mueven entre zonas, temas por tokens y vista previa en vivo.
+5. Integración con ZeroStart: el botón Zero abre ZeroStart anclado al botón, y las dos apps comparten el tema.
+6. Consumo mínimo: la barra siempre está visible, así que en reposo no puede gastar CPU (§Presupuesto).
+
+## No-objetivos (MVP)
+- Varios monitores (solo el principal), barra vertical (izquierda/derecha), perfiles automáticos por contexto.
+- Vistas previas de ventanas al pasar el mouse, jump lists, widgets de productividad (notas, pomodoro, portapapeles).
+- Plugins de terceros, importar/exportar temas, compartir los anclados con ZeroStart.
+- Usar código de RoundedTB.
+
+## Stack
+- C# 14 / **.NET 10** (`net10.0-windows10.0.22621.0`), **WPF**, igual que ZeroStart.
+- `WPF-UI` 4.x (configuración), `CommunityToolkit.Mvvm` 8.x, `Microsoft.Windows.CsWin32` (P/Invoke).
+- **`ManagedShell`** (MIT, cairoshell): AppBar, ventanas abiertas (`TasksService`), bandeja (`NotificationArea`),
+  ocultar la barra nativa. Se valida en el spike T2 sobre la build de Windows del usuario (11 Pro 26300).
+- Tests: xUnit 2.x + FluentAssertions 7, solo sobre `ZeroBar.Core`.
+- Se copian de ZeroStart (no se comparte un paquete): `L.cs`/`Loc.cs` (es/en), `ColorMath`, `AppPaths`,
+  `SettingsStore` atómico, `WorkingSet`, `Motion`. Cada copia lleva un comentario con su origen.
+
+## Presupuesto de recursos
+| Métrica | Objetivo |
+|---|---|
+| CPU en reposo con los widgets por defecto | ~0 % (todo por eventos; el reloj hace un tick alineado al minuto) |
+| CPU con el widget de CPU/RAM activo | ≤ 0,2 % (un muestreo cada 2 s, solo si el widget está en la barra) |
+| RAM en reposo (> 30 s sin interacción) | ≤ 60 MB de working set y ≤ 90 MB de private bytes |
+| Arranque hasta barra visible | ≤ 400 ms (ReadyToRun) |
+| Animación de ancho (modo Dinámica / Islas) | 150 ms, sin caer frames, sin blur por software |
+
+Reglas: sin Generic Host, GC como ZeroStart (`ConserveMemory=7`, sin server GC), listas virtualizadas, íconos
+decodificados al tamaño final y congelados, trim del working set a los 30 s sin interacción. Ventana de
+Configuración creada al abrirla y destruida al cerrarla.
+
+## Arquitectura
+Un proceso de instancia única (mutex `ZeroBar.Instance`).
+
+```
+src/
+  ZeroBar.Core/       sin WPF ni Win32: settings, tema, geometría de bordes, layout de zonas, protocolo de pipes
+  ZeroBar.Platform/   Win32 y ManagedShell: ocultar/restaurar la barra nativa, AppBar, ventanas, bandeja, audio, red, energía
+  ZeroBar.App/        WPF: ventana(s) de la barra, widgets, configuración, composición (DI), pipe
+tests/
+  ZeroBar.Core.Tests/
+```
+Dependencias: App → Core y Platform. Platform → Core. Core no depende de nada de Windows UI.
+
+### Invariante de seguridad (la más importante)
+La barra nativa **siempre** vuelve si ZeroBar deja de correr:
+- Salida normal, `Application.Exit`, fin de sesión (`SessionEnding`), excepción no manejada (Dispatcher,
+  AppDomain, TaskScheduler) → restaurar antes de morir.
+- `ZeroBar.exe --restore-taskbar`: restaura sin abrir la barra (lo usa el instalador y sirve de rescate).
+- Si el proceso muere sin poder ejecutar código (taskkill /f), reiniciar el Explorador devuelve la barra nativa; el README lo explica.
+- Reinicio del Explorador (`TaskbarCreated`): volver a ocultar la nativa y a registrar el AppBar.
+- Apps en pantalla completa (`ABN_FULLSCREENAPP`): la barra se oculta y vuelve al salir de pantalla completa.
+
+### Pipes
+- `ZeroBar.Control` (servidor en ZeroBar, una línea por comando): `show-settings`, `reload-theme`, `quit`.
+- `ZeroStart.Show` (existe en ZeroStart, se extiende en T12): se agrega `toggle-at <edge> <x> <y>` (edge =
+  `bottom|top`, x/y = punto de anclaje en píxeles físicos: centro del botón y borde de la barra). ZeroStart abre su
+  ventana pegada a ese punto (12 px de separación, del lado opuesto al borde). Si el pipe no responde en 300 ms,
+  ZeroBar abre el Inicio nativo (Ctrl+Esc).
+
+### Tema compartido Zero
+`%LOCALAPPDATA%\Zero\theme.json`, escrito de forma atómica por cualquiera de las dos apps y vigilado por ambas
+(FileSystemWatcher con debounce de 200 ms). Contiene solo lo común:
+`{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Solid|Acrylic|Mica" }`.
+Cada app conserva sus settings propios en `%LOCALAPPDATA%\ZeroBar\settings.json` / `...\ZeroStart\settings.json`.
+
+### Modelo de la barra
+- **Zonas**: `Left`, `Center`, `Right`. Cada una es una lista ordenada de instancias de widget
+  (`{ id, type, settings }`). Un widget puede estar una sola vez por zona.
+- **Widget**: contrato en Core (`IWidgetDescriptor`: tipo, nombre es/en, glifo, settings por defecto) y vista en App
+  (`WidgetView` con `Measure` estable). Tipos del MVP: `start`, `tasks` (fijadas + abiertas), `tray`, `clock`,
+  `volume`, `network`, `battery`, `media`, `stats` (CPU/RAM), `spacer`, `separator`.
+- **Layout por defecto**: Left = [] · Center = [start, tasks] · Right = [tray, media, network, volume, battery, clock].
+
+## Bordes dinámicos
+Geometría pura en Core (`BarGeometry`): entra el rect del monitor (px físicos), DPI, settings y el ancho medido de
+cada zona; sale el rect de cada superficie visible, el rect que se reserva como AppBar y la región de hit-test.
+
+| Ajuste | Valores | Default |
+|---|---|---|
+| Modo | `Docked` (Pegada: ancho completo, sin esquinas ni margen) · `Floating` (Flotante: ancho completo con margen y esquinas) · `Islands` (Islas: cada zona es una cápsula del ancho de su contenido, ancladas izquierda/centro/derecha) · `Dynamic` (Dinámica: una sola cápsula del ancho del contenido, centrada) | Floating |
+| Posición | `Bottom`, `Top` | Bottom |
+| Alto | 32–64 px (lógicos) | 44 |
+| Radio de esquinas | 0–24 px, antialiasing obligatorio | 12 |
+| Margen | 0–24 px (lateral y al borde de la pantalla, por separado en "Avanzado") | 8 |
+| Separación entre islas | 4–24 px | 8 |
+| Contorno | 0–2 px, color (acento o propio) y opacidad | 1 px, blanco 8 % |
+| Fondo | `Solid`, `Acrylic`, `Mica` según el spike T2; opacidad 40–100 % | Solid 92 % |
+| Reservar el margen | sí: las ventanas maximizadas paran antes del margen · no: solo se reserva el alto de la barra | sí |
+| Auto-ocultar | `Never` · `Always` · `WhenTouched` (se oculta cuando una ventana maximizada o cercana la toca; vuelve al llevar el mouse al borde) | Never |
+| Animaciones | ancho y aparición en 150 ms ease-out; respetan "Efectos de animación" de Windows | sí |
+
+Reglas: en `Docked` se ignoran radio y margen. Si el contenido no entra, `tasks` es el único widget que se
+comprime (íconos solos, luego desborde con flecha). Los cambios de ancho en `Islands`/`Dynamic` se animan desde
+el ancho anterior, y el rect reservado no cambia al animar (solo cambia con alto, margen o modo).
+**Técnica de render**: la elige el spike T2 entre (a) ventana WPF transparente (por píxel, antialiasing, sin blur
+del sistema), (b) una ventana por isla con forma y backdrop de DWM, (c) Windows.UI.Composition con clip
+redondeado y backdrop del host. Criterios: antialiasing en cualquier radio, fondo translúcido real si se elige
+Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decisiones de PLAN.md.
+
+## Diseño (UI)
+- Mockup aprobado en el chat del 2026-12-05: desktop con la barra flotante oscura; modos Pegada / Flotante / Islas / Dinámica.
+- Barra: fondo `#1C1E24` al 92 % en oscuro (en claro `#F3F3F3` al 92 %), texto 13 px, íconos de app de 24 px dentro de
+  celdas de 40×40, indicador de app abierta (raya de 3×16 px abajo, acento si está en primer plano, gris si no).
+- Botón Zero: glifo de ZeroStart, 40×40, hover con relleno 8 %. Clic → `toggle-at`.
+- Tareas: clic activa / minimiza si ya está activa; clic del medio abre otra instancia; clic derecho → menú
+  (Abrir nueva ventana, Fijar/Desfijar, Cerrar ventana[s]). Arrastrar reordena las fijadas.
+- Reloj: hora (y fecha si el alto ≥ 44); clic abre el centro de notificaciones (`ms-actioncenter:`).
+- Clic derecho en un lugar vacío: Configuración de ZeroBar, Administrador de tareas, Restaurar barra de Windows (sale).
+- **Configuración**: ventana FluentWindow como la de ZeroStart (mismo NavigationView, `PageHeader`, `SettingCard`,
+  tiles de elección). Páginas: General (iniciar con Windows, idioma, salir y restaurar la barra nativa), Apariencia
+  (vista previa en vivo del escritorio con la barra arriba de todo, después Modo con 4 tiles dibujados, sliders de
+  alto/radio/margen/separación, contorno, fondo, auto-ocultar, tema compartido), Widgets (tres columnas Izquierda/Centro/
+  Derecha con arrastrar y soltar, catálogo de widgets para agregar, ajustes del widget elegido), Acerca de.
+- Textos bilingües es/en como ZeroStart (`L.T("…", "…")`, `{l:T '…', '…'}`).
+
+## Definición de "hecho" (MVP)
+- `dotnet build -c Release` sin warnings y `dotnet test` en verde.
+- Con ZeroBar corriendo no se ve la barra nativa; al salir (normal, por crash simulado y con `--restore-taskbar`) vuelve.
+- Reiniciar el Explorador con ZeroBar abierto deja todo bien (nativa oculta, espacio reservado).
+- Los cuatro modos de borde funcionan arriba y abajo, con radio y margen en vivo desde la Configuración.
+- Fijadas, abiertas, bandeja, reloj, volumen, red, batería, multimedia y CPU/RAM funcionan con mouse.
+- El botón Zero abre ZeroStart anclado (abajo y arriba) y el tema cambia en las dos apps al cambiarlo en una.
+- Se cumple el presupuesto de recursos medido en Release publicado.

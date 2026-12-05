@@ -1,0 +1,96 @@
+# ZeroBar: plan
+
+Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy-* implementan. Un worker a la vez
+(dos solo si son independientes). Commit local por tarea aceptada, sin push. Spec: `docs/SPEC.md`.
+
+## Reglas para pruebas en vivo
+- Nunca mandar teclas con SendInput durante pruebas (van a la ventana activa del usuario).
+- Antes de probar: anotar si la barra nativa está visible. Al terminar: cerrar ZeroBar, correr
+  `ZeroBar.exe --restore-taskbar` y verificar que la barra nativa volvió. Backup y restauración de
+  `%LOCALAPPDATA%\ZeroBar\settings.json` y `%LOCALAPPDATA%\Zero\theme.json`.
+- Si la barra nativa queda oculta y nada la trae: `Stop-Process -Name explorer` (Windows lo reinicia solo).
+
+## Tareas
+
+| # | Tarea | Tier | Depende de | Estado |
+|---|---|---|---|---|
+| T1 | Scaffold | light | — | pendiente |
+| T2a | Spike ManagedShell | heavy | T1 | pendiente |
+| T2b | Spike de render de bordes | heavy | T1 | pendiente |
+| T3 | Core: settings, tema, geometría | careful | T1 | pendiente |
+| T4 | Shell host y seguridad de la barra nativa | careful | T2a, T3 | pendiente |
+| T5 | Ventana de la barra y bordes dinámicos | careful | T2b, T3, T4 | pendiente |
+| T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
+| T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
+| T8 | Widget de bandeja | medium | T5 | pendiente |
+| T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
+| T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
+| T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | pendiente |
+| T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | pendiente |
+| T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
+| T14 | Instalador Inno Setup | light | T13 | pendiente |
+
+### T1 Scaffold (light)
+`ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y
+`tests/ZeroBar.Core.Tests`, igual que ZeroStart (`..\ZeroStart`): copiar y adaptar `Directory.Build.props`,
+`runtimeconfig.template.json`, `app.manifest` (PerMonitorV2), CsWin32 con `NativeMethods.txt`, paquetes WPF-UI,
+CommunityToolkit.Mvvm, ManagedShell (en Platform), xUnit + FluentAssertions 7. Copiar `L.cs`, `Loc.cs` y `AppPaths`
+(→ `%LOCALAPPDATA%\ZeroBar`) con comentario de origen. App abre una ventana vacía y sale. Verifica: build Release
+sin warnings, `dotnet test` en verde (un test de humo), `dotnet run` abre y cierra.
+
+### T2a Spike ManagedShell (heavy)
+Prototipo descartable en `spikes/ManagedShellProbe/`: con ManagedShell, ocultar la barra nativa, registrar un AppBar
+abajo de 48 px, listar ventanas abiertas con íconos y mostrar los íconos de la bandeja (clic izquierdo y derecho
+funcionando), en Windows 11 26300. Probar: reinicio del Explorador, salida normal, excepción forzada (¿vuelve la
+nativa?), consumo de RAM/CPU en reposo, compatibilidad con .NET 10. Entrega `docs/SPIKE-managedshell.md`: qué
+funciona, qué no, APIs a usar, riesgos y recomendación (usar entero, usar en parte o reemplazar una pieza).
+
+### T2b Spike de render de bordes (heavy)
+Prototipo descartable en `spikes/BorderRenderProbe/`: comparar las técnicas (a), (b) y (c) de SPEC §Bordes dinámicos
+con una barra de 3 islas animando su ancho. Medir: calidad del antialiasing en radio 4/12/24, fondo translúcido con
+blur del sistema posible o no, CPU en reposo y durante la animación, RAM, clics sobre el área transparente (deben
+pasar a la ventana de abajo). Entrega `docs/SPIKE-render.md` con capturas y la técnica elegida.
+
+### T3 Core: settings, tema, geometría (careful)
+En `ZeroBar.Core`: `BarSettings` (todo SPEC §Bordes dinámicos + zonas + widgets) con defaults, `SettingsStore`
+atómico (copiado de ZeroStart) con `Changed`, `ZeroTheme` (lectura/escritura atómica de `%LOCALAPPDATA%\Zero\theme.json`,
+tolerante a archivo ausente o corrupto), `BarGeometry` (función pura de SPEC §Bordes dinámicos), `ZoneLayout` y
+`PipeProtocol` (parseo/formato de `toggle-at`, `show-settings`, `reload-theme`, `quit`). Tests: cada modo × posición,
+DPI 100/150 %, contenido que no entra, Docked ignora radio/margen, rect reservado estable al animar, JSON viejo o
+roto, ida y vuelta del protocolo.
+
+### T4 Shell host y seguridad (careful, riesgo alto)
+Según `docs/SPIKE-managedshell.md`. Instancia única, ocultar/restaurar la nativa con toda la invariante de SPEC
+§Invariante de seguridad, registro del AppBar con el rect reservado de `BarGeometry`, `TaskbarCreated`, pantalla
+completa, modo `--restore-taskbar`, pipe `ZeroBar.Control`. Verifica en vivo: salida normal, crash simulado
+(`ZB_CRASH=1` solo en Debug), reinicio del Explorador, pantalla completa.
+
+### T5 Ventana de la barra y bordes dinámicos (careful)
+Con la técnica de `docs/SPIKE-render.md`. Superficies según `BarGeometry`, los cuatro modos, arriba/abajo, contorno,
+fondo, animación de ancho de 150 ms (Motion), auto-ocultar (Never/Always/WhenTouched), widgets de placeholder para
+medir. Cambios de settings en vivo sin recrear ventanas. Menú de clic derecho del área vacía (SPEC §Diseño).
+
+### T6 Tareas (medium) · T7 Botón Zero (medium) · T8 Bandeja (medium) · T9 Reloj/volumen/red/batería (medium) · T10 Multimedia y CPU/RAM (medium)
+Cada widget según SPEC §Modelo de la barra y §Diseño, sobre el contrato de T5. T7: `toggle-at` con fallback a
+Ctrl+Esc si el pipe no responde en 300 ms. T10: muestreo de CPU/RAM solo con el widget presente;
+multimedia con `GlobalSystemMediaTransportControlsSessionManager`.
+
+### T11 Configuración (medium)
+SPEC §Diseño → Configuración. Reusar el estilo de ZeroStart (copiar `PageHeader`, `SettingCard`, `ChoiceTile`,
+`SettingsStyles.xaml`). La vista previa de Apariencia usa la misma `BarGeometry`.
+
+### T12 ZeroStart (medium, en `..\ZeroStart`)
+Agregar `toggle-at <edge> <x> <y>` al pipe `ZeroStart.Show` (posicionar la launcher pegada al anclaje, también con
+la barra arriba) y leer/escribir `%LOCALAPPDATA%\Zero\theme.json` (modo, acento, fondo) en su página Apariencia.
+Tests en ZeroStart.Core.Tests. Respeta las reglas de `..\ZeroStart\CLAUDE.md`.
+
+### T13 Arranque, README, métricas (medium)
+Valor Run "ZeroBar", onboarding mínimo (un diálogo la primera vez: explica que reemplaza la barra y cómo volver),
+README (es/en, rescate con el Explorador), medición del presupuesto en Release publicado.
+
+### T14 Instalador (light)
+Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al desinstalar, zip portable y .sha256.
+
+## Decisiones
+- 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinámicos son
+  solo de ZeroBar, sin modo "solo bordes" sobre la nativa (usuario). Código de ZeroStart copiado, no compartido.
