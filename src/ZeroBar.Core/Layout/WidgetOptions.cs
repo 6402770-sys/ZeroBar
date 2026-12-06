@@ -1,0 +1,63 @@
+using ZeroBar.Core.Settings;
+
+namespace ZeroBar.Core.Layout;
+
+/// <summary>Cuándo muestra el reloj la fecha (<c>date</c>): según el alto de la barra, siempre o nunca.</summary>
+public enum ClockDateMode { Auto, Always, Never }
+
+/// <summary>Qué muestra el widget de CPU y RAM (<c>show</c>).</summary>
+public enum StatsShowMode { Both, Cpu, Ram }
+
+/// <summary>
+/// Ajustes propios de cada widget (<see cref="WidgetInstance.Settings"/>): claves, valores y lectura con default. Un valor ausente o
+/// inválido da el default; se comparan sin distinguir mayúsculas.
+/// </summary>
+public static class WidgetOptions
+{
+    public const string VisualizerKey = "visualizer", DateKey = "date", ShowKey = "show";
+
+    // ---- Multimedia: visualizer ----
+
+    /// <summary>Multimedia: ¿se muestran las barritas del visualizer? Default sí.</summary>
+    public static bool MediaVisualizer(WidgetInstance instance) => Read(instance, VisualizerKey) is not "off";
+
+    public static string VisualizerValue(bool on) => on ? "on" : "off";
+
+    // ---- Reloj: fecha ----
+
+    /// <summary>Reloj: cuándo muestra la fecha. Default <see cref="ClockDateMode.Auto"/> (con la barra de 44 px o más).</summary>
+    public static ClockDateMode ClockDate(WidgetInstance instance) => Read(instance, DateKey) switch
+    {
+        "always" => ClockDateMode.Always,
+        "never" => ClockDateMode.Never,
+        _ => ClockDateMode.Auto,
+    };
+
+    public static string ClockDateValue(ClockDateMode mode) => mode switch
+    {
+        ClockDateMode.Always => "always",
+        ClockDateMode.Never => "never",
+        _ => "auto",
+    };
+
+    // ---- CPU y RAM: qué mostrar ----
+
+    /// <summary>CPU y RAM: qué se muestra. Default <see cref="StatsShowMode.Both"/>.</summary>
+    public static StatsShowMode StatsShow(WidgetInstance instance) => Read(instance, ShowKey) switch
+    {
+        "cpu" => StatsShowMode.Cpu,
+        "ram" => StatsShowMode.Ram,
+        _ => StatsShowMode.Both,
+    };
+
+    public static string StatsShowValue(StatsShowMode mode) => mode switch
+    {
+        StatsShowMode.Cpu => "cpu",
+        StatsShowMode.Ram => "ram",
+        _ => "both",
+    };
+
+    /// <summary>El valor de la clave en minúsculas y sin espacios, o null si no está.</summary>
+    private static string? Read(WidgetInstance? instance, string key) =>
+        instance?.Settings is { } settings && settings.TryGetValue(key, out string? value) ? value?.Trim().ToLowerInvariant() : null;
+}

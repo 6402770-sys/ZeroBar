@@ -1,0 +1,454 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Shapes;
+using ZeroBar.Core.Layout;
+using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace ZeroBar.App.Settings.Pages;
+
+/// <summary>
+/// Widgets: tres columnas (Izquierda / Centro / Derecha) con una ficha por widget (<see cref="WidgetCard"/>), los ajustes del widget
+/// elegido y el catálogo para agregar. Todo cambio va por <see cref="SettingsContext.Update"/> sobre <see cref="ZoneLayout"/> (puro y
+/// testeado); la barra reconstruye solo las zonas cuyo contenido o ajustes cambiaron.
+/// <para>
+/// <b>Arrastrar y soltar</b> con el DragDrop de WPF: el clic izquierdo sobre una ficha (no sobre la ×) arma un candidato; al moverse
+/// más que el umbral del sistema empieza <see cref="DragDrop.DoDragDrop"/> con el id del widget. Cada columna es destino: calcula el hueco
+/// de inserción por las posiciones de las fichas, dibuja una línea de acento de 2 px (superpuesta, sin mover nada) y rechaza (cursor de
+/// prohibido) soltar un tipo no repetible en una zona donde ya está. Al soltar, <see cref="ZoneLayout.MoveToSlot"/> y se redibuja la página
+/// (diferido: no se destruye el origen del arrastre dentro de su propio drop). Sin arrastre, el clic elige la ficha. El teclado también
+/// mueve: Enter/Espacio elige, Supr quita, Alt + flechas mueve.
+/// </para>
+/// </summary>
+public partial class WidgetsPage : Page
+{
+    private const string DragFormat = "ZeroBar.WidgetId";
+
+    private static readonly BarZone[] AllZones = [BarZone.Left, BarZone.Center, BarZone.Right];
+
+    private readonly Dictionary<BarZone, Column> _columns = [];
+    private string? _selectedId;
+    private WidgetCard? _pressed;
+    private Point _pressPoint;
+    private (string Id, string Type, BarZone From)? _drag;
+
+    public SettingsContext Ctx { get; }
+
+    public WidgetsPage(SettingsContext ctx)
+    {
+        Ctx = ctx;
+        InitializeComponent();
+        BuildColumns();
+        Refresh();
+    }
+
+    // ---- Columnas ----
+
+    private sealed class Column
+    {
+        public required BarZone Zone { get; init; }
+        public required Grid Root { get; init; }
+        public required StackPanel Cards { get; init; }
+        public required Grid Body { get; init; }
+        public required Grid EmptyBox { get; init; }
+        public required System.Windows.Controls.Border Indicator { get; init; }
+    }
+
+    private static string ZoneName(BarZone zone) => zone switch
+    {
+        BarZone.Left => L.T("Izquierda", "Left"),
+        BarZone.Right => L.T("Derecha", "Right"),
+        _ => L.T("Centro", "Center"),
+    };
+
+    private void BuildColumns()
+    {
+        for (int i = 0; i < AllZones.Length; i++)
+        {
+            BarZone zone = AllZones[i];
+            Columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var header = new TextBlock { Text = ZoneName(zone), FontSize = 12, Margin = new Thickness(2, 0, 0, 6) };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+
+            var cards = new StackPanel();
+
+            // Zona vacía: borde punteado con el texto. Nunca captura el mouse (el destino es la columna entera).
+            var dashed = new Rectangle { RadiusX = 6, RadiusY = 6, StrokeThickness = 1, StrokeDashArray = [4, 4], Fill = System.Windows.Media.Brushes.Transparent };
+            dashed.SetResourceReference(Shape.StrokeProperty, "ControlStrokeColorDefaultBrush");
+            var hint = new TextBlock
+            {
+                Text = L.T("Soltá widgets acá", "Drop widgets here"),
+                FontSize = 12,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(8, 0, 8, 0),
+            };
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            var empty = new Grid { Height = 56, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            empty.Children.Add(dashed);
+            empty.Children.Add(hint);
+
+            // Indicador de inserción: línea de 2 px de acento, superpuesta (no cambia el layout de las fichas).
+            var indicator = new System.Windows.Controls.Border
+            {
+                Height = 2,
+                CornerRadius = new CornerRadius(1),
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+            };
+            indicator.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+
+            var body = new Grid { MinHeight = 56 };
+            body.Children.Add(cards);
+            body.Children.Add(empty);
+            body.Children.Add(indicator);
+
+            var stack = new StackPanel();
+            stack.Children.Add(header);
+            stack.Children.Add(body);
+
+            // Fondo transparente: así toda la columna (también el hueco bajo la última ficha) recibe el soltar.
+            var root = new Grid { AllowDrop = true, Background = System.Windows.Media.Brushes.Transparent, Margin = new Thickness(i == 0 ? 0 : 6, 0, i == AllZones.Length - 1 ? 0 : 6, 0) };
+            root.Children.Add(stack);
+            Grid.SetColumn(root, i);
+            Columns.Children.Add(root);
+
+            var column = new Column { Zone = zone, Root = root, Cards = cards, Body = body, EmptyBox = empty, Indicator = indicator };
+            _columns[zone] = column;
+            root.DragEnter += (_, e) => OnDragOver(column, e);
+            root.DragOver += (_, e) => OnDragOver(column, e);
+            root.DragLeave += (_, _) => column.Indicator.Visibility = Visibility.Collapsed;
+            root.Drop += (_, e) => OnDrop(column, e);
+        }
+    }
+
+    // ---- Redibujar la página desde el modelo ----
+
+    private void Refresh()
+    {
+        ZoneSettings zones = Ctx.Current.Zones;
+        if (_selectedId is not null && Find(zones, _selectedId) is null) _selectedId = null;
+
+        foreach (var zone in AllZones)
+        {
+            Column column = _columns[zone];
+            column.Cards.Children.Clear();
+            column.Indicator.Visibility = Visibility.Collapsed;
+            foreach (var widget in zones[zone]) column.Cards.Children.Add(CreateCard(widget, zone));
+            column.EmptyBox.Visibility = zones[zone].Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        BuildSettings();
+        BuildCatalog();
+    }
+
+    private WidgetCard CreateCard(WidgetInstance widget, BarZone zone)
+    {
+        var card = new WidgetCard(widget.Id, widget.Type, zone, WidgetCatalog.Name(widget.Type), WidgetCatalog.Glyph(widget.Type),
+            L.T("Quitar de la barra", "Remove from the bar"));
+        card.SetSelected(widget.Id == _selectedId);
+        card.PreviewMouseLeftButtonDown += Card_PreviewMouseLeftButtonDown;
+        card.PreviewMouseMove += Card_PreviewMouseMove;
+        card.MouseLeftButtonUp += Card_MouseLeftButtonUp;
+        card.KeyDown += Card_KeyDown;
+        card.RemoveButton.Click += (_, _) => RemoveWidget(widget.Id);
+        return card;
+    }
+
+    private static (WidgetInstance Widget, BarZone Zone)? Find(ZoneSettings zones, string id)
+    {
+        foreach (var zone in AllZones)
+            foreach (var w in zones[zone])
+                if (w.Id == id) return (w, zone);
+        return null;
+    }
+
+    private IEnumerable<WidgetCard> Cards() => _columns.Values.SelectMany(c => c.Cards.Children.OfType<WidgetCard>());
+
+    // ---- Elegir, quitar, mover ----
+
+    private void SelectWidget(string id)
+    {
+        _selectedId = id;
+        foreach (var card in Cards()) card.SetSelected(card.WidgetId == id);
+        BuildSettings();
+    }
+
+    private void RemoveWidget(string id)
+    {
+        Ctx.Update(s => s with { Zones = ZoneLayout.Remove(s.Zones, id) });
+        if (_selectedId == id) _selectedId = null;
+        Refresh();
+    }
+
+    private void MoveWidget(string id, BarZone zone, int slot, bool keepFocus)
+    {
+        Ctx.Update(s => s with { Zones = ZoneLayout.MoveToSlot(s.Zones, id, zone, slot) });
+        Refresh();
+        if (keepFocus) Cards().FirstOrDefault(c => c.WidgetId == id)?.Focus();
+    }
+
+    // ---- Mouse: clic para elegir, arrastre para mover ----
+
+    private void Card_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var card = (WidgetCard)sender;
+        _pressed = card.IsOnRemove(e.OriginalSource) ? null : card;
+        _pressPoint = e.GetPosition(this);
+        if (_pressed is not null) card.Focus();
+    }
+
+    private void Card_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_pressed is not { } card || !ReferenceEquals(card, sender)) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pressed = null;
+            return;
+        }
+        Vector moved = e.GetPosition(this) - _pressPoint;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _pressed = null;
+        _drag = (card.WidgetId, card.WidgetType, card.Zone);
+        card.Opacity = 0.5;
+        try { DragDrop.DoDragDrop(card, new DataObject(DragFormat, card.WidgetId), DragDropEffects.Move); }
+        finally
+        {
+            _drag = null;
+            card.Opacity = 1;
+            HideIndicators();
+        }
+    }
+
+    private void Card_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_pressed is not { } card || !ReferenceEquals(card, sender)) return;
+        _pressed = null;
+        SelectWidget(card.WidgetId);
+    }
+
+    // ---- Destino del arrastre ----
+
+    private bool CanDropIn(BarZone zone) =>
+        _drag is { } d && (d.From == zone || ZoneLayout.CanAdd(Ctx.Current.Zones, zone, d.Type));
+
+    private void OnDragOver(Column column, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (!e.Data.GetDataPresent(DragFormat) || !CanDropIn(column.Zone))
+        {
+            e.Effects = DragDropEffects.None;
+            HideIndicators();
+            return;
+        }
+        e.Effects = DragDropEffects.Move;
+        ShowIndicator(column, SlotAt(column, e.GetPosition(column.Cards)));
+    }
+
+    private void OnDrop(Column column, DragEventArgs e)
+    {
+        e.Handled = true;
+        HideIndicators();
+        if (!e.Data.GetDataPresent(DragFormat) || !CanDropIn(column.Zone) || _drag is not { } d) return;
+        int slot = SlotAt(column, e.GetPosition(column.Cards));
+        Ctx.Update(s => s with { Zones = ZoneLayout.MoveToSlot(s.Zones, d.Id, column.Zone, slot) });
+        // Redibujar después: el origen del arrastre sigue en la pila de DoDragDrop y no se lo destruye acá adentro.
+        Dispatcher.BeginInvoke(new Action(Refresh), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Hueco de inserción (0..n) según la altura del mouse respecto del centro de cada ficha de la columna.</summary>
+    private static int SlotAt(Column column, Point inCards)
+    {
+        int slot = 0;
+        foreach (WidgetCard card in column.Cards.Children.OfType<WidgetCard>())
+        {
+            double center = card.TranslatePoint(new Point(0, card.ActualHeight / 2), column.Cards).Y;
+            if (inCards.Y < center) break;
+            slot++;
+        }
+        return slot;
+    }
+
+    private void ShowIndicator(Column column, int slot)
+    {
+        foreach (var other in _columns.Values.Where(c => c != column)) other.Indicator.Visibility = Visibility.Collapsed;
+        var cards = column.Cards.Children.OfType<WidgetCard>().ToList();
+        double y;
+        if (cards.Count == 0) y = 0;
+        else if (slot < cards.Count) y = cards[slot].TranslatePoint(new Point(0, 0), column.Body).Y - 3;
+        else y = cards[^1].TranslatePoint(new Point(0, cards[^1].ActualHeight), column.Body).Y + 1;
+        column.Indicator.Margin = new Thickness(0, Math.Max(0, y), 0, 0);
+        column.Indicator.Visibility = Visibility.Visible;
+    }
+
+    private void HideIndicators()
+    {
+        foreach (var column in _columns.Values) column.Indicator.Visibility = Visibility.Collapsed;
+    }
+
+    // ---- Teclado ----
+
+    private void Card_KeyDown(object sender, KeyEventArgs e)
+    {
+        var card = (WidgetCard)sender;
+        if (!ReferenceEquals(e.OriginalSource, card)) return;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.Modifiers == ModifierKeys.None)
+        {
+            if (key is Key.Enter or Key.Space) SelectWidget(card.WidgetId);
+            else if (key == Key.Delete) RemoveWidget(card.WidgetId);
+            else return;
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.Alt) return;
+
+        var zones = Ctx.Current.Zones;
+        int index = zones[card.Zone].ToList().FindIndex(w => w.Id == card.WidgetId);
+        int zoneIndex = Array.IndexOf(AllZones, card.Zone);
+        switch (key)
+        {
+            case Key.Up when index > 0:
+                MoveWidget(card.WidgetId, card.Zone, index - 1, keepFocus: true);
+                break;
+            case Key.Down when index < zones[card.Zone].Count - 1:
+                MoveWidget(card.WidgetId, card.Zone, index + 2, keepFocus: true);
+                break;
+            case Key.Left or Key.Right:
+                int next = zoneIndex + (key == Key.Left ? -1 : 1);
+                if (next < 0 || next >= AllZones.Length || !ZoneLayout.CanAdd(zones, AllZones[next], card.WidgetType)) break;
+                MoveWidget(card.WidgetId, AllZones[next], Math.Min(index, zones[AllZones[next]].Count), keepFocus: true);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    // ---- Ajustes del widget elegido ----
+
+    private void BuildSettings()
+    {
+        SettingsHost.Children.Clear();
+        if (_selectedId is null || Find(Ctx.Current.Zones, _selectedId) is not { } found) return;
+        WidgetInstance widget = found.Widget;
+        string id = widget.Id;
+        string name = WidgetCatalog.Name(widget.Type);
+
+        var header = new TextBlock { Text = L.T($"Ajustes de {name}", $"{name} settings"), Style = (Style)FindResource("GroupHeader") };
+        SettingsHost.Children.Add(header);
+
+        switch (widget.Type)
+        {
+            case WidgetTypes.Media:
+            {
+                var toggle = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = WidgetOptions.MediaVisualizer(widget) };
+                System.Windows.Automation.AutomationProperties.SetName(toggle, "Visualizer");
+                void Changed(object? s, RoutedEventArgs e) =>
+                    SetSetting(id, WidgetOptions.VisualizerKey, WidgetOptions.VisualizerValue(toggle.IsChecked == true));
+                toggle.Checked += Changed;
+                toggle.Unchecked += Changed;
+                SettingsHost.Children.Add(new SettingCard
+                {
+                    Title = "Visualizer",
+                    Description = L.T("Barritas que se mueven con el audio", "Bars that move with the audio"),
+                    Content = toggle,
+                });
+                break;
+            }
+            case WidgetTypes.Clock:
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Fecha", "Date"), id, WidgetOptions.DateKey, WidgetOptions.ClockDateValue(WidgetOptions.ClockDate(widget)),
+                    (WidgetOptions.ClockDateValue(ClockDateMode.Auto), L.T("Automática (según el alto)", "Automatic (depends on the height)")),
+                    (WidgetOptions.ClockDateValue(ClockDateMode.Always), L.T("Siempre", "Always")),
+                    (WidgetOptions.ClockDateValue(ClockDateMode.Never), L.T("Nunca", "Never"))));
+                break;
+            case WidgetTypes.Stats:
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Mostrar", "Show"), id, WidgetOptions.ShowKey, WidgetOptions.StatsShowValue(WidgetOptions.StatsShow(widget)),
+                    (WidgetOptions.StatsShowValue(StatsShowMode.Both), L.T("CPU y RAM", "CPU and RAM")),
+                    (WidgetOptions.StatsShowValue(StatsShowMode.Cpu), L.T("Solo CPU", "CPU only")),
+                    (WidgetOptions.StatsShowValue(StatsShowMode.Ram), L.T("Solo RAM", "RAM only"))));
+                break;
+            default:
+            {
+                var none = new TextBlock { Text = L.T("Este widget no tiene ajustes.", "This widget has no settings."), Style = (Style)FindResource("Secondary") };
+                SettingsHost.Children.Add(none);
+                break;
+            }
+        }
+    }
+
+    private SettingCard ChoiceCard(string title, string id, string key, string current, params (string Value, string Text)[] choices)
+    {
+        var combo = new ComboBox { MinWidth = 220 };
+        System.Windows.Automation.AutomationProperties.SetName(combo, title);
+        foreach (var (value, text) in choices)
+        {
+            var item = new ComboBoxItem { Tag = value, Content = text };
+            combo.Items.Add(item);
+            if (value == current) combo.SelectedItem = item;
+        }
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is ComboBoxItem { Tag: string value } && value != current)
+            {
+                current = value;
+                SetSetting(id, key, value);
+            }
+        };
+        return new SettingCard { Title = title, Content = combo };
+    }
+
+    // No redibuja la página: el control que se está tocando es el que quedó mal en la pantalla. La barra sí se reconstruye (solo esa zona).
+    private void SetSetting(string id, string key, string value) =>
+        Ctx.Update(s => s with { Zones = ZoneLayout.SetWidgetSetting(s.Zones, id, key, value) });
+
+    // ---- Catálogo ----
+
+    private void BuildCatalog()
+    {
+        Catalog.Children.Clear();
+        ZoneSettings zones = Ctx.Current.Zones;
+        foreach (string type in WidgetTypes.All)
+        {
+            bool present = !WidgetTypes.IsRepeatable(type) && ZoneLayout.IsPresent(zones, type);
+            string name = WidgetCatalog.Name(type);
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            content.Children.Add(new TextBlock
+            {
+                Text = present ? "" : WidgetCatalog.Glyph(type),
+                FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+            });
+            content.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+            var button = new Wpf.Ui.Controls.Button
+            {
+                Content = content,
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+                IsEnabled = !present,
+                Margin = new Thickness(0, 0, 8, 8),
+                MinHeight = 36,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, present ? L.T($"{name} (ya está en la barra)", $"{name} (already on the bar)") : name);
+            button.Click += (_, _) => AddWidget(type);
+            Catalog.Children.Add(button);
+        }
+    }
+
+    /// <summary>Agrega al final de la columna de la ficha elegida o, si no hay, de la Derecha.</summary>
+    private void AddWidget(string type)
+    {
+        BarZone zone = _selectedId is not null && Find(Ctx.Current.Zones, _selectedId) is { } found ? found.Zone : BarZone.Right;
+        Ctx.Update(s => s with { Zones = ZoneLayout.Add(s.Zones, zone, type) });
+        Refresh();
+    }
+}

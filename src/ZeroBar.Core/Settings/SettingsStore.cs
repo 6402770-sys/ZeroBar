@@ -27,6 +27,11 @@ public sealed class SettingsStore
     /// <summary>Se dispara tras cada guardado exitoso, fuera del lock, con los nuevos settings.</summary>
     public event Action<BarSettings>? Changed;
 
+    /// <summary>Se dispara tras cada escritura a disco hecha por <see cref="Flush"/> (<see cref="Save"/> y <see cref="Update"/> avisan por <see cref="Changed"/>).</summary>
+    public event Action? Persisted;
+
+    private bool _dirty;
+
     /// <summary>
     /// Lee el archivo. Si falta: defaults (sin escribir). Si está corrupto: lo renombra a
     /// settings.corrupt-&lt;timestamp&gt;.json y usa defaults. Valores fuera de rango o desconocidos se corrigen.
@@ -36,6 +41,7 @@ public sealed class SettingsStore
         lock (_gate)
         {
             _current = ReadOrDefaults().Normalized();
+            _dirty = false;
             return _current;
         }
     }
@@ -48,8 +54,40 @@ public sealed class SettingsStore
         {
             WriteAtomic(settings);
             _current = settings;
+            _dirty = false;
         }
         Changed?.Invoke(settings);
+    }
+
+    /// <summary>
+    /// Como <see cref="Update"/> pero solo en memoria: avisa por <see cref="Changed"/> y deja el cambio pendiente de
+    /// <see cref="Flush"/>. Para ajustes que se mueven muchas veces seguidas (sliders): se aplica al instante y se guarda una vez.
+    /// </summary>
+    public BarSettings Apply(Func<BarSettings, BarSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        BarSettings next;
+        lock (_gate)
+        {
+            next = (change(_current) ?? throw new InvalidOperationException("Apply devolvió null.")).Normalized();
+            _current = next;
+            _dirty = true;
+        }
+        Changed?.Invoke(next);
+        return next;
+    }
+
+    /// <summary>Escribe a disco lo que dejó <see cref="Apply"/> (no hace nada si no hay nada pendiente). Devuelve true si escribió.</summary>
+    public bool Flush()
+    {
+        lock (_gate)
+        {
+            if (!_dirty) return false;
+            WriteAtomic(_current);
+            _dirty = false;
+        }
+        Persisted?.Invoke();
+        return true;
     }
 
     /// <summary>Aplica <paramref name="change"/> sobre los settings vigentes, guarda y devuelve el resultado.</summary>
@@ -62,6 +100,7 @@ public sealed class SettingsStore
             next = (change(_current) ?? throw new InvalidOperationException("Update devolvió null.")).Normalized();
             WriteAtomic(next);
             _current = next;
+            _dirty = false;
         }
         Changed?.Invoke(next);
         return next;

@@ -12,6 +12,7 @@ using ZeroBar.App.Widgets;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
 using ZeroBar.Core.Layout;
+using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
 using ZeroBar.Platform.Composition;
@@ -44,6 +45,7 @@ public sealed class BarController
     private BarLayout? _layout;
     private AppearanceSettings? _appearance;
     private int _builtHeight = -1;
+    private Lang? _builtLang;
     private readonly AutoHideController _autoHide;
     private IReadOnlyList<HitRegion> _desired = []; // la región que pide el layout (antes del auto-ocultar)
     private IReadOnlyList<HitRegion> _region = [];  // la aplicada de verdad
@@ -211,20 +213,21 @@ public sealed class BarController
 
     // ---- Widgets y medidas ----
 
+    // Las vistas se recrean solo si algo que las afecta cambió: el alto, el idioma (los textos se resuelven al construirlas) o, en una
+    // zona, el orden, el tipo, el id o los ajustes propios de algún widget (ZoneLayout.SameWidgets). Lo demás (sliders de apariencia,
+    // tema) no las toca.
     private void EnsureWidgets(ZoneSettings zones, int barHeight)
     {
         var context = new WidgetContext(barHeight, _services);
+        bool all = barHeight != _builtHeight || _builtLang != L.Current;
         foreach (var (zone, panel) in _panels)
         {
-            if (barHeight == _builtHeight && SameWidgets(panel.Built, zones[zone])) continue;
+            if (!all && ZoneLayout.SameWidgets(panel.Built, zones[zone])) continue;
             panel.Rebuild(zones[zone], context);
         }
         _builtHeight = barHeight;
+        _builtLang = L.Current;
     }
-
-    // Mismo id y tipo en el mismo orden. (Los ajustes propios de cada widget los manejará su vista cuando exista.)
-    private static bool SameWidgets(IReadOnlyList<WidgetInstance> a, IReadOnlyList<WidgetInstance> b) =>
-        a.Count == b.Count && a.Zip(b).All(p => p.First.Id == p.Second.Id && p.First.Type == p.Second.Type);
 
     /// <summary>Ancho natural de cada zona en DIPs (= píxeles lógicos). Los paneles del Canvas se miden sin límite.</summary>
     private ZoneWidths MeasureZones()

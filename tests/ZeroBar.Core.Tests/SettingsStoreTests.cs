@@ -38,6 +38,19 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Widget_settings_survive_a_save_and_load()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new BarSettings { Zones = ZeroBar.Core.Layout.ZoneLayout.SetWidgetSetting(ZeroBar.Core.Layout.ZoneLayout.CreateDefault(), "media", "visualizer", "off") });
+
+        var loaded = new SettingsStore(FilePath).Load();
+
+        var media = loaded.Zones.Right.Single(w => w.Id == "media");
+        media.Settings.Should().Equal(new Dictionary<string, string> { ["visualizer"] = "off" });
+        ZeroBar.Core.Layout.WidgetOptions.MediaVisualizer(media).Should().BeFalse();
+    }
+
+    [Fact]
     public void Missing_file_gives_defaults_without_writing()
     {
         var store = new SettingsStore(FilePath);
@@ -115,5 +128,41 @@ public sealed class SettingsStoreTests : IDisposable
 
         var reloaded = new SettingsStore(FilePath).Load();
         reloaded.Should().BeEquivalentTo(saved);
+    }
+
+    [Fact]
+    public void Apply_changes_memory_and_raises_Changed_without_touching_disk_until_Flush()
+    {
+        var store = new SettingsStore(FilePath);
+        int changed = 0, persisted = 0;
+        store.Changed += _ => changed++;
+        store.Persisted += () => persisted++;
+
+        store.Apply(s => s with { Appearance = s.Appearance with { CornerRadius = 10 } });
+        var applied = store.Apply(s => s with { Appearance = s.Appearance with { CornerRadius = 12 } });
+
+        changed.Should().Be(2);
+        store.Current.Should().BeSameAs(applied);
+        File.Exists(FilePath).Should().BeFalse("Apply no escribe");
+
+        store.Flush().Should().BeTrue();
+        persisted.Should().Be(1);
+        new SettingsStore(FilePath).Load().Appearance.CornerRadius.Should().Be(12);
+    }
+
+    [Fact]
+    public void Flush_without_pending_changes_does_nothing_and_Update_clears_pending()
+    {
+        var store = new SettingsStore(FilePath);
+        int persisted = 0;
+        store.Persisted += () => persisted++;
+
+        store.Flush().Should().BeFalse();
+        store.Apply(s => s with { Appearance = s.Appearance with { CornerRadius = 10 } });
+        store.Update(s => s);
+
+        store.Flush().Should().BeFalse("Update ya escribió todo");
+        persisted.Should().Be(0);
+        File.Exists(FilePath).Should().BeTrue();
     }
 }

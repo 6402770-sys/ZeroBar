@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ZeroBar.App.Bar;
 using ZeroBar.App.Live;
+using ZeroBar.App.Settings;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Tasks;
 using ZeroBar.App.Theming;
@@ -37,6 +38,7 @@ public partial class App : Application
     private PowerStatusWatcher? _power;
     private MediaWatcher? _media;
     private ConfigWatcher? _live;
+    private SettingsWindow? _settingsWindow;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
 
@@ -49,6 +51,7 @@ public partial class App : Application
         _settings = new SettingsStore();
         BarSettings settings = _settings.Load();
         L.Set(L.Resolve(settings.General.Language, CultureInfo.CurrentUICulture));
+        StartupSync.Sync(settings.General.LaunchAtStartup);
 
         _theme = new ThemeService();
         _theme.Reload();
@@ -82,7 +85,7 @@ public partial class App : Application
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
         _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi, _media,
-            openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
+            openSettings: () => OpenSettings(SettingsPage.General),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
 
         // Cambios en vivo: settings.json y theme.json (el pipe reload-theme llega por OnPipeCommand).
@@ -116,6 +119,48 @@ public partial class App : Application
         _tray?.ReloadSettings();
     }
 
+    /// <summary>
+    /// Abre la ventana de Configuración: una sola instancia (si ya existe se trae al frente, restaurada si estaba minimizada). Se crea al
+    /// abrirla y se suelta al cerrarla. Hilo de UI.
+    /// </summary>
+    private void OpenSettings(SettingsPage page)
+    {
+        if (_quitting != 0 || _settings is null) return;
+        if (_settingsWindow is { } open)
+        {
+            open.BringToFront();
+            return;
+        }
+        SettingsWindow? window = null;
+        var ctx = new SettingsContext(_settings, Dispatcher, ApplyLiveSettings,
+            reopen: p => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // Cerrar guarda lo pendiente (Closed); recién entonces se abre la nueva, ya con el idioma nuevo.
+                window?.Close();
+                OpenSettings(p);
+            })),
+            restoreAndExit: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("configuración: restaurar la barra de Windows"))),
+            theme: _theme!, monitor: new PrimaryMonitor());
+        window = new SettingsWindow(ctx, page);
+        _settingsWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_settingsWindow, window)) _settingsWindow = null;
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    /// <summary>
+    /// Un cambio hecho desde la Configuración (ya en memoria; <c>ShellHost</c> reposiciona por <c>SettingsStore.Changed</c>): redibuja.
+    /// Más liviano que <see cref="ApplyReloadedSettings"/>: no recarga fijadas ni bandeja, que la Configuración no toca.
+    /// </summary>
+    private void ApplyLiveSettings()
+    {
+        if (_quitting != 0) return;
+        _bar?.RequestRender();
+    }
+
     private void OnFirstRender()
     {
         if (_quitting != 0) return;
@@ -143,7 +188,8 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(new Action(() => BeginShutdown("comando quit")));
                 break;
             case ShowSettingsCommand:
-                Log.Info("pipe: show-settings recibido (pendiente de T11/T5)");
+                Log.Info("pipe: show-settings recibido");
+                Dispatcher.BeginInvoke(new Action(() => OpenSettings(SettingsPage.General)));
                 break;
             case ReloadThemeCommand:
                 Log.Info("pipe: reload-theme recibido");
@@ -184,6 +230,7 @@ public partial class App : Application
         [
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
+            ("cerrar la Configuración", () => _settingsWindow?.Close()), // guarda lo pendiente antes de restaurar
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),
             // Antes de restaurar: sin más eventos de ManagedShell sobre la fuente de ventanas cuando RestoreAll destruye el ShellManager.
             ("soltar las tareas", () => _tasks?.Dispose()),

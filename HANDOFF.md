@@ -84,6 +84,16 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
+- **T11 Configuración hecha y probada por el usuario ("todo anda de maravilla")** (2026-12-06; detalle aprobado en SPEC §Diseño → Configuración,
+  commit e24f7a2). `App/Settings/` (copiado de ZeroStart): `SettingsWindow` (una instancia, se abre desde el menú del área vacía y el
+  pipe `show-settings`, se cierra en el apagado), `SettingsContext` (`Update` aplica en memoria con `SettingsStore.Apply` y guarda
+  diferido 300 ms con `Flush`; `ConfigWatcher` trata ese guardado como propio vía `Persisted`). Páginas: General (iniciar con Windows =
+  `Core/Startup/StartupEntry` + `Platform/Startup/RunKey`, sincronizado al arrancar, valor Run sin `--background`; idioma reabre la
+  ventana; restaurar y salir), Apariencia (vista previa `BarPreviewView` con `Core/Geometry/BarPreview` sobre `BarGeometry`, modos,
+  sliders, contorno, fondo, auto-ocultar, animaciones, tema compartido escrito con `ZeroTheme.Save` + `ThemeService.Reload`), Widgets
+  (columnas con DragDrop, catálogo, ajustes `visualizer`/`date`/`show` vía `Core/Layout/WidgetOptions`), Acerca de. `BarController`
+  recrea vistas por `ZoneLayout.SameWidgets` (incluye ajustes) y por cambio de idioma o alto; no por sliders. 686 tests, Release sin
+  warnings. Commit "T11: …". **Próximo: T13** (arranque con Windows, README y métricas; el arranque con Windows ya quedó hecho en T11a), después T14 (instalador).
 - **T10 hecho y probado por el usuario** (2026-12-06; diseño aprobado por el usuario, con visualizer pedido por él).
   **Multimedia**: `Platform/Status/MediaWatcher` (SMTC; relecturas agrupadas por ráfaga, miniatura aparte por versión, elección de
   fuente por AUMID), `AudioEndpointWatcher.ReadPeak` (`IAudioMeterInformation`), Core `Status/MediaStatus` (`MediaSnapshot`,

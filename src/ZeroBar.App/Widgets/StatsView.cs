@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Threading;
 using ZeroBar.App.Theming;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Status;
@@ -14,6 +15,7 @@ namespace ZeroBar.App.Widgets;
 /// <summary>
 /// CPU y RAM (SPEC §Presupuesto): con barra de 44 px o más, dos columnas separadas 10 px (etiqueta gris de 11 px arriba, valor de 12 px SemiBold
 /// abajo); con menos alto, una sola línea "CPU 12 % · RAM 48 %". Cada columna reserva el ancho de "100 %" medido con la fuente real, así no tiembla.
+/// Ajuste <c>show</c>: con solo CPU o solo RAM queda una columna (o media línea) con el ancho de lo que se muestra.
 /// Un <see cref="DispatcherTimer"/> de 2 s (prioridad Background) corre solo mientras la vista está cargada, con un muestreo inmediato al cargar;
 /// los textos se cambian solo si cambió el valor. Clic = Administrador de tareas.
 /// </summary>
@@ -32,26 +34,39 @@ internal sealed class StatsView : ClickableCellView
 
     private StatsView(WidgetInstance instance, WidgetContext context, bool twoLines, Border host) : base(instance, context, double.NaN, host)
     {
+        // Ajuste "show": CPU y RAM / solo CPU / solo RAM. El ancho reservado es el de lo que se muestra.
+        StatsShowMode show = WidgetOptions.StatsShow(instance);
+        bool showCpu = show != StatsShowMode.Ram, showRam = show != StatsShowMode.Cpu;
+
         host.Padding = new Thickness(6, 0, 6, 0);
         host.VerticalAlignment = VerticalAlignment.Center;
         if (twoLines)
         {
             double width = Math.Ceiling(Measure(StatsText.WorstCase, 12, FontWeights.SemiBold));
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(Column("CPU", width, out _cpu));
-            StackPanel ramColumn = Column("RAM", width, out _ram);
-            ramColumn.Margin = new Thickness(10, 0, 0, 0);
-            row.Children.Add(ramColumn);
+            if (showCpu) row.Children.Add(Column("CPU", width, out _cpu));
+            if (showRam)
+            {
+                StackPanel ramColumn = Column("RAM", width, out _ram);
+                if (showCpu) ramColumn.Margin = new Thickness(10, 0, 0, 0);
+                row.Children.Add(ramColumn);
+            }
             host.Child = row;
         }
         else
         {
             var line = Cells.Label("", 12, TextAlignment.Center);
-            line.Inlines.Add(GrayRun("CPU "));
-            line.Inlines.Add(_cpuRun = new Run());
-            line.Inlines.Add(GrayRun(Dot + "RAM "));
-            line.Inlines.Add(_ramRun = new Run());
-            string worst = $"CPU {StatsText.WorstCase}{Dot}RAM {StatsText.WorstCase}";
+            if (showCpu)
+            {
+                line.Inlines.Add(GrayRun("CPU "));
+                line.Inlines.Add(_cpuRun = new Run());
+            }
+            if (showRam)
+            {
+                line.Inlines.Add(GrayRun((showCpu ? Dot : "") + "RAM "));
+                line.Inlines.Add(_ramRun = new Run());
+            }
+            string worst = (showCpu ? $"CPU {StatsText.WorstCase}" : "") + (showCpu && showRam ? Dot : "") + (showRam ? $"RAM {StatsText.WorstCase}" : "");
             line.MinWidth = Math.Ceiling(Measure(worst, 12, FontWeights.Normal));
             host.Child = line;
         }

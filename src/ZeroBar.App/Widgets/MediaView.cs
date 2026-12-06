@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using ZeroBar.App.Theming;
 using ZeroBar.App.Widgets.Flyouts;
 using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Status;
@@ -19,6 +20,9 @@ namespace ZeroBar.App.Widgets;
 /// colapsa (ancho 0) y pide redibujar la barra al cambiar de presencia (como <see cref="BatteryView"/>); con sesión el ancho es
 /// siempre el mismo (portada + visualizer + texto fijo + 3 botones), cambie o no la canción. Clic en el bloque de información = panel
 /// (<see cref="MediaPanel"/>); rueda sobre el widget = volumen ±2 por muesca (como <see cref="VolumeView"/>).
+/// <para>
+/// Ajuste <c>visualizer</c> en off: sin barras (ni su hueco) y el timer nunca arranca.
+/// </para>
 /// <para>
 /// Escucha al <see cref="MediaWatcher"/> entre Loaded y Unloaded. Mientras hay sesión también mantiene enganchado al vigilante de audio
 /// (sin él no hay dispositivo enlazado: ni rueda ni medidor).
@@ -57,6 +61,7 @@ internal sealed class MediaView : WidgetView
     private (string AppId, int Version)? _artKey;
     private double _lastSeconds;
     private int _wheel;
+    private readonly bool _vizOn; // ajuste "visualizer" (se lee al construir la vista; cambiarlo la recrea)
     private bool _present, _attached, _audioHeld, _vizAtRest = true, _hasArt;
 
     public MediaView(WidgetInstance instance, WidgetContext context) : base(instance, context)
@@ -75,15 +80,21 @@ internal sealed class MediaView : WidgetView
         _cover.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
 
         // Visualizer: 4 barras de 3 px, separadas 2 px, de 16 px de alto, ancladas abajo (crecen con ScaleY desde la base).
-        var viz = new Canvas { Width = VizWidth, Height = BarMaxHeight, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        for (int i = 0; i < Visualizer.Bars; i++)
+        // Con el ajuste "visualizer" en off no se crean (ni su hueco: el ancho es el de siempre menos barras y un espacio) y el timer no corre nunca.
+        _vizOn = WidgetOptions.MediaVisualizer(instance);
+        Canvas? viz = null;
+        if (_vizOn)
         {
-            _scales[i] = new ScaleTransform(1, Visualizer.MinHeight);
-            Border bar = Cells.Bar(BarWidth, BarMaxHeight, BarWidth / 2, BarResources.Accent);
-            bar.RenderTransformOrigin = new Point(0.5, 1);
-            bar.RenderTransform = _scales[i];
-            Canvas.SetLeft(bar, i * (BarWidth + BarGap));
-            viz.Children.Add(bar);
+            viz = new Canvas { Width = VizWidth, Height = BarMaxHeight, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            for (int i = 0; i < Visualizer.Bars; i++)
+            {
+                _scales[i] = new ScaleTransform(1, Visualizer.MinHeight);
+                Border bar = Cells.Bar(BarWidth, BarMaxHeight, BarWidth / 2, BarResources.Accent);
+                bar.RenderTransformOrigin = new Point(0.5, 1);
+                bar.RenderTransform = _scales[i];
+                Canvas.SetLeft(bar, i * (BarWidth + BarGap));
+                viz.Children.Add(bar);
+            }
         }
 
         // Texto de ancho fijo: título 12 SemiBold y artista 11 gris. Con la barra baja (< 44), solo el título (centrado).
@@ -99,10 +110,15 @@ internal sealed class MediaView : WidgetView
 
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(_cover);
-        viz.Margin = new Thickness(Gap, 0, Gap, 0);
-        content.Children.Add(viz);
+        if (viz is not null)
+        {
+            viz.Margin = new Thickness(Gap, 0, Gap, 0);
+            content.Children.Add(viz);
+        }
+        else texts.Margin = new Thickness(Gap, 0, 0, 0);
         content.Children.Add(texts);
-        _info = Cells.Cell(InfoPadX * 2 + CoverSize + Gap + VizWidth + Gap + TextWidth, infoHeight, content, PressStyle.Row);
+        double vizSpace = _vizOn ? VizWidth + Gap : 0;
+        _info = Cells.Cell(InfoPadX * 2 + CoverSize + Gap + vizSpace + TextWidth, infoHeight, content, PressStyle.Row);
         _info.Padding = new Thickness(InfoPadX, vertical, InfoPadX, vertical);
         Cells.OnClick(_info, () => _flyout!.Toggle());
 
@@ -281,7 +297,7 @@ internal sealed class MediaView : WidgetView
 
     private void UpdateVisualizer()
     {
-        bool run = _attached && _shown.HasSession && _shown.IsPlaying && IsVisible && Motion.Enabled && !Context.Services.IsBarHidden();
+        bool run = _vizOn && _attached && _shown.HasSession && _shown.IsPlaying && IsVisible && Motion.Enabled && !Context.Services.IsBarHidden();
         if (!run)
         {
             StopVisualizer();

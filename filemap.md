@@ -15,19 +15,24 @@ src/ZeroBar.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroBar y del 
 src/ZeroBar.Core/Localization/L.cs — textos bilingües L.T(es, en)
 src/ZeroBar.Core/IO/AtomicFile.cs — escritura atómica (temp + move) y lectura sin BOM
 src/ZeroBar.Core/Settings/BarSettings.cs — settings de ZeroBar con defaults y Normalized() (General, Appearance, Zones, WidgetInstance, Pinned, TraySettings)
+src/ZeroBar.Core/Settings/AppearanceChoices.cs — reglas de la página Apariencia (T11b): qué ajustes aplican en cada modo, color de contorno ↔ opción (blanco/negro/acento) y acentos ofrecidos
 src/ZeroBar.Core/Settings/Enums.cs — BarMode, BarEdge, AutoHideMode, BarZone y lectura tolerante de enums (EnumText, converters)
 src/ZeroBar.Core/Settings/SettingsStore.cs — carga/guardado atómico de settings.json con Changed y cuarentena de corruptos
 src/ZeroBar.Core/Settings/SettingsJsonContext.cs — source generator de System.Text.Json
 src/ZeroBar.Core/Theme/ZeroTheme.cs — tema compartido Zero (modo, acento, fondo): lectura tolerante y escritura atómica
 src/ZeroBar.Core/Geometry/BarGeometry.cs — geometría pura: ventana, rect reservado, superficies, regiones de hit-test, slots de zona, MaxZoneWidth
+src/ZeroBar.Core/Geometry/BarPreview.cs — vista previa de la Configuración (T11b, pura): BarPreviewLayout.Compute usa BarGeometry (y FitTasks) con anchos aproximados por tipo de widget, escala al ancho de la tarjeta y devuelve superficies, marcadores y grosor del contorno
 src/ZeroBar.Core/Geometry/StartAnchor.cs — punto de anclaje de toggle-at (centro del botón, borde de la barra)
 src/ZeroBar.Core/Geometry/RegionPlan.cs — qué región de ventana aplicar al empezar y al terminar un cambio (unión durante la animación)
 src/ZeroBar.Core/Geometry/SurfaceTransitions.cs — qué hace cada superficie al cambiar el layout (Snap/Resize/Appear/Disappear) y duración de 150 ms
 src/ZeroBar.Core/Geometry/AutoHidePolicy.cs — auto-ocultar puro (T5c): cuándo ocultar, región por fase (layout/ventana/franja de 2 px), desplazamiento al borde, zona y qué ventana "toca" la barra
+src/ZeroBar.Core/Theme/DesktopPreview.cs — gradiente del escritorio de la vista previa (acento oscurecido → aclarado), copiado de ZeroStart
 src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, alfa por porcentaje)
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
 src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
-src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover/quitar, compresión de tasks (FitTasks)
+src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes por contenido), compresión de tasks (FitTasks)
+src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums
+src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit)
 src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
 src/ZeroBar.Core/Shell/LaunchMode.cs — parseo de argumentos (barra, --restore-taskbar [--deep], --watchdog, --watchdog-launch, --quit)
@@ -36,6 +41,7 @@ src/ZeroBar.Core/Shell/SingleInstance.cs — mutex de instancia única Local\Zer
 src/ZeroBar.Core/Shell/SafeSteps.cs — corre pasos nombrados, cada uno en su try/catch
 src/ZeroBar.Core/Shell/RateLimiter.cs — ventana deslizante (límite de re-ocultados)
 src/ZeroBar.Core/Shell/TaskbarPolicy.cs — decisiones puras: qué estado restaurar y si un TaskbarCreated es un reinicio del Explorador
+src/ZeroBar.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroBar" (comando sin argumentos; qué hacer: nada / escribir / borrar)
 src/ZeroBar.Core/Tasks/TaskModels.cs — modelos del widget de tareas: PinnedApp, ResolvedPin, TaskWindow, TaskButton, IconPixels
 src/ZeroBar.Core/Tasks/AppIdentity.cs — identidad de una app (AUMID efectivo, explorer.exe, claves) y emparejar fijada con ventana
 src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y después las abiertas, un botón por app
@@ -53,6 +59,7 @@ src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
 src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema (CsWin32)
+src/ZeroBar.Platform/Startup/RunKey.cs — escribe/borra HKCU...RunZeroBar según StartupEntry
 src/ZeroBar.Platform/Composition/BackdropCompositor.cs — Windows.UI.Composition detrás de la barra (T5b): cola de despacho y Compositor únicos, DesktopWindowTarget, backdrop + tinte + contorno por superficie y animación de Offset/Size/Opacity (datos planos, sin WPF)
 src/ZeroBar.Platform/Composition/Accent.cs — única excepción de P/Invoke a mano: SetWindowCompositionAttribute (ACCENT_ENABLE_HOSTBACKDROP)
 src/ZeroBar.Platform/Composition/ActiveLook.cs — WM_NCACTIVATE siempre activo para que DWM no pase el backdrop a su color de reserva
@@ -89,6 +96,7 @@ src/ZeroBar.Core/Status/MediaStatus.cs — MediaSnapshot (igualdad con la lista 
 src/ZeroBar.Core/Status/SystemStats.cs — CpuTimes, CpuUsage.FromTimes (1 - Δidle/Δtotal), StatsSnapshot y StatsText (valores "n %", tooltip es/en, peor caso) (T10b)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
+src/ZeroBar.App/AppIcon.cs — ícono de la app (Assets/zerostart.ico) al tamaño pedido; lo usa la ventana de Configuración
 src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranque de la barra
 src/ZeroBar.App/App.xaml.cs — arranque, caminos de salida (limpio, excepciones, fin de sesión) y pipe de control
 src/ZeroBar.App/Bar/BarWindow.xaml(.cs) — ventana definitiva de la barra (T5a): WPF sin AllowsTransparency + vidrio de DWM, dos capas (superficies y contenido), hook de ImmersiveColorSet; evento PositionChanged (WM_WINDOWPOSCHANGED)
@@ -103,10 +111,10 @@ src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (todas rea
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan (espaciador, separador)
 src/ZeroBar.App/Widgets/ClickableCellView.cs — base de los widgets de estado (T9): celda con hover, tooltip y clic izquierdo (el derecho sube a la barra)
 src/ZeroBar.App/Widgets/GlyphStatusViews.cs — VolumeView (rueda ±2, clic = panel de volumen), NetworkView (relee al pasar el mouse; clic = panel de Wi-Fi) y BatteryView (colapsa sin batería): glifo de 16 px cambiado en el lugar, suscritos al vigilante entre Loaded y Unloaded
-src/ZeroBar.App/Widgets/MediaView.cs — multimedia en la barra (T10a): portada, visualizer de 4 barras (timer de 50 ms solo reproduciendo, visible y con animaciones), título/artista, anterior · play/pausa · siguiente, rueda = volumen; colapsa sin sesión
+src/ZeroBar.App/Widgets/MediaView.cs — multimedia en la barra (T10a): portada, visualizer de 4 barras (ajuste visualizer off = sin barras ni timer) (timer de 50 ms solo reproduciendo, visible y con animaciones), título/artista, anterior · play/pausa · siguiente, rueda = volumen; colapsa sin sesión
 src/ZeroBar.App/Widgets/MediaArt.cs — portada decodificada al tamaño final (DecodePixelWidth), congelada, como ImageBrush UniformToFill
-src/ZeroBar.App/Widgets/StatsView.cs — CPU/RAM en la barra (T10b): dos columnas (o una línea con barra baja), ancho de "100 %" reservado, DispatcherTimer de 2 s solo cargada, clic = Administrador de tareas
-src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
+src/ZeroBar.App/Widgets/StatsView.cs — CPU/RAM en la barra (T10b; ajuste show: ambos/solo CPU/solo RAM): dos columnas (o una línea con barra baja), ancho de "100 %" reservado, DispatcherTimer de 2 s solo cargada, clic = Administrador de tareas
+src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
 src/ZeroBar.App/Widgets/PopupDismiss.cs — cierre de los popups de los widgets: foco al abrir, Esc (con gancho opcional onEscape para que el contenido lo atienda primero) y pérdida de foco (clic en otra app) lo cierran (con gancho opcional close para cerrar animado)
@@ -127,16 +135,32 @@ src/ZeroBar.App/Tray/TrayModel.cs — estado del widget de bandeja: íconos de N
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
 src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con debounce de 200 ms; ignora los guardados propios
+src/ZeroBar.App/Settings/SettingsWindow.xaml(.cs) — ventana de Configuración (T11a): FluentWindow normal con NavigationView (General, Apariencia, Widgets, Acerca de), BringToFront, guarda al cerrar
+src/ZeroBar.App/Settings/SettingsContext.cs — contexto de las páginas: Current, Theme (ThemeService), Monitor, Update (aplica en vivo con SettingsStore.Apply y guarda diferido 300 ms), Flush, DialogHost, Reopen, RestoreAndExit
+src/ZeroBar.App/Settings/SettingsPage.cs — enum de páginas de la Configuración
+src/ZeroBar.App/Settings/PageHeader.xaml(.cs) — encabezado de página (baldosa de glifo, título, subtítulo)
+src/ZeroBar.App/Settings/SettingCard.cs — CardControl con título, descripción y baldosa de glifo opcional
+src/ZeroBar.App/Settings/GlyphTile.cs — baldosa 36×36 con glifo Fluent y tinte del acento vigente
+src/ZeroBar.App/Settings/SettingsStyles.xaml — estilos compartidos de las páginas (GroupHeader, Secondary, ErrorText, ChoiceTile, listas)
+src/ZeroBar.App/Settings/Pages/GeneralPage.xaml(.cs) — Iniciar con Windows, Idioma (reabre la ventana), Restaurar la barra de Windows y salir (con confirmación)
+src/ZeroBar.App/Settings/Pages/AboutPage.xaml(.cs) — nombre, descripción, versión y carpeta de datos
+src/ZeroBar.App/Settings/Pages/AppearancePage.xaml(.cs) — Apariencia (T11b): vista previa, modo (4 tiles), posición, tamaño y forma, contorno, fondo, auto-ocultar, animaciones y tema compartido (theme.json por ZeroTheme.Save + ThemeService.Reload)
+src/ZeroBar.App/Settings/BarPreviewView.cs — vista previa en vivo: dibuja con DrawingContext el escritorio, las superficies de BarPreviewLayout (paleta, fondo efectivo, contorno) y los marcadores de widgets
+src/ZeroBar.App/Settings/SettingSlider.cs — slider entero con valor numérico a la derecha; ValueChanged solo por el usuario
+src/ZeroBar.App/Settings/DesktopBrush.cs — escritorio de la vista previa: fondo de pantalla del usuario (registro o TranscodedWallpaper) o gradiente del acento
+src/ZeroBar.App/Settings/Pages/WidgetsPage.xaml(.cs) — Widgets (T11c): tres columnas de fichas con arrastrar y soltar (DragDrop de WPF + línea de inserción), ajustes del widget elegido y catálogo para agregar
+src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo, nombre, × al hover, borde de acento si está elegida)
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
 src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
 src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control
 src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (toggle-at, 300 ms, fuera del hilo de UI; fallback al Inicio nativo)
+src/ZeroBar.App/Shell/StartupSync.cs — sincroniza el valor Run "ZeroBar" con LaunchAtStartup (Debug no toca el registro)
 src/ZeroBar.App/Assets/zerostart.ico — ícono del botón Zero (copia de ZeroStart, Resource)
 src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumentos
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore (Apply/Flush), ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
 tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
 tests/ZeroBar.Core.Tests/TrayTests.cs — pruebas de la bandeja: normalización de rutas, emparejamiento por GUID y por ruta, filtro de GUID del sistema, medidas, claves, Split, mover, hueco de soltado y TraySettings
 tests/ZeroBar.Core.Tests/StartAnchorTests.cs — pruebas de StartAnchor
@@ -146,6 +170,9 @@ tests/ZeroBar.Core.Tests/SliderTests.cs — pruebas de F2: SliderMath (bordes, c
 tests/ZeroBar.Core.Tests/WifiTests.cs — pruebas de F3: WifiList.Arrange (dedupe, orden, conectada excluida, SSID vacío) y textos/glifos de WifiText es/en
 tests/ZeroBar.Core.Tests/MediaTests.cs — pruebas de T10a: MediaSnapshot (igualdad con lista), MediaTimeline (extrapolación, tope, m:ss / h:mm:ss), Visualizer (silencio, desfase por barra, ataque/caída), MediaText (es/en, nombre limpio del AUMID) y SliderMath con otro máximo
 tests/ZeroBar.Core.Tests/StatsTests.cs — pruebas de T10b: CpuUsage.FromTimes (reposo, carga, tope, delta 0, contadores que retroceden) y StatsText (valores, tooltip es/en con decimales de cada cultura)
+tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices
+tests/ZeroBar.Core.Tests/WidgetOptionsTests.cs — pruebas de T11c: lectura de ajustes por widget con default, nombres y glifos del catálogo (las de MoveToSlot, SetWidgetSetting, IsPresent y SameWidgets están en ZoneLayoutTests)
+tests/ZeroBar.Core.Tests/Startup/StartupEntryTests.cs — pruebas de StartupEntry (comando, escribir/borrar/nada, mayúsculas, argumento de más)
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

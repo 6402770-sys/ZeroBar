@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Settings;
 using ZeroBar.App.Widgets.Flyouts;
 using ZeroBar.Core.Status;
@@ -10,7 +11,8 @@ using ZeroBar.Core.Status;
 namespace ZeroBar.App.Widgets;
 
 /// <summary>
-/// Reloj (SPEC §Diseño): la hora con el formato corto regional del usuario y, con barra de 44 px o más, la fecha corta debajo; 12 px,
+/// Reloj (SPEC §Diseño): la hora con el formato corto regional del usuario y, con barra de 44 px o más, la fecha corta debajo (ajuste
+/// <c>date</c>: automática = así; siempre = además en la misma línea "hh:mm · d/m/aaaa" si la barra es más baja; nunca = solo la hora); 12 px,
 /// alineado a la derecha. Un solo <see cref="DispatcherTimer"/> de un disparo hasta el próximo cambio de minuto (se vuelve a armar
 /// cada vez). Se resincroniza al instante si cambia la hora del sistema o la zona horaria, al volver de la suspensión y al cambiar el
 /// formato regional (<see cref="SystemEvents"/>, que son estáticos: se sueltan al descargarse la vista). El ancho es estable: se reserva
@@ -19,25 +21,42 @@ namespace ZeroBar.App.Widgets;
 internal sealed class ClockView : ClickableCellView
 {
     private readonly TextBlock _time, _date;
-    private readonly bool _showDate;
+    private readonly DateLayout _layout;
     private readonly StackPanel _text;
     private readonly DispatcherTimer _timer;
     private readonly ClockPanel _panel = new();
     private readonly FlyoutHost _flyout;
     private bool _hooked;
 
-    public ClockView(WidgetInstance instance, WidgetContext context) : this(instance, context, new StackPanel(), context.BarHeight >= 44) { }
+    /// <summary>Dónde va la fecha: debajo de la hora (barra de 44 px o más), en la misma línea ("hh:mm · d/m/aaaa") o ninguna.</summary>
+    private enum DateLayout { None, TwoLines, OneLine }
 
-    private ClockView(WidgetInstance instance, WidgetContext context, StackPanel text, bool showDate) : base(instance, context, double.NaN, text, PressStyle.Row)
+    private const string Dot = " · ";
+
+    public ClockView(WidgetInstance instance, WidgetContext context) : this(instance, context, new StackPanel(), LayoutFor(instance, context)) { }
+
+    // Ajuste "date": auto = con 44 px o más; siempre = además, en una línea si el alto no alcanza para dos de 12 px; nunca = solo la hora.
+    private static DateLayout LayoutFor(WidgetInstance instance, WidgetContext context)
+    {
+        bool tall = context.BarHeight >= 44;
+        return WidgetOptions.ClockDate(instance) switch
+        {
+            ClockDateMode.Never => DateLayout.None,
+            ClockDateMode.Always => tall ? DateLayout.TwoLines : DateLayout.OneLine,
+            _ => tall ? DateLayout.TwoLines : DateLayout.None,
+        };
+    }
+
+    private ClockView(WidgetInstance instance, WidgetContext context, StackPanel text, DateLayout layout) : base(instance, context, double.NaN, text, PressStyle.Row)
     {
         _text = text;
-        _showDate = showDate;
+        _layout = layout;
         text.Margin = new Thickness(8, 0, 8, 0);
         text.VerticalAlignment = VerticalAlignment.Center;
         _time = Cells.Label("", 12, TextAlignment.Right);
         text.Children.Add(_time);
         _date = Cells.Label("", 12, TextAlignment.Right);
-        if (showDate) text.Children.Add(_date);
+        if (layout == DateLayout.TwoLines) text.Children.Add(_date);
 
         _flyout = new FlyoutHost(context, Cell, _panel);
 
@@ -118,8 +137,20 @@ internal sealed class ClockView : ClickableCellView
 
     private void Update(DateTime now, CultureInfo culture)
     {
-        SetText(_time, ClockText.Time(now, culture));
-        if (_showDate) SetText(_date, ClockText.ShortDate(now, culture));
+        string time = ClockText.Time(now, culture);
+        switch (_layout)
+        {
+            case DateLayout.TwoLines:
+                SetText(_time, time);
+                SetText(_date, ClockText.ShortDate(now, culture));
+                break;
+            case DateLayout.OneLine:
+                SetText(_time, time + Dot + ClockText.ShortDate(now, culture));
+                break;
+            default:
+                SetText(_time, time);
+                break;
+        }
         SetTip(ClockText.LongDate(now, culture));
     }
 
@@ -133,7 +164,13 @@ internal sealed class ClockView : ClickableCellView
     /// <summary>Reserva el ancho del peor caso de los formatos de <paramref name="culture"/> (si cambió, la barra se vuelve a medir).</summary>
     private void ReserveWidth(CultureInfo culture)
     {
-        double width = Math.Max(WidestOf(ClockText.TimeSamples(culture)), _showDate ? WidestOf(ClockText.DateSamples(culture)) : 0);
+        double time = WidestOf(ClockText.TimeSamples(culture));
+        double width = _layout switch
+        {
+            DateLayout.TwoLines => Math.Max(time, WidestOf(ClockText.DateSamples(culture))),
+            DateLayout.OneLine => time + WidestOf([Dot]) + WidestOf(ClockText.DateSamples(culture)), // cota: el peor de cada parte
+            _ => time,
+        };
         width = Math.Ceiling(width);
         if (width == _text.MinWidth) return;
         bool first = _text.MinWidth == 0;

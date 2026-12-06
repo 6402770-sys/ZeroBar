@@ -1,0 +1,40 @@
+using ZeroBar.Core.Localization;
+
+namespace ZeroBar.Core.Layout;
+
+/// <summary>Nombre visible (en el idioma actual) y glifo Segoe Fluent de cada tipo de widget, para la página Widgets de la configuración.</summary>
+public static class WidgetCatalog
+{
+    public static string Name(string type) => type switch
+    {
+        WidgetTypes.Start => L.T("Botón Zero", "Zero button"),
+        WidgetTypes.Tasks => L.T("Tareas", "Tasks"),
+        WidgetTypes.Tray => L.T("Bandeja", "Tray"),
+        WidgetTypes.Clock => L.T("Reloj", "Clock"),
+        WidgetTypes.Volume => L.T("Volumen", "Volume"),
+        WidgetTypes.Network => L.T("Red", "Network"),
+        WidgetTypes.Battery => L.T("Batería", "Battery"),
+        WidgetTypes.Media => L.T("Multimedia", "Media"),
+        WidgetTypes.Stats => L.T("CPU y RAM", "CPU and RAM"),
+        WidgetTypes.Spacer => L.T("Espaciador", "Spacer"),
+        WidgetTypes.Separator => L.T("Separador", "Separator"),
+        _ => type,
+    };
+
+    /// <summary>Un carácter de Segoe Fluent Icons (vacío si el tipo no se conoce).</summary>
+    public static string Glyph(string type) => type switch
+    {
+        WidgetTypes.Start => "",
+        WidgetTypes.Tasks => "",
+        WidgetTypes.Tray => "",
+        WidgetTypes.Clock => "",
+        WidgetTypes.Volume => "",
+        WidgetTypes.Network => "",
+        WidgetTypes.Battery => "",
+        WidgetTypes.Media => "",
+        WidgetTypes.Stats => "",
+        WidgetTypes.Spacer => "",
+        WidgetTypes.Separator => "",
+        _ => "",
+    };
+}

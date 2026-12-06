@@ -1,0 +1,25 @@
+<Page x:Class="ZeroBar.App.Settings.Pages.WidgetsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroBar.App"
+      xmlns:s="clr-namespace:ZeroBar.App.Settings"
+      Title="{l:T 'Widgets', 'Widgets'}" Background="Transparent">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ZeroBar.App;component/Settings/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+    <StackPanel x:Name="Root" MaxWidth="900" Margin="24,20,24,24">
+        <s:PageHeader Title="{l:T 'Widgets', 'Widgets'}" Subtitle="{l:T 'Qué widgets hay en la barra y dónde.', 'Which widgets are on the bar and where.'}" Glyph="&#xE80A;" />
+
+        <TextBlock Text="{l:T 'Zonas de la barra', 'Bar zones'}" Style="{StaticResource GroupHeader}" />
+        <Grid x:Name="Columns" />
+
+        <StackPanel x:Name="SettingsHost" />
+
+        <TextBlock Text="{l:T 'Agregar widget', 'Add widget'}" Style="{StaticResource GroupHeader}" />
+        <WrapPanel x:Name="Catalog" />
+    </StackPanel>
+</Page>

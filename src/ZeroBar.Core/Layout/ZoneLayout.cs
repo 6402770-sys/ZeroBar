@@ -124,6 +124,81 @@ public static class ZoneLayout
         return result.With(zone, target);
     }
 
+    /// <summary>
+    /// Como <see cref="Move"/>, pero con la posición tal como la ve quien arrastra: <paramref name="slot"/> es el hueco de inserción
+    /// (0 = antes del primero, n = después del último) contado sobre la lista de <paramref name="zone"/> <i>antes</i> de sacar el widget.
+    /// Soltar justo antes o después de sí mismo no cambia nada.
+    /// </summary>
+    public static ZoneSettings MoveToSlot(ZoneSettings zones, string id, BarZone zone, int slot)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        int fromIndex = zones[zone].ToList().FindIndex(w => w.Id == id);
+        int index = fromIndex >= 0 && slot > fromIndex ? slot - 1 : slot;
+        return Move(zones, id, zone, index);
+    }
+
+    /// <summary>¿Hay un widget de este tipo en alguna zona? (El catálogo de la configuración marca "ya está" así, no por zona.)</summary>
+    public static bool IsPresent(ZoneSettings zones, string type)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        return Zones.Any(z => zones[z].Any(w => w.Type == type));
+    }
+
+    /// <summary>
+    /// Pone el ajuste <paramref name="key"/> del widget <paramref name="id"/> en <paramref name="value"/> (null lo quita, y el widget vuelve
+    /// al default de ese ajuste). Si el widget no existe o el ajuste ya tiene ese valor, devuelve las zonas sin cambios (misma instancia).
+    /// </summary>
+    public static ZoneSettings SetWidgetSetting(ZoneSettings zones, string id, string key, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        foreach (var zone in Zones)
+        {
+            var list = zones[zone];
+            int index = -1;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i].Id == id) { index = i; break; }
+            if (index < 0) continue;
+
+            var widget = list[index];
+            var current = widget.Settings ?? new Dictionary<string, string>();
+            bool has = current.TryGetValue(key, out string? existing);
+            if (value is null ? !has : has && existing == value) return zones;
+
+            var next = new Dictionary<string, string>(current);
+            if (value is null) next.Remove(key);
+            else next[key] = value;
+            var copy = list.ToList();
+            copy[index] = widget with { Settings = next };
+            return zones.With(zone, copy);
+        }
+        return zones;
+    }
+
+    /// <summary>
+    /// ¿Las dos listas arman las mismas vistas? Mismo id y tipo en el mismo orden y los mismos ajustes (por contenido: la igualdad de
+    /// <c>record</c> compara el diccionario por referencia).
+    /// </summary>
+    public static bool SameWidgets(IReadOnlyList<WidgetInstance>? a, IReadOnlyList<WidgetInstance>? b)
+    {
+        a ??= [];
+        b ??= [];
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+            if (a[i].Id != b[i].Id || a[i].Type != b[i].Type || !SameSettings(a[i].Settings, b[i].Settings)) return false;
+        return true;
+    }
+
+    private static bool SameSettings(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b)
+    {
+        int ca = a?.Count ?? 0, cb = b?.Count ?? 0;
+        if (ca != cb) return false;
+        if (ca == 0) return true;
+        foreach (var (key, value) in a!)
+            if (!b!.TryGetValue(key, out string? other) || other != value) return false;
+        return true;
+    }
+
     /// <summary>Cómo mostrar las tareas en <paramref name="available"/> píxeles lógicos.</summary>
     public static TasksFit FitTasks(TasksMeasure measure, double available)
     {

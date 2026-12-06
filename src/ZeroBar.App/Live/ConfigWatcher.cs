@@ -41,6 +41,7 @@ public sealed class ConfigWatcher : IDisposable
     public void Start()
     {
         _settings.Changed += OnOwnSave;
+        _settings.Persisted += OnPersisted;
         Watch(Path.GetDirectoryName(_settings.Path)!, Path.GetFileName(_settings.Path), settings: true);
         Watch(AppPaths.SharedRoot, Path.GetFileName(AppPaths.ThemeFile), settings: false);
     }
@@ -50,6 +51,7 @@ public sealed class ConfigWatcher : IDisposable
         if (_disposed) return;
         _disposed = true;
         _settings.Changed -= OnOwnSave;
+        _settings.Persisted -= OnPersisted;
         foreach (var w in _watchers)
         {
             w.EnableRaisingEvents = false;
@@ -149,6 +151,9 @@ public sealed class ConfigWatcher : IDisposable
 
     /// <summary>Anota cómo quedó el archivo tras un guardado propio (puede llamarse desde cualquier hilo).</summary>
     private void OnOwnSave(BarSettings _) => _ownSave = Stamp(_settings.Path);
+
+    /// <summary>Guardado diferido (<see cref="SettingsStore.Flush"/>): el archivo recién escrito también es propio.</summary>
+    private void OnPersisted() => _ownSave = Stamp(_settings.Path);
 
     private static FileStamp? Stamp(string path)
     {

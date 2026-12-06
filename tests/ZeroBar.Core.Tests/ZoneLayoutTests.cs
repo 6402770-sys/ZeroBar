@@ -83,7 +83,76 @@ public class ZoneLayoutTests
         Types(z.Center).Should().Equal("start", "tasks");
     }
 
-    private static readonly TasksMeasure Tasks = new(Count: 10, LabeledWidth: 1200, IconCell: 40, OverflowButton: 24);
+    [Fact]
+    public void MoveToSlot_counts_the_slot_before_the_widget_is_taken_out()
+    {
+        var z = ZoneLayout.CreateDefault(); // Right = tray, media, network, volume, battery, clock
+
+        // Hacia abajo en la misma zona: el hueco 3 (antes de volume) deja a tray después de network.
+        Types(ZoneLayout.MoveToSlot(z, "tray", BarZone.Right, 3).Right).Should().Equal("media", "network", "tray", "volume", "battery", "clock");
+        // Hacia arriba: el hueco 0 es el principio.
+        Types(ZoneLayout.MoveToSlot(z, "clock", BarZone.Right, 0).Right).Should().Equal("clock", "tray", "media", "network", "volume", "battery");
+        // Al final (hueco n).
+        Types(ZoneLayout.MoveToSlot(z, "tray", BarZone.Right, 6).Right).Should().Equal("media", "network", "volume", "battery", "clock", "tray");
+        // Soltar justo antes o después de sí mismo no cambia el orden.
+        Types(ZoneLayout.MoveToSlot(z, "media", BarZone.Right, 1).Right).Should().Equal(Types(z.Right));
+        Types(ZoneLayout.MoveToSlot(z, "media", BarZone.Right, 2).Right).Should().Equal(Types(z.Right));
+        // Entre zonas el hueco es el de la lista destino.
+        var other = ZoneLayout.MoveToSlot(z, "media", BarZone.Center, 1);
+        Types(other.Center).Should().Equal("start", "media", "tasks");
+        Types(other.Right).Should().NotContain("media");
+        // Una zona vacía.
+        Types(ZoneLayout.MoveToSlot(z, "start", BarZone.Left, 0).Left).Should().Equal("start");
+    }
+
+    [Fact]
+    public void IsPresent_looks_in_every_zone()
+    {
+        var z = ZoneLayout.CreateDefault();
+        ZoneLayout.IsPresent(z, "clock").Should().BeTrue();
+        ZoneLayout.IsPresent(z, "stats").Should().BeFalse();
+        ZoneLayout.IsPresent(ZoneLayout.Add(z, BarZone.Left, "stats"), "stats").Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetWidgetSetting_changes_only_that_widget_and_leaves_the_input_untouched()
+    {
+        var z = ZoneLayout.CreateDefault();
+
+        var changed = ZoneLayout.SetWidgetSetting(z, "media", "visualizer", "off");
+
+        changed.Right.Single(w => w.Id == "media").Settings.Should().Equal(new Dictionary<string, string> { ["visualizer"] = "off" });
+        changed.Right.Where(w => w.Id != "media").Should().OnlyContain(w => w.Settings.Count == 0);
+        Types(changed.Right).Should().Equal(Types(z.Right));
+        z.Right.Single(w => w.Id == "media").Settings.Should().BeEmpty();
+
+        // Cambiar otra clave conserva las demás; el mismo valor no cambia nada; null la quita.
+        var two = ZoneLayout.SetWidgetSetting(changed, "media", "other", "1");
+        two.Right.Single(w => w.Id == "media").Settings.Should().HaveCount(2).And.ContainKey("visualizer");
+        ZoneLayout.SetWidgetSetting(two, "media", "visualizer", "off").Should().BeSameAs(two);
+        ZoneLayout.SetWidgetSetting(two, "media", "missing", null).Should().BeSameAs(two);
+        var removed = ZoneLayout.SetWidgetSetting(two, "media", "visualizer", null);
+        removed.Right.Single(w => w.Id == "media").Settings.Should().Equal(new Dictionary<string, string> { ["other"] = "1" });
+        ZoneLayout.SetWidgetSetting(z, "nope", "visualizer", "off").Should().BeSameAs(z);
+    }
+
+    [Fact]
+    public void SameWidgets_compares_settings_by_content_not_by_reference()
+    {
+        var a = ZoneLayout.SetWidgetSetting(ZoneLayout.CreateDefault(), "clock", "date", "always");
+        var b = ZoneLayout.SetWidgetSetting(ZoneLayout.CreateDefault(), "clock", "date", "always");
+        var c = ZoneLayout.SetWidgetSetting(ZoneLayout.CreateDefault(), "clock", "date", "never");
+
+        ZoneLayout.SameWidgets(a.Right, b.Right).Should().BeTrue();
+        ZoneLayout.SameWidgets(a.Right, c.Right).Should().BeFalse("cambió un ajuste");
+        ZoneLayout.SameWidgets(a.Right, ZoneLayout.CreateDefault().Right).Should().BeFalse("uno tiene ajustes y el otro no");
+        ZoneLayout.SameWidgets(a.Center, b.Center).Should().BeTrue();
+        ZoneLayout.SameWidgets(a.Right, ZoneLayout.Move(a, "clock", BarZone.Right, 0).Right).Should().BeFalse("cambió el orden");
+        ZoneLayout.SameWidgets(a.Right, ZoneLayout.Remove(a, "clock").Right).Should().BeFalse("falta un widget");
+        ZoneLayout.SameWidgets(null, []).Should().BeTrue();
+    }
+
+    private static readonly TasksMeasure Tasks =new(Count: 10, LabeledWidth: 1200, IconCell: 40, OverflowButton: 24);
 
     [Theory]
     [InlineData(2000, TasksDisplay.Labeled, 10, 1200)]
