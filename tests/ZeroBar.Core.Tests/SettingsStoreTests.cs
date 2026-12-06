@@ -38,6 +38,23 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Old_settings_without_onboardingShown_load_as_false()
+    {
+        var s = StoreWith("""{ "general": { "launchAtStartup": false } }""").Load();
+
+        s.General.OnboardingShown.Should().BeFalse();
+    }
+
+    [Fact]
+    public void OnboardingShown_survives_a_save_and_load()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new BarSettings { General = new GeneralSettings { OnboardingShown = true } });
+
+        new SettingsStore(FilePath).Load().General.OnboardingShown.Should().BeTrue();
+    }
+
+    [Fact]
     public void Widget_settings_survive_a_save_and_load()
     {
         var store = new SettingsStore(FilePath);

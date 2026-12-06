@@ -136,6 +136,7 @@ src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/osc
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
 src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con debounce de 200 ms; ignora los guardados propios
 src/ZeroBar.App/Settings/SettingsWindow.xaml(.cs) — ventana de Configuración (T11a): FluentWindow normal con NavigationView (General, Apariencia, Widgets, Acerca de), BringToFront, guarda al cerrar
+src/ZeroBar.App/Onboarding/OnboardingWindow.xaml(.cs) — bienvenida del primer arranque (T13a): iniciar con Windows y cómo volver a la barra de Windows; guarda OnboardingShown, no modal
 src/ZeroBar.App/Settings/SettingsContext.cs — contexto de las páginas: Current, Theme (ThemeService), Monitor, Update (aplica en vivo con SettingsStore.Apply y guarda diferido 300 ms), Flush, DialogHost, Reopen, RestoreAndExit
 src/ZeroBar.App/Settings/SettingsPage.cs — enum de páginas de la Configuración
 src/ZeroBar.App/Settings/PageHeader.xaml(.cs) — encabezado de página (baldosa de glifo, título, subtítulo)

@@ -98,6 +98,9 @@ public sealed record GeneralSettings
 {
     public bool LaunchAtStartup { get; set; } = true;
 
+    /// <summary>true cuando el usuario ya vio (y cerró) el diálogo de bienvenida del primer arranque.</summary>
+    public bool OnboardingShown { get; set; }
+
     /// <summary>"System" (el de Windows), "es" o "en" (ver <see cref="L"/>). Cambiarlo pide reiniciar.</summary>
     public string Language { get; set; } = L.System;
 

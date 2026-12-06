@@ -85,7 +85,13 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ### Plan para la próxima sesión (escrito 2026-12-06 al cerrar; T1-T12 hechas, quedan T13 y T14)
 Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
-1. **T13a onboarding** (medium): diálogo la primera vez (FluentWindow chico o `ContentDialog`, estilo de `App/Settings/`): explica
+0. **T13a hecha y aprobada en vivo por el usuario ("se ve piola como está"), commit "T13a: …"** (2026-12-06): `App/Onboarding/OnboardingWindow` (diseño aprobado
+   en el chat: título, "Iniciar con Windows", tres formas de volver a la barra con botón de copiar el comando, "Abrir Configuración" y
+   "Entendido"), `GeneralSettings.OnboardingShown`, se abre en `ApplicationIdle` tras `OnFirstRender`, el apagado la cierra sin marcarla
+   vista. Guardar al cerrar atrapa IO y solo pisa `LaunchAtStartup` si se cambió en el diálogo. 688 tests, Release sin warnings. El
+   usuario la vio con el Release recompilado (ojo: si queda una ZeroBar vieja corriendo, `dotnet run` sale al instante por instancia
+   única y bloquea `bin\Release`; cerrarla antes con `--quit`). **Próximo: T13b README.**
+1. **T13a onboarding** (medium, ver punto 0): diálogo la primera vez (FluentWindow chico o `ContentDialog`, estilo de `App/Settings/`): explica
    que ZeroBar reemplaza la barra de Windows y cómo volver (clic derecho en la barra → "Restaurar la barra de Windows";
    `ZeroBar.exe --restore-taskbar`; si todo falla, reiniciar el Explorador). Botones "Entendido" y "Abrir Configuración". Bandera
    nueva en `GeneralSettings` (p. ej. `OnboardingShown`), con test de lectura/compatibilidad. Mirar `..\ZeroStart\src\ZeroStart.App\

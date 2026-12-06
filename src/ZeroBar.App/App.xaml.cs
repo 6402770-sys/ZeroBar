@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ZeroBar.App.Bar;
 using ZeroBar.App.Live;
+using ZeroBar.App.Onboarding;
 using ZeroBar.App.Settings;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Tasks;
@@ -39,6 +40,7 @@ public partial class App : Application
     private MediaWatcher? _media;
     private ConfigWatcher? _live;
     private SettingsWindow? _settingsWindow;
+    private OnboardingWindow? _onboardingWindow;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
 
@@ -168,6 +170,8 @@ public partial class App : Application
         {
             _host!.Start(_window!.Handle);
             _tasks?.ReloadPins();
+            if (!_settings!.Current.General.OnboardingShown)
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(ShowOnboarding));
 #if DEBUG
             CrashSimulator.ArmFromEnvironment(Dispatcher);
 #endif
@@ -178,6 +182,21 @@ public partial class App : Application
             Log.Error("falló el arranque del shell host", ex);
             BeginShutdown("fallo de arranque");
         }
+    }
+
+    /// <summary>Bienvenida del primer arranque: no modal, centrada en la pantalla principal; se programa en ApplicationIdle para no demorar la toma de control.</summary>
+    private void ShowOnboarding()
+    {
+        if (_quitting != 0 || _settings is null || _onboardingWindow is not null) return;
+        var window = new OnboardingWindow(_settings, () => OpenSettings(SettingsPage.General));
+        _onboardingWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_onboardingWindow, window)) _onboardingWindow = null;
+        };
+        Log.Info("bienvenida: mostrada");
+        window.Show();
+        window.Activate();
     }
 
     private void OnPipeCommand(PipeCommand command)
@@ -231,6 +250,7 @@ public partial class App : Application
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
             ("cerrar la Configuración", () => _settingsWindow?.Close()), // guarda lo pendiente antes de restaurar
+            ("cerrar la bienvenida", () => _onboardingWindow?.CloseWithoutSaving()),
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),
             // Antes de restaurar: sin más eventos de ManagedShell sobre la fuente de ventanas cuando RestoreAll destruye el ShellManager.
             ("soltar las tareas", () => _tasks?.Dispose()),

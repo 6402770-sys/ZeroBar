@@ -1,0 +1,99 @@
+<!-- Origen: ZeroStart/src/ZeroStart.App/Onboarding/OnboardingWindow.xaml -->
+<ui:FluentWindow x:Class="ZeroBar.App.Onboarding.OnboardingWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:l="clr-namespace:ZeroBar.App"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:s="clr-namespace:ZeroBar.App.Settings"
+                 Title="{l:T 'Bienvenido a ZeroBar', 'Welcome to ZeroBar'}"
+                 Width="520" SizeToContent="Height"
+                 ResizeMode="NoResize"
+                 WindowStartupLocation="CenterScreen"
+                 WindowBackdropType="None"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource ApplicationBackgroundBrush}"
+                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                 FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ZeroBar.App;component/Settings/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="RowGlyph" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="Width" Value="20" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="RowText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="12,0,0,0" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid>
+        <ui:TitleBar Title="" ShowMaximize="False" ShowMinimize="False" VerticalAlignment="Top" />
+        <StackPanel Margin="32,36,32,20">
+            <s:GlyphTile x:Name="Logo" Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Left" Glyph="&#xE90E;" />
+            <TextBlock Text="{l:T 'Bienvenido a ZeroBar', 'Welcome to ZeroBar'}" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,0" />
+            <TextBlock FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{l:T 'ZeroBar reemplaza la barra de tareas de Windows. Si ZeroBar se cierra, la barra de Windows vuelve sola.', 'ZeroBar replaces the Windows taskbar. If ZeroBar closes, the Windows taskbar comes back on its own.'}" />
+
+            <s:SettingCard Margin="0,16,0,4" Title="{l:T 'Iniciar con Windows', 'Start with Windows'}" Glyph="&#xE7E8;">
+                <ui:ToggleSwitch x:Name="Startup" />
+            </s:SettingCard>
+
+            <TextBlock FontSize="12" Margin="0,10,0,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{l:T 'Para volver a la barra de Windows', 'To get the Windows taskbar back'}" />
+            <Border BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <StackPanel>
+                    <Grid Margin="14,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE962;" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RowText}">
+                            <Run Text="{l:T 'Clic derecho en un lugar vacío de la barra →', 'Right-click an empty spot on the bar →'}" />
+                            <Run FontWeight="SemiBold" Text="{l:T 'Restaurar la barra de Windows', 'Restore the Windows taskbar'}" />
+                        </TextBlock>
+                    </Grid>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Grid Margin="14,6,8,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE756;" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RowText}">
+                            <Run Text="{l:T 'Ejecutar', 'Run'}" />
+                            <Run FontFamily="Cascadia Mono, Consolas" FontSize="12" Text="ZeroBar.exe --restore-taskbar" />
+                        </TextBlock>
+                        <ui:Button x:Name="CopyButton" Grid.Column="2" Style="{StaticResource RowIconButton}" Margin="8,0,0,0"
+                                   ToolTip="{l:T 'Copiar', 'Copy'}" Content="&#xE8C8;" Click="Copy_Click" />
+                    </Grid>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Grid Margin="14,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE72C;" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RowText}"
+                                   Text="{l:T 'Si nada responde: Administrador de tareas → Explorador de Windows → Reiniciar', 'If nothing responds: Task Manager → Windows Explorer → Restart'}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <ui:Button Content="{l:T 'Abrir Configuración', 'Open settings'}" Click="OpenSettings_Click" />
+                <ui:Button Content="{l:T 'Entendido', 'Got it'}" Appearance="Primary" MinWidth="96" Margin="8,0,0,0" Click="GotIt_Click" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</ui:FluentWindow>
