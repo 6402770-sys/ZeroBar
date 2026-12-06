@@ -122,7 +122,8 @@ public sealed class ConfigWatcher : IDisposable
         {
             try
             {
-                if (Stamp(_settings.Path) == _ownSave)
+                // Sin guardado propio previo, un archivo borrado (Stamp null) no es "propio": vuelve a los valores por defecto.
+                if (_ownSave is { } own && Stamp(_settings.Path) == own)
                 {
                     Log.Info("settings.json: cambio propio, se ignora");
                 }

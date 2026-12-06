@@ -28,7 +28,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
 | T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
 | T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | pendiente |
-| T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | pendiente |
+| T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | toggle-at hecho; falta tema |
 | T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
 | T14 | Instalador Inno Setup | light | T13 | pendiente |
 
@@ -95,6 +95,8 @@ README (es/en, rescate con el Explorador), medición del presupuesto en Release 
 
 ### T14 Instalador (light)
 Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al desinstalar, zip portable y .sha256.
+Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cuando ZeroStart está instalado pero cerrado
+(arrancar ZeroStart o abrir el Inicio de Windows). Hoy (T7): si ZeroStart corre → `toggle-at`; si no → Inicio de Windows.
 
 ## Decisiones
 - 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinámicos son
@@ -235,3 +237,9 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   botón; 1388 = borde de arriba de la superficie flotante); sin ZeroStart el usuario ve abrir el Inicio nativo al instante (0 ms
   en el log). Pendiente de T12: el ZeroStart actual ignora `toggle-at` (solo entiende `show`/`quit`), así que con ZeroStart
   corriendo el clic no hace nada visible hasta T12.
+- 2026-12-05 (T12a, en `..\ZeroStart`, commit "Z1"): ZeroStart entiende `toggle-at` (se ancla al botón Zero, 12 DIP, clampeada al
+  work area; si está abierta se cierra) y la tecla Win/tray/`show` eligen arriba o abajo según el work area reservado (o el último
+  `toggle-at`). Probado en vivo con el usuario con la build de desarrollo: clic y tecla Win, barra arriba y abajo. La versión
+  instalada del usuario (1.0.2) todavía no lo tiene: falta una release de ZeroStart. Falta T12b: tema compartido `theme.json` en
+  ZeroStart. En la prueba apareció un bug de T5a en `Live/ConfigWatcher`: borrar `settings.json` con ZeroBar corriendo se tomaba
+  como cambio propio (sin guardado propio previo, null == null) y no volvía a los valores por defecto; corregido.
