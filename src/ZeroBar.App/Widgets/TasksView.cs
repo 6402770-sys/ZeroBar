@@ -240,6 +240,7 @@ internal sealed class TasksView : WidgetView
             PlacementTarget = _overflowButton,
             Child = frame,
         };
+        PopupDismiss.Attach(_popup, frame);
         _popup.Opened += (_, _) => SetPopupHeld(true);
         _popup.Closed += (_, _) =>
         {

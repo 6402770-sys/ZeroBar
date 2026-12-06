@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Tasks;
 using ZeroBar.App.Theming;
+using ZeroBar.App.Tray;
 using ZeroBar.App.Widgets;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
@@ -58,7 +59,7 @@ public sealed class BarController
     private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
-        TasksModel tasks, Action openSettings, Action restoreTaskbar)
+        TasksModel tasks, TrayModel tray, Action openSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;
@@ -73,6 +74,7 @@ public sealed class BarController
         _services = new WidgetServices
         {
             Tasks = tasks,
+            Tray = tray,
             HoldBar = Hold,
             BringBarToForeground = () => NativeWindow.BringToForeground(_window.Handle),
             RequestRender = RequestRender,
@@ -148,6 +150,7 @@ public sealed class BarController
         Backdrop backdrop = ResolveBackdrop(palette, a, scale, out bool freshBackdrop);
         EnsureWidgets(_settings.Current.Zones, a.Height);
         SyncTasks();
+        SyncTray();
         ZoneWidths widths = MeasureZones();
         BarGeometryInput input = FitTasks(new BarGeometryInput(monitor.Rect, monitor.Scale, a, widths));
         BarLayout layout = BarGeometry.Compute(input);
@@ -227,6 +230,13 @@ public sealed class BarController
     {
         foreach (var panel in _panels.Values)
             foreach (TasksView view in panel.Children.OfType<TasksView>()) view.Sync();
+    }
+
+    /// <summary>El widget de bandeja pone el chevron del desplegable según el borde actual (puede cambiar sin recrear las vistas).</summary>
+    private void SyncTray()
+    {
+        foreach (var panel in _panels.Values)
+            foreach (TrayView view in panel.Children.OfType<TrayView>()) view.Sync();
     }
 
     /// <summary>

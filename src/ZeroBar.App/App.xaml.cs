@@ -7,6 +7,7 @@ using ZeroBar.App.Live;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Tasks;
 using ZeroBar.App.Theming;
+using ZeroBar.App.Tray;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
@@ -28,6 +29,7 @@ public partial class App : Application
     private ThemeService? _theme;
     private AppShell? _appShell;
     private TasksModel? _tasks;
+    private TrayModel? _tray;
     private ConfigWatcher? _live;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
@@ -56,12 +58,17 @@ public partial class App : Application
         // Widget de tareas: las ventanas abiertas llegan cuando ManagedShell arranca (dentro de ShellHost.Start); las fijadas, tras el primer render.
         _appShell = new AppShell();
         _tasks = new TasksModel(Dispatcher, _settings, _appShell, () => _window is { } w ? VisualTreeHelper.GetDpi(w).DpiScaleX : 1.0);
+        // Widget de bandeja: los íconos llegan cuando ManagedShell arranca (NotificationArea); el reparto, de lo que el usuario arrastró
+        // (settings.json) y, para lo que nunca arrastró, de lo promovido en el registro de Windows.
+        _tray = new TrayModel(Dispatcher, _settings);
         _host.ShellStarted += shell =>
         {
             if (shell.Tasks is { } tasks) _tasks?.AttachWindows(tasks);
             else Log.Warn("tareas: ManagedShell no trae el servicio de ventanas; el widget solo muestra las fijadas");
+            if (shell.NotificationArea is { } area) _tray?.Attach(area);
+            else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray,
             openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
 
@@ -93,6 +100,7 @@ public partial class App : Application
         _host?.RequestLayout();
         _bar?.RequestRender();
         _tasks?.ReloadPins();
+        _tray?.ReloadSettings();
     }
 
     private void OnFirstRender()
@@ -166,6 +174,8 @@ public partial class App : Application
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),
             // Antes de restaurar: sin más eventos de ManagedShell sobre la fuente de ventanas cuando RestoreAll destruye el ShellManager.
             ("soltar las tareas", () => _tasks?.Dispose()),
+            // Antes de restaurar, por lo mismo: sin más eventos de la bandeja de ManagedShell ni del registro (espera y evento liberados).
+            ("soltar la bandeja", () => _tray?.Dispose()),
             ("soltar el shell de apps", () => _appShell?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña

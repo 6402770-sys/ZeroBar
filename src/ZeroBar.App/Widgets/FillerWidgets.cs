@@ -16,23 +16,6 @@ internal static class FillerWidgets
     public const string WifiGlyph = "", VolumeGlyph = "", BatteryGlyph = "";
 }
 
-/// <summary>Bandeja: 3 celdas 32×40 con un cuadrado gris de 16 px.</summary>
-internal sealed class TrayFillerView : WidgetView
-{
-    public TrayFillerView(WidgetInstance instance, WidgetContext context) : base(instance, context)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        for (int i = 0; i < 3; i++)
-        {
-            var box = Cells.Box(16, 3, BarResources.Gray);
-            box.HorizontalAlignment = HorizontalAlignment.Center;
-            box.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(Cells.Cell(32, context.CellHeight, box));
-        }
-        Child = row;
-    }
-}
-
 /// <summary>Red, volumen y batería: celda 32×40 con un glifo de 16 px.</summary>
 internal sealed class GlyphFillerView : WidgetView
 {

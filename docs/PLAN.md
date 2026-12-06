@@ -24,7 +24,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | hecho |
 | T6 | Widget de tareas (fijadas + abiertas) | careful | T5 | hecho |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | hecho |
-| T8 | Widget de bandeja | medium | T5 | pendiente |
+| T8 | Widget de bandeja | medium | T5 | hecho |
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
 | T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
 | T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | pendiente |
@@ -247,3 +247,21 @@ Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cu
   (el archivo manda al arrancar; Apariencia de ZeroStart lo escribe si cambia modo o fondo, conservando el acento; cambios
   externos se aplican en vivo; sin bucles). Acento hex → acento propio en ZeroStart. Probado en vivo con el usuario: archivo →
   las dos apps (claro + rojo) y Apariencia de ZeroStart → archivo → ZeroBar (oscuro, acento conservado).
+- 2026-12-06 (T8, commit "T8: …"): widget de bandeja. Core `Tray/` (`TrayModels`: filtro de ocultos y de volumen/red/energía,
+  métricas, rutas con carpetas conocidas, `PromotedIcons`; `TrayPlacement`: claves, reparto barra/desplegable, mover, huecos),
+  Platform `Tray/` (`TraySource` sobre `NotificationArea` de ManagedShell, `NotifyIconSettingsWatcher`, `KnownFolders`), App
+  `Tray/TrayModel` y `Widgets/TrayView` (+ `TrayCellView`), `Widgets/PopupDismiss`. Decisiones:
+  - Promoción propia, como Windows 11, por arrastre: del desplegable a la barra, de la barra al chevron o al desplegable, y
+    reordenar en los dos. Se guarda en `settings.json` → `tray` (`shown`, `hidden`, `flyoutOrder`). Motivo: con ZeroBar en lugar
+    de la barra nativa, Windows escribe los cambios de Configuración → Otros íconos de la bandeja (`HKCU\Control Panel\
+    NotifyIconSettings\*\IsPromoted`) tarde o nunca (medido: apagado a las 23:48, el registro seguía en 1 a las 23:51). El registro
+    sigue siendo el valor por defecto de los íconos que el usuario nunca movió, y se vigila con `RegNotifyChangeKeyValue`.
+  - Clave de un ícono: GUID si lo trae; si no, la ruta del exe (los íconos del mismo exe sin GUID se mueven juntos).
+  - Clic izquierdo: se reenvía a la app al soltar (down + up), para poder distinguir el arrastre. Derecho y medio, como antes.
+  - Los popups de los widgets (desplegables de tareas y bandeja) se cierran con Esc y al perder el foco (`PopupDismiss`): el
+    Popup de WPF con `StaysOpen = false` solo veía clics sobre las ventanas de la barra.
+  - Limitaciones aceptadas: con el desplegable abierto, apretar un ícono de la barra lo cierra (se suelta sobre el chevron); sin
+    íconos en el desplegable no hay chevron, así que el último ícono de la barra no se puede devolver arrastrando; no se respeta
+    el interruptor "Menú de íconos ocultos" de Windows (mejora futura).
+  - Probado en vivo por el usuario: clics, Esc y clic afuera, arrastre en los tres sentidos, reordenar en barra y desplegable,
+    persistencia al reiniciar. 412 tests, Release sin warnings.

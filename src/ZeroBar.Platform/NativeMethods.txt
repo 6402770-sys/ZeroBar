@@ -113,3 +113,8 @@ AllowSetForegroundWindow
 ASFW_ANY
 GetAsyncKeyState
 GetNamedPipeServerProcessId
+GetDoubleClickTime
+SHGetKnownFolderPath
+KNOWN_FOLDER_FLAG
+RegNotifyChangeKeyValue
+REG_NOTIFY_FILTER

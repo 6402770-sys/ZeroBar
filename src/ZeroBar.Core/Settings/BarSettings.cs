@@ -26,6 +26,9 @@ public sealed record BarSettings
     /// </summary>
     public IReadOnlyList<PinnedApp>? Pinned { get; set; }
 
+    /// <summary>Qué íconos de la bandeja arrastró el usuario a la barra o al desplegable (ver <see cref="TraySettings"/>).</summary>
+    public TraySettings Tray { get; set; } = new();
+
     /// <summary>Copia con nulls reemplazados por defaults, números dentro de rango y zonas válidas (ver <see cref="ZoneLayout.Normalize"/>).</summary>
     public BarSettings Normalized() => this with
     {
@@ -34,7 +37,61 @@ public sealed record BarSettings
         Appearance = (Appearance ?? new()).Normalized(),
         Zones = ZoneLayout.Normalize(Zones),
         Pinned = Pinned is null ? null : PinList.Normalize(Pinned),
+        Tray = (Tray ?? new()).Normalized(),
     };
+}
+
+/// <summary>
+/// Reparto de los íconos de la bandeja que decidió el usuario arrastrándolos (SPEC §Diseño → Bandeja). Las claves son las de
+/// <see cref="ZeroBar.Core.Tray.TrayPlacement.Key"/>. Lo que el usuario nunca arrastró sigue el registro de Windows (los "promovidos").
+/// Una clave nunca está en Shown y a la vez en Hidden o FlyoutOrder: si lo estuviera, gana <see cref="Shown"/>.
+/// </summary>
+public sealed record TraySettings
+{
+    /// <summary>Claves de los íconos que el usuario puso en la barra, en el orden de la barra.</summary>
+    public IReadOnlyList<string> Shown { get; set; } = [];
+
+    /// <summary>Claves de los íconos que el usuario sacó de la barra (van al desplegable aunque Windows los tenga promovidos).</summary>
+    public IReadOnlyList<string> Hidden { get; set; } = [];
+
+    /// <summary>Claves de los íconos del desplegable que el usuario ordenó, en su orden (los demás van después, en el orden de Windows).</summary>
+    public IReadOnlyList<string> FlyoutOrder { get; set; } = [];
+
+    /// <summary>Sin nulls, recortadas, sin vacías ni repetidas (sin distinguir mayúsculas) y sin claves de Shown en Hidden ni en FlyoutOrder.</summary>
+    public TraySettings Normalized()
+    {
+        IReadOnlyList<string> shown = CleanKeys(Shown);
+        var inShown = new HashSet<string>(shown, StringComparer.OrdinalIgnoreCase);
+        return this with
+        {
+            Shown = shown,
+            Hidden = CleanKeys(Hidden).Where(k => !inShown.Contains(k)).ToList(),
+            FlyoutOrder = CleanKeys(FlyoutOrder).Where(k => !inShown.Contains(k)).ToList(),
+        };
+    }
+
+    /// <summary>Mismas claves en el mismo orden en las tres listas.</summary>
+    public bool SameAs(TraySettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return (Shown ?? []).SequenceEqual(other.Shown ?? [], StringComparer.OrdinalIgnoreCase)
+            && (Hidden ?? []).SequenceEqual(other.Hidden ?? [], StringComparer.OrdinalIgnoreCase)
+            && (FlyoutOrder ?? []).SequenceEqual(other.FlyoutOrder ?? [], StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Sin nulls, recortadas, sin vacías y sin repetidas (sin distinguir mayúsculas; queda la primera).</summary>
+    public static IReadOnlyList<string> CleanKeys(IEnumerable<string?>? keys)
+    {
+        var result = new List<string>();
+        if (keys is null) return result;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string? key in keys)
+        {
+            string clean = key?.Trim() ?? "";
+            if (clean.Length > 0 && seen.Add(clean)) result.Add(clean);
+        }
+        return result;
+    }
 }
 
 public sealed record GeneralSettings

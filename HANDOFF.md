@@ -68,10 +68,15 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   Para probar el pipe sin ZeroStart: `ZeroStart.exe --quit` (con permiso), un `NamedPipeServerStream("ZeroStart.Show")` de prueba que
   anota la línea, y volver a abrir `%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe --background`.
 
+- T8 bandeja (commit "T8: …"; PLAN §Decisiones T8): Core `Tray/` (`TrayModels`, `TrayPlacement`), Platform `Tray/`, App
+  `Tray/TrayModel`, `Widgets/TrayView`, `Widgets/PopupDismiss` (Esc y clic afuera para los popups de widgets). Promoción propia por
+  arrastre (`settings.json` → `tray`), porque Windows no escribe a tiempo `NotifyIconSettings` con ZeroBar corriendo; el registro
+  queda como default. El log anota cada ícono (clave y barra/desplegable) al arrancar y tras cada cambio. 412 tests.
+
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
-- T8–T10 (widgets reales, medium). Un widget con menú o popup propio usa
+- T9–T10 (widgets reales, medium). Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

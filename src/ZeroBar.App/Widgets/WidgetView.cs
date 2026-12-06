@@ -22,6 +22,8 @@ public sealed class WidgetServices
 {
     public required Tasks.TasksModel Tasks { get; init; }
 
+    public required Tray.TrayModel Tray { get; init; }
+
     /// <summary>true al abrir un menú o popup, false al cerrarlo (lleva la cuenta: puede haber más de uno).</summary>
     public required Action<bool> HoldBar { get; init; }
 
