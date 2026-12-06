@@ -157,7 +157,7 @@ src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
 src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
 src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control
-src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (toggle-at, 300 ms, fuera del hilo de UI; fallback al Inicio nativo)
+src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (toggle-at, 300 ms, fuera del hilo de UI; si está instalado y cerrado lo lanza con --background según el ajuste; fallback al Inicio nativo)
 src/ZeroBar.App/Shell/StartupSync.cs — sincroniza el valor Run "ZeroBar" con LaunchAtStartup (Debug no toca el registro)
 src/ZeroBar.App/Assets/zerostart.ico — ícono del botón Zero (copia de ZeroStart, Resource)
 src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumentos

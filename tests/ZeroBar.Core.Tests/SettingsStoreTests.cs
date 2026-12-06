@@ -55,6 +55,31 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Old_settings_without_whenZeroStartClosed_load_as_LaunchZeroStart()
+    {
+        var s = StoreWith("""{ "general": { "launchAtStartup": false } }""").Load();
+
+        s.General.WhenZeroStartClosed.Should().Be(ZeroStartClosedAction.LaunchZeroStart);
+    }
+
+    [Fact]
+    public void WhenZeroStartClosed_survives_a_save_and_load()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new BarSettings { General = new GeneralSettings { WhenZeroStartClosed = ZeroStartClosedAction.WindowsStart } });
+
+        new SettingsStore(FilePath).Load().General.WhenZeroStartClosed.Should().Be(ZeroStartClosedAction.WindowsStart);
+    }
+
+    [Fact]
+    public void Unknown_whenZeroStartClosed_loads_as_LaunchZeroStart()
+    {
+        var s = StoreWith("""{ "general": { "whenZeroStartClosed": "Nope" } }""").Load();
+
+        s.General.WhenZeroStartClosed.Should().Be(ZeroStartClosedAction.LaunchZeroStart);
+    }
+
+    [Fact]
     public void Widget_settings_survive_a_save_and_load()
     {
         var store = new SettingsStore(FilePath);

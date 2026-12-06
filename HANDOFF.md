@@ -114,7 +114,12 @@ Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
    PID: CPU en reposo 60 s (objetivo ~0 %), con CPU/RAM visible (≤ 0,2 %), working set y private bytes tras 30 s sin interacción
    (≤ 60 / 90 MB), arranque hasta barra visible (timestamps del log real: pedirle al usuario `Get-Content … -Tail`). Anotar
    resultados en PLAN §Decisiones (T13) y corregir lo que no cumpla (p. ej. trim del working set a los 30 s, SPEC §Presupuesto).
-4. **T14a comportamiento del botón Zero** (medium): pedido del usuario del 2026-12-05 (PLAN §T14): ajuste nuevo en `GeneralSettings`
+4. **T14a hecha y probada en vivo** (commit "T14a: …"): `GeneralSettings.WhenZeroStartClosed` (`LaunchZeroStart` default /
+   `WindowsStart`), `ZeroStartClient` lanza `ZeroStart.exe --background` y espera el pipe hasta 5 s (sondeo de 100 ms solo tras el clic),
+   `ZeroStartClient.ExePath/IsInstalled`, grupo "Botón Zero" en General. El usuario vio ZeroStart abrirse pegado al botón tras lanzarlo.
+   **Pendiente nuevo (pedido del usuario):** con la tecla Win, ZeroStart se abre en su lugar por defecto (`PlaceDefaultOnCursorMonitor`),
+   no anclado al botón Zero: ZeroStart no conoce el anclaje. Ver la decisión en la sesión siguiente. Brief original:
+   **T14a comportamiento del botón Zero** (medium): pedido del usuario del 2026-12-05 (PLAN §T14): ajuste nuevo en `GeneralSettings`
    (si ZeroStart está instalado pero cerrado: arrancarlo y abrirlo, o abrir el Inicio de Windows), implementado en
    `App/Shell/ZeroStartClient` (lanzar `%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe` y reenviar `toggle-at` cuando el pipe
    aparezca) y expuesto en Configuración → General.

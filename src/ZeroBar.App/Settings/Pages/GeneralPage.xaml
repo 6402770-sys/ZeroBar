@@ -30,6 +30,16 @@
             </ComboBox>
         </s:SettingCard>
 
+        <TextBlock Text="{l:T 'Botón Zero', 'Zero button'}" Style="{StaticResource GroupHeader}" />
+        <s:SettingCard x:Name="ClosedCard" Title="{l:T 'Si ZeroStart está cerrado', 'When ZeroStart is closed'}"
+                       Description="{l:T 'Qué hace el botón Zero cuando ZeroStart está instalado pero no está abierto.', 'What the Zero button does when ZeroStart is installed but not running.'}">
+            <ComboBox x:Name="ClosedBox" MinWidth="180" SelectionChanged="Closed_Changed"
+                      AutomationProperties.Name="{l:T 'Si ZeroStart está cerrado', 'When ZeroStart is closed'}">
+                <ComboBoxItem Tag="LaunchZeroStart" Content="{l:T 'Abrir ZeroStart', 'Open ZeroStart'}" />
+                <ComboBoxItem Tag="WindowsStart" Content="{l:T 'Abrir el Inicio de Windows', 'Open Windows Start'}" />
+            </ComboBox>
+        </s:SettingCard>
+
         <TextBlock Text="{l:T 'Barra de Windows', 'Windows taskbar'}" Style="{StaticResource GroupHeader}" />
         <s:SettingCard Title="{l:T 'Restaurar la barra de Windows y salir', 'Restore the Windows taskbar and exit'}"
                        Description="{l:T 'ZeroBar se cierra y vuelve la barra de Windows.', 'ZeroBar closes and the Windows taskbar comes back.'}">

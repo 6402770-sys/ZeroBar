@@ -104,6 +104,9 @@ public sealed record GeneralSettings
     /// <summary>"System" (el de Windows), "es" o "en" (ver <see cref="L"/>). Cambiarlo pide reiniciar.</summary>
     public string Language { get; set; } = L.System;
 
+    /// <summary>Qué hace el botón Zero si ZeroStart está instalado pero cerrado: lanzarlo (y abrirlo) o abrir el Inicio de Windows.</summary>
+    public ZeroStartClosedAction WhenZeroStartClosed { get; set; } = ZeroStartClosedAction.LaunchZeroStart;
+
     internal GeneralSettings Normalized() => this with
     {
         Language = Language is L.Spanish or L.English ? Language : L.System,

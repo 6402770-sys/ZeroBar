@@ -13,7 +13,7 @@ namespace ZeroBar.App.Widgets;
 
 /// <summary>
 /// Botón Zero (SPEC §Diseño): celda 40 × alto con el ícono de ZeroStart a 24. Clic izquierdo → <c>toggle-at</c> a ZeroStart anclado
-/// al centro del botón y al borde de la barra; sin ZeroStart, abre el Inicio nativo. Clic derecho: sube al menú de la barra.
+/// al centro del botón y al borde de la barra; con ZeroStart cerrado, lo lanza o abre el Inicio nativo según el ajuste (ver <see cref="ZeroStartClient"/>). Clic derecho: sube al menú de la barra.
 /// </summary>
 internal sealed class StartView : WidgetView
 {
@@ -78,7 +78,7 @@ internal sealed class StartView : WidgetView
             (int)Math.Round(_cell.ActualWidth * dpi.DpiScaleX), (int)Math.Round(_cell.ActualHeight * dpi.DpiScaleY));
         BarEdge edge = Context.Services.Edge();
         (int x, int y) = StartAnchor.Compute(rect, edge, Context.BarHeight, dpi.DpiScaleX);
-        Client.Toggle(edge, x, y);
+        Client.Toggle(edge, x, y, Context.Services.WhenZeroStartClosed());
     }
 
     private static ImageSource? TryLoadIcon(int size)

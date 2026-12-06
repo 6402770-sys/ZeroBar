@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using Wpf.Ui.Controls;
 using ZeroBar.App.Shell;
 using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace ZeroBar.App.Settings.Pages;
@@ -21,7 +22,17 @@ public partial class GeneralPage : Page
         var g = ctx.Current.General;
         Startup.IsChecked = g.LaunchAtStartup;
         LanguageBox.SelectedIndex = g.Language switch { L.Spanish => 1, L.English => 2, _ => 0 };
+        ClosedBox.SelectedIndex = g.WhenZeroStartClosed == ZeroStartClosedAction.WindowsStart ? 1 : 0;
+        if (!ZeroStartClient.IsInstalled)
+            ClosedCard.Description = L.T("ZeroStart no está instalado: el botón abre el Inicio de Windows.", "ZeroStart isn't installed: the button opens Windows Start.");
         _loading = false;
+    }
+
+    private void Closed_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ClosedBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var v = Enum.TryParse(tag, out ZeroStartClosedAction parsed) ? parsed : ZeroStartClosedAction.LaunchZeroStart;
+        _ctx.Update(s => s with { General = s.General with { WhenZeroStartClosed = v } });
     }
 
     private void Startup_Changed(object sender, RoutedEventArgs e)

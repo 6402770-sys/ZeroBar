@@ -81,7 +81,10 @@ La barra nativa **siempre** vuelve si ZeroBar deja de correr:
 - `ZeroStart.Show` (existe en ZeroStart, se extiende en T12): se agrega `toggle-at <edge> <x> <y>` (edge =
   `bottom|top`, x/y = punto de anclaje en píxeles físicos: centro del botón y borde de la barra). ZeroStart abre su
   ventana pegada a ese punto (12 px de separación, del lado opuesto al borde). Si el pipe no responde en 300 ms,
-  ZeroBar abre el Inicio nativo (Ctrl+Esc).
+  ZeroBar abre el Inicio nativo (Ctrl+Esc). Si el pipe no existe y ZeroStart está instalado
+  (`%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe`), el ajuste `general.whenZeroStartClosed` decide: `LaunchZeroStart`
+  (por defecto) lo lanza con `--background`, espera su pipe (cada 100 ms, hasta 5 s, solo tras el clic) y envía `toggle-at`
+  (si vence el plazo, Inicio nativo); `WindowsStart` abre el Inicio nativo al instante.
 
 ### Tema compartido Zero
 `%LOCALAPPDATA%\Zero\theme.json`, escrito de forma atómica por cualquiera de las dos apps y vigilado por ambas
