@@ -178,7 +178,14 @@ public sealed class TasksModel : IDisposable
         ArgumentNullException.ThrowIfNull(button);
         try
         {
-            TaskAction action = TaskActions.OnClick(button, click);
+            long foreground = _source?.ForegroundWindow() ?? 0;
+            TaskAction action = TaskActions.OnClick(button, click, foreground);
+            if (click == TaskClick.Primary && button.Windows.Count > 0)
+            {
+                string wins = string.Join(", ", button.Windows.Select(w =>
+                    $"0x{w.Handle:X}{(w.IsActive ? " activa" : "")}{(w.IsMinimized ? " min" : "")}{(w.CanMinimize ? "" : " sin-minimizar")}{(w.Handle == foreground ? " fg" : "")}"));
+                Log.Info($"tareas: clic en '{button.Name}' -> {action.Kind} 0x{action.Handle:X}; primer plano 0x{foreground:X}; ventanas [{wins}]");
+            }
             switch (action.Kind)
             {
                 case TaskActionKind.Launch when action.App is { } app: _shell.Launch(app); break;

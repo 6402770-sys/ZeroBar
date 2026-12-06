@@ -53,6 +53,23 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
     /// <summary>El ícono que ManagedShell sacó de la ventana (llega después, con un <see cref="Changed"/>); null si todavía no hay.</summary>
     public ImageSource? IconOf(long handle) => _byHandle.TryGetValue(handle, out var w) ? w.Icon : null;
 
+    public long ForegroundWindow()
+    {
+        try
+        {
+            var fg = Windows.Win32.PInvoke.GetForegroundWindow();
+            if (fg.IsNull) return 0;
+            var root = Windows.Win32.PInvoke.GetAncestor(fg, Windows.Win32.UI.WindowsAndMessaging.GET_ANCESTOR_FLAGS.GA_ROOTOWNER);
+            nint raw = root.IsNull ? fg : root;
+            return raw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("tareas: no se pudo leer el primer plano", ex);
+            return 0;
+        }
+    }
+
     public void Activate(long handle) => Do(handle, w => w.BringToFront(), "activar");
 
     public void Minimize(long handle) => Do(handle, w => w.Minimize(), "minimizar");
@@ -66,6 +83,19 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
         catch (Exception ex) { Log.Warn($"tareas: no se pudo {what} la ventana 0x{handle:X}", ex); }
     }
 
+    /// <summary>WS_MINIMIZEBOX del estilo de la ventana; true si no se puede leer.</summary>
+    private static bool HasMinimizeBox(long handle)
+    {
+        try
+        {
+            var style = (Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE)(uint)Windows.Win32.PInvoke.GetWindowLongPtr(
+                new Windows.Win32.Foundation.HWND((nint)handle), Windows.Win32.UI.WindowsAndMessaging.WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+            if ((uint)style == 0) return true;
+            return (style & Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE.WS_MINIMIZEBOX) != 0;
+        }
+        catch { return true; }
+    }
+
     private TaskWindow ToTask(ApplicationWindow w)
     {
         long h = w.Handle;
@@ -73,6 +103,7 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
         {
             IsActive = w.State == ApplicationWindow.WindowState.Active,
             IsMinimized = w.IsMinimized,
+            CanMinimize = HasMinimizeBox(h),
             IsFlashing = w.State == ApplicationWindow.WindowState.Flashing,
             LastActivated = _lastActivated.GetValueOrDefault(h),
             AppName = w.WinFileDescription ?? "",

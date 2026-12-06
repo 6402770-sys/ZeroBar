@@ -25,7 +25,18 @@ public enum TaskMenuItem { Open, NewWindow, Pin, Unpin, CloseWindow, CloseAll }
 /// </summary>
 public static class TaskActions
 {
-    public static TaskAction OnClick(TaskButton button, TaskClick click)
+    /// <summary>
+    /// La ventana está al frente: ManagedShell la marca activa, o es la ventana de primer plano leída al hacer clic
+    /// (<paramref name="foreground"/>, 0 = no se sabe). El estado de ManagedShell llega por el shell hook y puede no coincidir con el
+    /// HWND de la lista, por eso se mira también el primer plano real.
+    /// </summary>
+    public static bool IsFront(TaskWindow window, long foreground = 0)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return !window.IsMinimized && (window.IsActive || (foreground != 0 && window.Handle == foreground));
+    }
+
+    public static TaskAction OnClick(TaskButton button, TaskClick click, long foreground = 0)
     {
         ArgumentNullException.ThrowIfNull(button);
         if (click is TaskClick.Middle or TaskClick.ShiftPrimary)
@@ -35,20 +46,19 @@ public static class TaskActions
         if (windows.Count == 0)
             return button.Pin is { } pin ? new TaskAction(TaskActionKind.Launch, App: pin.App) : TaskAction.None;
 
-        if (windows.Count == 1)
-        {
-            var w = windows[0];
-            return w.IsActive && !w.IsMinimized
-                ? new TaskAction(TaskActionKind.Minimize, w.Handle)
-                : new TaskAction(TaskActionKind.Activate, w.Handle);
-        }
+        // Solo deciden las ventanas "normales" (con botón de minimizar); si no hay ninguna, todas. Las otras (p. ej. el "Voice call" de
+        // WhatsApp) siguen en el grupo pero el clic primario las ignora: si una de ellas está al frente, se activa la normal más reciente.
+        var candidates = windows.Where(w => w.CanMinimize).ToList();
+        if (candidates.Count == 0) candidates = [.. windows];
 
-        for (int i = 0; i < windows.Count; i++)
-            if (windows[i].IsActive && !windows[i].IsMinimized)
-                return new TaskAction(TaskActionKind.Activate, windows[(i + 1) % windows.Count].Handle);
+        for (int i = 0; i < candidates.Count; i++)
+            if (IsFront(candidates[i], foreground))
+                return candidates.Count == 1
+                    ? new TaskAction(TaskActionKind.Minimize, candidates[i].Handle)
+                    : new TaskAction(TaskActionKind.Activate, candidates[(i + 1) % candidates.Count].Handle);
 
-        TaskWindow recent = windows[0];
-        foreach (var w in windows)
+        TaskWindow recent = candidates[0];
+        foreach (var w in candidates)
             if (w.LastActivated > recent.LastActivated) recent = w;
         return new TaskAction(TaskActionKind.Activate, recent.Handle);
     }

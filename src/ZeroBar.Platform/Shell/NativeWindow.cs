@@ -37,6 +37,24 @@ public static class NativeWindow
         PInvoke.SetWindowPos(h, HWND.HWND_BOTTOM, 0, 0, 0, 0, NoMoveSizeActivate);
     }
 
+    /// <summary>La ventana inmediatamente encima en el orden Z (<c>GetWindow(GW_HWNDPREV)</c>); 0 si es la primera.</summary>
+    public static nint WindowAbove(nint hwnd) => PInvoke.GetWindow(new HWND(hwnd), GET_WINDOW_CMD.GW_HWNDPREV);
+
+    /// <summary>
+    /// "0x… clase … pid …" de una ventana cualquiera, para el log. Solo lee datos del sistema (<c>GetClassName</c>,
+    /// <c>GetWindowThreadProcessId</c>): no le manda mensajes, así que no espera a una app colgada.
+    /// </summary>
+    public static unsafe string Describe(nint hwnd)
+    {
+        if (hwnd == 0) return "ninguna";
+        var h = new HWND(hwnd);
+        char* buffer = stackalloc char[128];
+        int length = PInvoke.GetClassName(h, buffer, 128);
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(h, &pid);
+        return $"0x{hwnd:X} clase '{(length > 0 ? new string(buffer, 0, length) : "?")}' pid {pid}";
+    }
+
     /// <summary>Rect de la ventana en píxeles físicos de pantalla (<c>GetWindowRect</c>).</summary>
     public static PixelRect GetBounds(nint hwnd)
     {

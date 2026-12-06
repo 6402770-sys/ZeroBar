@@ -14,6 +14,9 @@ public interface ITaskWindows
     /// <summary>Cambió algo (ventanas, títulos, íconos o estados). Puede llegar en ráfagas: quien escucha agrupa.</summary>
     event Action? Changed;
 
+    /// <summary>La ventana de primer plano ahora (su raíz dueña), leída en el momento; 0 si no hay.</summary>
+    long ForegroundWindow();
+
     void Activate(long handle);
     void Minimize(long handle);
     void Close(long handle);

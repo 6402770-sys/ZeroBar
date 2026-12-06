@@ -12,9 +12,9 @@ public class TasksTests
     private const string Explorer = @"C:\Windows\explorer.exe";
 
     private static TaskWindow W(long h, string exe = "", string aumid = "", bool active = false, bool min = false,
-        bool flash = false, long last = 0, bool uwp = false, string title = "") =>
+        bool flash = false, long last = 0, bool uwp = false, string title = "", bool normal = true) =>
         new(h, title.Length > 0 ? title : $"w{h}", aumid, exe, uwp)
-        { IsActive = active, IsMinimized = min, IsFlashing = flash, LastActivated = last };
+        { IsActive = active, IsMinimized = min, IsFlashing = flash, LastActivated = last, CanMinimize = normal };
 
     private static ResolvedPin Pin(string name, string target = "", string aumid = "", string path = "") =>
         new(new PinnedApp { Name = name, Path = path.Length > 0 ? path : target, AppUserModelId = aumid }, aumid, target);
@@ -138,6 +138,37 @@ public class TasksTests
         var action = TaskActions.OnClick(new TaskButton("k", 0, pin, []), TaskClick.Primary);
         action.Kind.Should().Be(TaskActionKind.Launch);
         action.App.Should().Be(pin.App);
+    }
+
+    [Fact]
+    public void Click_minimizes_when_window_is_the_real_foreground_even_if_shell_state_is_stale()
+    {
+        TaskActions.OnClick(Button(W(5, Code)), TaskClick.Primary, foreground: 5).Should().Be(new TaskAction(TaskActionKind.Minimize, 5));
+        TaskActions.OnClick(Button(W(5, Code)), TaskClick.Primary, foreground: 9).Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+        TaskActions.OnClick(Button(W(5, Code, min: true)), TaskClick.Primary, foreground: 5).Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+        TaskActions.OnClick(Button(W(5, Code), W(6, Code)), TaskClick.Primary, foreground: 5).Should().Be(new TaskAction(TaskActionKind.Activate, 6));
+    }
+
+    [Fact]
+    public void Click_ignores_windows_without_minimize_box()
+    {
+        // WhatsApp: ventana normal al frente + "Voice call" sin minimizar -> minimiza la normal.
+        TaskActions.OnClick(Button(W(1, Code, active: true), W(2, Code, normal: false)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Minimize, 1));
+        // Dos normales + una no normal: ciclo solo entre normales.
+        TaskActions.OnClick(Button(W(1, Code, active: true), W(2, Code, normal: false), W(3, Code)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Activate, 3));
+        // La no normal al frente: activa la normal más reciente.
+        TaskActions.OnClick(Button(W(1, Code, last: 1), W(2, Code, active: true, normal: false), W(3, Code, last: 5)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Activate, 3));
+        // Ninguna al frente: la normal más reciente, aunque la no normal sea más reciente.
+        TaskActions.OnClick(Button(W(1, Code, last: 1), W(2, Code, last: 9, normal: false)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Activate, 1));
+        // Todas no normales: comportamiento anterior (una sola al frente -> minimiza; varias -> ciclo).
+        TaskActions.OnClick(Button(W(1, Code, active: true, normal: false)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Minimize, 1));
+        TaskActions.OnClick(Button(W(1, Code, active: true, normal: false), W(2, Code, normal: false)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Activate, 2));
     }
 
     [Fact]

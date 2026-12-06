@@ -32,6 +32,9 @@ public sealed record TaskWindow(long Handle, string Title, string AppUserModelId
 
     public bool IsMinimized { get; init; }
 
+    /// <summary>Tiene WS_MINIMIZEBOX: ventana "normal". Las que no (p. ej. el "Voice call" de WhatsApp) el clic primario las ignora.</summary>
+    public bool CanMinimize { get; init; } = true;
+
     /// <summary>Pide atención (parpadea).</summary>
     public bool IsFlashing { get; init; }
 

@@ -38,9 +38,12 @@ public sealed class MemoryTrimmer
         _timer.Stop();
         try
         {
+            long started = Environment.TickCount64;
             GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            long gc = Environment.TickCount64 - started;
             WorkingSet.Trim();
-            Log.Info("memoria: GC compactante + recorte del working set");
+            // Con los tiempos: mientras dura, el hilo de UI no atiende a las apps que le mandan mensajes (UiStallMonitor).
+            Log.Info($"memoria: GC compactante ({gc} ms) + recorte del working set ({Environment.TickCount64 - started - gc} ms)");
         }
         catch (Exception ex)
         {

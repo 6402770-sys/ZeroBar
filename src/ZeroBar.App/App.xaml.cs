@@ -41,6 +41,7 @@ public partial class App : Application
     private MediaWatcher? _media;
     private ConfigWatcher? _live;
     private MemoryTrimmer? _trimmer;
+    private UiStallMonitor? _stalls;
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboardingWindow;
     private CancellationTokenSource? _pipeCts;
@@ -51,6 +52,9 @@ public partial class App : Application
         base.OnStartup(e);
         Log.Info("ZeroBar arrancando");
         InstallExitPaths();
+        // Diagnóstico de cuelgues de otras apps que esperan al hilo de UI (bandeja, AppBar, ITaskbarList): tareas lentas al log.
+        _stalls = new UiStallMonitor(Dispatcher);
+        _stalls.Start();
 
         _settings = new SettingsStore();
         BarSettings settings = _settings.Load();
@@ -267,6 +271,7 @@ public partial class App : Application
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
             ("detener el recorte de memoria", () => _trimmer?.Stop()),
+            ("detener el diagnóstico del hilo de UI", () => _stalls?.Stop()),
             ("cerrar la Configuración", () => _settingsWindow?.Close()), // guarda lo pendiente antes de restaurar
             ("cerrar la bienvenida", () => _onboardingWindow?.CloseWithoutSaving()),
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),

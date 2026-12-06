@@ -29,6 +29,8 @@ public sealed class ShellHost
     private readonly TaskbarStateFile _stateFile;
     private readonly AppBarRegistration _appBar = new();
     private readonly TaskbarShowWatcher _watcher = new(NativeTaskbar.Hide);
+    // Diagnóstico: más de 20 cambios de orden Z de la barra en 2 s es una pelea con otra ventana (se avisa una vez por ráfaga).
+    private readonly BurstDetector _zOrderBurst = new(20, TimeSpan.FromSeconds(2));
 
     private ShellManager? _shell;
     private nint _hwnd, _tray;
@@ -112,7 +114,10 @@ public sealed class ShellHost
             switch (ShellMessages.Classify((uint)msg, wParam))
             {
                 case ShellMessage.Activate: _appBar.Activate(); break;
-                case ShellMessage.WindowPosChanged: _appBar.WindowPosChanged(); break;
+                case ShellMessage.WindowPosChanged:
+                    _appBar.WindowPosChanged();
+                    if (ShellMessages.IsWindowPosChanged((uint)msg, lParam, out bool zOrderChanged) && zOrderChanged) OnZOrderChanged(hwnd);
+                    break;
                 case ShellMessage.AppBarPosChanged:
                 case ShellMessage.DisplayChanged:
                 case ShellMessage.DpiChanged: RequestLayout(); break;
@@ -292,14 +297,42 @@ public sealed class ShellHost
     private static void OnShellLog(object? sender, LogEventArgs e)
         => Log.Warn($"[ManagedShell {e.Severity}] {e.Message}", e.Exception);
 
+    /// <summary>Diagnóstico sin costo en reposo: solo deja en el log una ráfaga de cambios de orden Z y quién quedó encima de la barra.</summary>
+    private void OnZOrderChanged(nint hwnd)
+    {
+        if (!_zOrderBurst.Record(Environment.TickCount64)) return;
+        Log.Warn($"orden Z: la barra cambió de lugar más de 20 veces en 2 s (¿pelea con otra ventana topmost?); " +
+                 $"encima ahora: {NativeWindow.Describe(NativeWindow.WindowAbove(hwnd))}; pantalla completa activa={_fullScreenActive}");
+    }
+
     private void OnFullScreenAppsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        LogFullScreenChange(e);
         if (!_dispatcher.CheckAccess())
         {
             _dispatcher.BeginInvoke(new Action(UpdateFullScreen));
             return;
         }
         UpdateFullScreen();
+    }
+
+    /// <summary>
+    /// Diagnóstico: qué ventana entró o salió de pantalla completa (las ve ManagedShell por el aviso del sistema o por
+    /// <c>MarkFullscreenWindow</c>, que llegan al hilo de UI). Solo en cambios; no le manda mensajes a la ventana.
+    /// </summary>
+    private static void LogFullScreenChange(NotifyCollectionChangedEventArgs e)
+    {
+        try
+        {
+            static string Items(System.Collections.IList? items) => items is null ? "" : string.Join("; ", items.OfType<FullScreenApp>()
+                .Select(a => $"{NativeWindow.Describe(a.hWnd)} '{a.title}' ({(a.fromTasksService ? "aviso del sistema" : "detectada")})"));
+            string added = Items(e.NewItems), removed = Items(e.OldItems);
+            Log.Info($"pantalla completa ({e.Action}):{(added.Length > 0 ? " entra " + added : "")}{(removed.Length > 0 ? " sale " + removed : "")}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("no se pudo describir el cambio de pantalla completa", ex);
+        }
     }
 
     /// <summary>La barra baja al fondo mientras haya una app en pantalla completa en el monitor principal y vuelve a topmost al salir.</summary>
@@ -314,9 +347,11 @@ public sealed class ShellHost
                     && s.Bounds.Width == primary.Width && s.Bounds.Height == primary.Height)));
             if (any == _fullScreenActive) return;
             _fullScreenActive = any;
+            long started = Environment.TickCount64;
             if (any) NativeWindow.SendToBottom(_hwnd);
             else NativeWindow.SetTopmost(_hwnd);
-            Log.Info(any ? "pantalla completa: la barra queda debajo" : "pantalla completa terminó: la barra vuelve arriba");
+            long elapsed = Environment.TickCount64 - started;
+            Log.Info((any ? "pantalla completa: la barra queda debajo" : "pantalla completa terminó: la barra vuelve arriba") + $" ({elapsed} ms)");
         }
         catch (Exception ex)
         {

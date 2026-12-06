@@ -83,6 +83,27 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### Pedidos del usuario tras probar el publish (2026-12-06, sin empezar; prioridad a definir con él)
+1. Menú contextual de tareas como Windows 11 (captura del usuario): jump list de la app (p. ej. "Nueva ventana de incógnito"), nombre de
+   la app, fijar/desfijar, **Finalizar tarea**, cerrar ventana. Hoy `TasksView.cs:576` tiene Abrir, Abrir nueva ventana, Fijar/Desfijar,
+   Cerrar ventana, Cerrar todas. Leer jump lists de otras apps = investigar (CustomDestinations/AutomaticDestinations).
+2. Clic derecho en el botón Zero → menú tipo Win+X (Aplicaciones instaladas, Opciones de energía, Visor de eventos, Sistema,
+   Administrador de dispositivos, Conexiones de red, Administración de discos/equipos, Terminal (+admin), Administrador de tareas,
+   Configuración, Explorador, Buscar, Ejecutar, Apagar o cerrar sesión ▸, Escritorio). Va en ZeroBar (`StartView`), no hace falta ZeroStart.
+3. Animación al reordenar tareas arrastrando (hoy los botones no se corren).
+4. **Hecho y probado en vivo** (commit "Tareas: …"): WhatsApp tenía una ventana "Voice call" sin WS_MINIMIZEBOX en el grupo y el clic ciclaba hacia ella. Regla nueva en `TaskActions.OnClick`: solo deciden/ciclan las ventanas con botón de minimizar (`TaskWindow.CanMinimize`); al frente = activa en ManagedShell o == primer plano real. Log por clic ("clic en …").
+5. Recortes (Win+Shift+S) se colgó un par de veces con ZeroBar (hubo que cerrarlo desde el Administrador de tareas); intermitente.
+   Investigado (2026-12-06, commit "Tareas: …"): sin causa con evidencia fuerte en ZeroBar ni en ManagedShell (sin hooks `WH_*`, sin
+   `Invoke`/`.Result` entre hilos, sin bucle de orden Z). Riesgo estructural conocido (SPIKE-managedshell §3): el `Shell_TrayWnd`
+   falso, el `TaskbandHWND` de `ITaskbarList` y `MarkFullscreenWindow` se atienden en nuestro hilo de UI, y el reenvío al Explorador
+   es un `SendMessage` sin timeout. Se agregó solo diagnóstico: `App/Shell/UiStallMonitor` (tareas del dispatcher ≥ 200 ms sin bombear
+   + módulos ajenos una vez), log de quién entra/sale de pantalla completa y cuánto tarda bajar/subir la barra, ráfagas de orden Z
+   (`Core/Diagnostics/BurstDetector`, `StallTracker`) y tiempos del recorte de memoria. Si vuelve a pasar: "Analizar cadena de espera"
+   en el Monitor de recursos sobre el proceso de Recortes colgado + `zerobar.log` de ese minuto.
+6. Idea: widget de notificaciones con diseño propio (ver factibilidad: `UserNotificationListener` en app sin empaquetar).
+Sugerencias del orquestador: vista previa de ventanas al pasar el mouse (DWM thumbnails, hoy no existe), T14b instalador, release
+ZeroStart 1.1.1, multi-monitor/DPI.
+
 ### Plan para la próxima sesión (escrito 2026-12-06 al cerrar; T1-T12 hechas, quedan T13 y T14)
 Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
 0. **T13a hecha y aprobada en vivo por el usuario ("se ve piola como está"), commit "T13a: …"** (2026-12-06): `App/Onboarding/OnboardingWindow` (diseño aprobado
