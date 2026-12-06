@@ -276,3 +276,11 @@ Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cu
     CPU 0,068 % de la máquina (656 ms/min).
   - Arranque: 479 ms del inicio del proceso al primer render (`Loaded` + `ContextIdle`, línea "primer render" del log).
   - Arreglado para publicar en un archivo: `SelfProcess` usaba `Assembly.Location` (IL3000).
+  - **Corrección (misma sesión):** el exe publicado en un archivo no traía WinForms y ManagedShell fallaba al arrancar
+    (`FileNotFoundException` en `TasksService.Initialize`: su `NativeWindowEx` hereda de `System.Windows.Forms.NativeWindow`); la barra
+    seguía sin tareas ni bandeja. `bin\Release` andaba porque toma WinForms del runtime compartido. Arreglo: `UseWindowsForms` en
+    `ZeroBar.App.csproj` sin sus usings globales (exe de 272 MB). Las cifras de arriba se midieron sin tareas ni bandeja y con música.
+  - Re-medido con tareas y bandeja: **en reposo sin música** CPU 0,025 % (240 ms/min), WS 22-30 MB, private 84-88 MB (cumple
+    SPEC; private vuelve a ≤ 90 MB). **Con música** (visualizer a 20 Hz, excepción de SPEC): CPU 0,30 % (2,9 s/min), WS sube de 59 a
+    129 MB en un minuto, private 103-108 MB. Arranque: 479 ms al primer render (medido antes del arreglo; ManagedShell arranca
+    después del primer render, así que no lo cambia); sigue aceptado provisorio (≤ 500 ms).

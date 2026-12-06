@@ -105,9 +105,10 @@ Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
    (Apache-2.0; también en Acerca de si no está).
 3. **T13c hecha** (commit "T13c: …"; resultados en PLAN §Decisiones T13c y README §Rendimiento): trim nuevo
    `App/Shell/MemoryTrimmer` (WS 199 → 36-49 MB), arreglo IL3000 en `SelfProcess`, línea "primer render (N ms…)" en el log. **El
-   usuario aceptó provisoriamente** private 94-99 MB y arranque 479 ms (SPEC §Presupuesto ahora dice ≤ 100 MB y ≤ 500 ms, marcado
-   "a investigar"): **pendiente investigar después** (savvy-heavy: qué ocupa los private bytes —¿D3D/WPF, ManagedShell, WinRT?— y qué
-   demora el primer render). El publish está en `artifacts/publish` y el valor Run del usuario apunta ahí. **Próximo: T14a.** Brief original:
+   usuario aceptó provisoriamente** el arranque de 479 ms (SPEC ≤ 500 ms, "a investigar": qué demora el primer render). **Corregido
+   después:** el publish no traía WinForms y ManagedShell no arrancaba (sin tareas ni bandeja); arreglado con `UseWindowsForms` en
+   el csproj (commit "Publish: …"). Re-medido sin música: CPU 0,025 %, WS 22-30 MB, private 84-88 MB (cumple; SPEC volvió a ≤ 90 MB).
+   Con música el visualizer sube CPU/WS (PLAN §T13c). **Ojo al medir: pausar la música.** El publish está en `artifacts/publish` y el valor Run del usuario apunta ahí. **Próximo: T14a.** Brief original:
    **T13c métricas** (orquestador + light): `dotnet publish src/ZeroBar.App -c Release` (ReadyToRun, como ZeroStart) a una carpeta
    del repo ignorada (`artifacts/`); **el usuario lanza el exe publicado desde SU terminal** (las herramientas de Claude ven un
    `%LOCALAPPDATA%` virtualizado: ver la nota de T10 abajo); medir desde las herramientas con `Get-Process`/contadores sobre su
