@@ -28,7 +28,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
 | T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
 | T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | pendiente |
-| T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | toggle-at hecho; falta tema |
+| T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | hecho |
 | T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
 | T14 | Instalador Inno Setup | light | T13 | pendiente |
 
@@ -243,3 +243,7 @@ Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cu
   instalada del usuario (1.0.2) todavía no lo tiene: falta una release de ZeroStart. Falta T12b: tema compartido `theme.json` en
   ZeroStart. En la prueba apareció un bug de T5a en `Live/ConfigWatcher`: borrar `settings.json` con ZeroBar corriendo se tomaba
   como cambio propio (sin guardado propio previo, null == null) y no volvía a los valores por defecto; corregido.
+- 2026-12-05 (T12b, en `..\ZeroStart`, commit "Z1: tema compartido"): ZeroStart lee/escribe `%LOCALAPPDATA%\Zero\theme.json`
+  (el archivo manda al arrancar; Apariencia de ZeroStart lo escribe si cambia modo o fondo, conservando el acento; cambios
+  externos se aplican en vivo; sin bucles). Acento hex → acento propio en ZeroStart. Probado en vivo con el usuario: archivo →
+  las dos apps (claro + rojo) y Apariencia de ZeroStart → archivo → ZeroBar (oscuro, acento conservado).
