@@ -206,8 +206,11 @@ public sealed class TasksModel : IDisposable
         {
             switch (item)
             {
-                case TaskMenuItem.Open or TaskMenuItem.NewWindow:
+                case TaskMenuItem.OpenApp:
                     if (TaskActions.LaunchTarget(button) is { } app) _shell.Launch(app);
+                    break;
+                case TaskMenuItem.EndTask:
+                    if (TaskActions.CanEndTask(button)) _source?.EndTask([.. button.Windows.Select(w => w.Handle)]);
                     break;
                 case TaskMenuItem.Pin:
                     if (TaskActions.LaunchTarget(button) is { } toPin) SavePins(PinList.Add(_pins, toPin));

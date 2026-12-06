@@ -552,11 +552,14 @@ internal sealed class TaskButtonView : Border
         var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14, PlacementTarget = this, Placement = PlacementMode.MousePoint };
         menu.Opened += (_, _) => SetMenuHeld(true);
         menu.Closed += (_, _) => SetMenuHeld(false);
-        foreach (TaskMenuItem item in items)
+        for (int i = 0; i < items.Count; i++)
         {
-            var entry = new MenuItem { Header = Header(item) };
+            TaskMenuItem item = items[i];
+            var entry = new MenuItem { Header = Header(item, button), Icon = MenuIcon(item, button) };
             entry.Click += (_, _) => _model.Execute(button, item);
             menu.Items.Add(entry);
+            // Como Windows 11: el nombre de la app, una línea y después las demás.
+            if (item == TaskMenuItem.OpenApp && i < items.Count - 1) menu.Items.Add(new Separator());
         }
         // Como el menú del área vacía: sin la barra en primer plano el menú no se cierra con Esc ni con un clic afuera.
         _services.BringBarToForeground();
@@ -571,12 +574,33 @@ internal sealed class TaskButtonView : Border
         _services.HoldBar(held);
     }
 
-    private static string Header(TaskMenuItem item) => item switch
+    private const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
+
+    /// <summary>Ícono del ítem: el del botón (16 px) para el nombre de la app; un glifo de Segoe Fluent Icons para el resto.</summary>
+    private object? MenuIcon(TaskMenuItem item, TaskButton button)
     {
-        TaskMenuItem.Open => L.T("Abrir", "Open"),
-        TaskMenuItem.NewWindow => L.T("Abrir nueva ventana", "Open new window"),
+        string? glyph = item switch
+        {
+            TaskMenuItem.Pin => "",
+            TaskMenuItem.Unpin => "",
+            TaskMenuItem.EndTask => "",
+            TaskMenuItem.CloseWindow or TaskMenuItem.CloseAll => "",
+            _ => null,
+        };
+        if (glyph is not null) return new TextBlock { Text = glyph, FontFamily = new FontFamily(IconFont), FontSize = 16 };
+        if (item != TaskMenuItem.OpenApp || _model.IconFor(button) is not { } source) return null;
+        var image = new Image { Source = source, Width = 16, Height = 16, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
+    }
+
+    // "_" marca una tecla de acceso en el Header de un MenuItem: en el nombre de la app va duplicado para verse tal cual.
+    private static string Header(TaskMenuItem item, TaskButton button) => item switch
+    {
+        TaskMenuItem.OpenApp => button.Name.Length > 0 ? button.Name.Replace("_", "__") : L.T("Abrir", "Open"),
         TaskMenuItem.Pin => L.T("Fijar a la barra", "Pin to the bar"),
         TaskMenuItem.Unpin => L.T("Desfijar de la barra", "Unpin from the bar"),
+        TaskMenuItem.EndTask => L.T("Finalizar tarea", "End task"),
         TaskMenuItem.CloseWindow => L.T("Cerrar ventana", "Close window"),
         TaskMenuItem.CloseAll => L.T("Cerrar todas las ventanas", "Close all windows"),
         _ => item.ToString(),

@@ -4,8 +4,10 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using ZeroBar.App.Bar;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Theming;
+using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
@@ -15,13 +17,14 @@ namespace ZeroBar.App.Widgets;
 
 /// <summary>
 /// Botón Zero (SPEC §Diseño): celda 40 × alto con el ícono de ZeroStart a 24. Clic izquierdo → <c>toggle-at</c> a ZeroStart anclado
-/// al centro del botón y al borde de la barra; con ZeroStart cerrado, lo lanza o abre el Inicio nativo según el ajuste (ver <see cref="ZeroStartClient"/>). Clic derecho: sube al menú de la barra.
+/// al centro del botón y al borde de la barra; con ZeroStart cerrado, lo lanza o abre el Inicio nativo según el ajuste (ver <see cref="ZeroStartClient"/>). Clic derecho: menú tipo Win+X (<see cref="QuickLinksMenu"/>).
 /// </summary>
 internal sealed class StartView : WidgetView
 {
     private static readonly ZeroStartClient Client = new(action => Application.Current.Dispatcher.BeginInvoke(action));
 
     private readonly Border _cell;
+    private readonly QuickLinksMenu _quickLinks;
     private bool _pressed, _refreshQueued;
 
     public StartView(WidgetInstance instance, WidgetContext context) : base(instance, context)
@@ -59,7 +62,25 @@ internal sealed class StartView : WidgetView
         _cell.MouseLeftButtonDown += OnDown;
         _cell.MouseLeftButtonUp += OnUp;
         _cell.LostMouseCapture += (_, _) => _pressed = false;
+        _cell.MouseRightButtonUp += OnRightUp;
+        _quickLinks = new QuickLinksMenu(context.Services, OpenSearch);
         Child = _cell;
+    }
+
+    // Menú tipo Win+X del botón Zero: lo maneja el botón, no sube al menú del área vacía.
+    private void OnRightUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        try { _quickLinks.Show(_cell); }
+        catch (Exception ex) { Log.Error("inicio: no se pudo abrir el menú del botón Zero", ex); }
+    }
+
+    // "Buscar" del menú: el mismo toggle-at del clic izquierdo (con el ajuste de ZeroStart cerrado).
+    private void OpenSearch()
+    {
+        if (PresentationSource.FromVisual(_cell) is null) return;
+        StartAnchorReply anchor = ComputeAnchor();
+        Client.Toggle(anchor.Edge, anchor.X, anchor.Y, Context.Services.WhenZeroStartClosed());
     }
 
     private void OnDown(object sender, MouseButtonEventArgs e)

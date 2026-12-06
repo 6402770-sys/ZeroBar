@@ -76,6 +76,8 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
 
     public void Close(long handle) => Do(handle, w => w.Close(), "cerrar");
 
+    public void EndTask(IReadOnlyList<long> handles) => TaskEnder.End(handles);
+
     private void Do(long handle, Action<ApplicationWindow> action, string what)
     {
         if (!_byHandle.TryGetValue(handle, out var w)) return;

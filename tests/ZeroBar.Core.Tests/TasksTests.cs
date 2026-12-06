@@ -221,12 +221,24 @@ public class TasksTests
     public void Menu_items_follow_the_button_state()
     {
         var pin = Pin("Code", Code);
-        TaskActions.MenuFor(new TaskButton("k", 0, pin, [])).Should().Equal(TaskMenuItem.Open, TaskMenuItem.Unpin);
+        TaskActions.MenuFor(new TaskButton("k", 0, pin, [])).Should().Equal(TaskMenuItem.OpenApp, TaskMenuItem.Unpin);
         TaskActions.MenuFor(new TaskButton("k", 0, pin, [W(1, Code)]))
-            .Should().Equal(TaskMenuItem.NewWindow, TaskMenuItem.Unpin, TaskMenuItem.CloseWindow);
+            .Should().Equal(TaskMenuItem.OpenApp, TaskMenuItem.Unpin, TaskMenuItem.EndTask, TaskMenuItem.CloseWindow);
         TaskActions.MenuFor(Button(W(1, Code), W(2, Code)))
-            .Should().Equal(TaskMenuItem.NewWindow, TaskMenuItem.Pin, TaskMenuItem.CloseAll);
-        TaskActions.MenuFor(Button(W(1))).Should().Equal(TaskMenuItem.CloseWindow);
+            .Should().Equal(TaskMenuItem.OpenApp, TaskMenuItem.Pin, TaskMenuItem.EndTask, TaskMenuItem.CloseAll);
+        TaskActions.MenuFor(Button(W(1))).Should().Equal(TaskMenuItem.EndTask, TaskMenuItem.CloseWindow);
+    }
+
+    [Fact]
+    public void End_task_needs_windows_and_none_from_explorer()
+    {
+        TaskActions.CanEndTask(new TaskButton("k", 0, Pin("Code", Code), [])).Should().BeFalse();
+        TaskActions.CanEndTask(Button(W(1, Code))).Should().BeTrue();
+        TaskActions.CanEndTask(Button(W(1))).Should().BeTrue();
+        TaskActions.CanEndTask(Button(W(1, Explorer))).Should().BeFalse();
+        TaskActions.CanEndTask(Button(W(1, Code), W(2, @"C:\WINDOWS\Explorer.EXE"))).Should().BeFalse();
+        TaskActions.CanEndTask(Button(W(1, @"C:\tools\notexplorer.exe"))).Should().BeTrue();
+        TaskActions.MenuFor(Button(W(1, Explorer))).Should().NotContain(TaskMenuItem.EndTask);
     }
 
     // ---- PinList ----

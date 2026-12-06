@@ -12,7 +12,7 @@ public readonly record struct TaskAction(TaskActionKind Kind, long Handle = 0, P
 }
 
 /// <summary>Ítems del menú de clic derecho de un botón (SPEC §Diseño → Tareas).</summary>
-public enum TaskMenuItem { Open, NewWindow, Pin, Unpin, CloseWindow, CloseAll }
+public enum TaskMenuItem { OpenApp, Pin, Unpin, EndTask, CloseWindow, CloseAll }
 
 /// <summary>
 /// Mapeo de clics y del menú a acciones (SPEC §Diseño → Tareas), como Windows 11:
@@ -87,15 +87,39 @@ public static class TaskActions
         return new PinnedApp { Name = name ?? "", Path = exe, AppUserModelId = aumid };
     }
 
-    /// <summary>Ítems del menú de clic derecho, en orden: abrir (u otra ventana), fijar o desfijar, cerrar la ventana o todas.</summary>
+    /// <summary>
+    /// "Finalizar tarea" se ofrece solo con ventanas abiertas y ninguna del Explorador (matarlo se llevaría la barra nativa y el escritorio).
+    /// Sin ruta de exe conocida se ofrece igual: Platform vuelve a revisar el proceso antes de matarlo.
+    /// </summary>
+    public static bool CanEndTask(TaskButton button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        if (button.Windows.Count == 0) return false;
+        foreach (var w in button.Windows)
+            if (IsExplorerExe(w.ExePath)) return false;
+        return true;
+    }
+
+    private static bool IsExplorerExe(string? exePath)
+    {
+        string path = exePath?.Trim().Trim('"') ?? "";
+        int cut = Math.Max(path.LastIndexOf('\\'), path.LastIndexOf('/'));
+        return string.Equals(cut >= 0 ? path[(cut + 1)..] : path, "explorer.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Ítems del menú de clic derecho, en orden: el nombre de la app (abre otra instancia), fijar o desfijar, finalizar tarea,
+    /// cerrar la ventana o todas. La vista pone un separador tras <see cref="TaskMenuItem.OpenApp"/>.
+    /// </summary>
     public static IReadOnlyList<TaskMenuItem> MenuFor(TaskButton button)
     {
         ArgumentNullException.ThrowIfNull(button);
-        var items = new List<TaskMenuItem>(3);
+        var items = new List<TaskMenuItem>(4);
         bool launchable = LaunchTarget(button) is not null;
-        if (launchable) items.Add(button.IsRunning ? TaskMenuItem.NewWindow : TaskMenuItem.Open);
+        if (launchable) items.Add(TaskMenuItem.OpenApp);
         if (button.IsPinned) items.Add(TaskMenuItem.Unpin);
         else if (launchable) items.Add(TaskMenuItem.Pin);
+        if (CanEndTask(button)) items.Add(TaskMenuItem.EndTask);
         if (button.Windows.Count == 1) items.Add(TaskMenuItem.CloseWindow);
         else if (button.Windows.Count > 1) items.Add(TaskMenuItem.CloseAll);
         return items;

@@ -206,3 +206,8 @@ no reportó problemas).
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).
+- Menús (sin commitear, sin probar en vivo; 724 tests, build y publish single-file sin warnings): clic derecho del botón Zero =
+  `App/Bar/QuickLinksMenu` (tipo Win+X; ítems como datos, "Buscar" reusa `toggle-at` si ZeroStart corre o está instalado, si no `search-ms:`;
+  suspender por `Platform/Shell/PowerActions`). Menú de tareas como Windows 11: `TaskMenuItem` = OpenApp (nombre + ícono de la app), Pin/Unpin,
+  EndTask (`TaskActions.CanEndTask`, `Platform/Apps/TaskEnder`: kill sin árbol, CoreWindow para apps de la Store), CloseWindow/CloseAll.
+  Siguiente paso: que el usuario pruebe ambos menús (íconos Segoe Fluent dentro del estilo Wpf.Ui) y commitear.

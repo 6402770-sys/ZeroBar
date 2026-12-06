@@ -76,6 +76,7 @@ src/ZeroBar.Platform/Apps/AppShell.cs — IAppShell con el shell de Windows: fij
 src/ZeroBar.Platform/Apps/StaWorker.cs — hilo STA con cola que termina solo tras 30 s ocioso (copiado de ZeroStart)
 src/ZeroBar.Platform/Apps/ShellStrings.cs — textos de IShellItem2 (copiado de ZeroStart)
 src/ZeroBar.Platform/Apps/TaskWindowSource.cs — ITaskWindows sobre ManagedShell Tasks.GroupedWindows, por eventos; íconos de ventana y rect del botón para minimizar
+src/ZeroBar.Platform/Apps/TaskEnder.cs — "Finalizar tarea": mata el proceso dueño de cada ventana (CoreWindow para apps de la Store; nunca Explorador, ApplicationFrameHost ni ZeroBar)
 src/ZeroBar.Platform/Tray/TraySource.cs — TrayItem y TraySource sobre ManagedShell NotificationArea.TrayIcons (íconos en vivo, Placement y reenvío de mouse down/up/enter/leave/move)
 src/ZeroBar.Platform/Tray/NotifyIconSettingsWatcher.cs — lee y vigila HKCU\Control Panel\NotifyIconSettings (RegNotifyChangeKeyValue + RegisterWaitForSingleObject, sin polling)
 src/ZeroBar.Platform/Tray/KnownFolders.cs — carpetas conocidas por GUID (SHGetKnownFolderPath) con caché
@@ -86,6 +87,7 @@ src/ZeroBar.Platform/Status/ManagedComObject.cs — objeto COM mínimo a mano (t
 src/ZeroBar.Platform/Status/NetworkStatusWatcher.cs — red por WinRT (NetworkInformation.NetworkStatusChanged): tipo, SSID, barras de señal, acceso a Internet
 src/ZeroBar.Platform/Status/PowerStatusWatcher.cs — batería y ahorro de energía por WinRT (PowerManager)
 src/ZeroBar.Platform/Shell/ShellLauncher.cs — abre URIs del shell (ms-actioncenter:, ms-settings:) sin SendInput
+src/ZeroBar.Platform/Shell/PowerActions.cs — suspender el equipo (SetSuspendState vía CsWin32)
 src/ZeroBar.Platform/Status/WifiService.cs — Wi-Fi por WinRT bajo demanda (F3): acceso/adaptador/radio, Cached, ScanAsync, ConnectAsync (nunca guarda ni loguea la contraseña), Disconnect
 src/ZeroBar.Platform/Status/MediaWatcher.cs — multimedia por WinRT (GlobalSystemMediaTransportControlsSessionManager, T10a): sesión elegida (la actual o la que el usuario fija por AUMID), instantánea Core por eventos, comandos PlayPause/Next/Previous/Seek, miniatura aparte (ReadThumbnailAsync), nombre de la app por el shell
 src/ZeroBar.Platform/Status/SystemStatsSampler.cs — CPU (GetSystemTimes, delta entre llamadas) y memoria (GlobalMemoryStatusEx) por CsWin32; sin hilo ni timer propios (T10b)
@@ -111,6 +113,7 @@ src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y 
 src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorno y relleno) y SurfaceKeys
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
+src/ZeroBar.App/Bar/QuickLinksMenu.cs — menú de clic derecho del botón Zero (tipo Win+X): ítems como datos (Entries, ShutdownEntries) y su ejecución
 src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext, WidgetServices)
 src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (todas reales)
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan (espaciador, separador)
@@ -134,7 +137,7 @@ src/ZeroBar.App/Widgets/Flyouts/ThinScrollViewer.cs — lista con barra de despl
 src/ZeroBar.App/Widgets/Flyouts/FlatCheckBox.cs — casilla plana propia (caja 18×18, acento al marcar, Pop del check, Toggled solo por el usuario); "Conectar automáticamente" del panel de Wi-Fi
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
 src/ZeroBar.App/Widgets/TrayView.cs — widget de bandeja (T8): TrayView (chevron, íconos de la barra, desplegable con popup, resolución del soltado), ITrayDragOwner y TrayCellView (reenvío de clics y hover a la app dueña, arrastre con fantasma)
-src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde); publica su anclaje en StartAnchorCache tras cada render
+src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde); publica su anclaje en StartAnchorCache tras cada render; clic derecho abre QuickLinksMenu
 src/ZeroBar.App/Tasks/TasksModel.cs — estado del widget de tareas: fijadas (settings o Windows), resolución e íconos con generación, ventanas abiertas, botones y acciones
 src/ZeroBar.App/Tray/TrayModel.cs — estado del widget de bandeja: íconos de NotificationArea sin ocultos ni volumen/red/energía, repartidos barra/desplegable (arrastre en settings.json + registro de Windows), por eventos y agrupado
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema

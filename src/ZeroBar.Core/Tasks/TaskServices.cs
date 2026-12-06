@@ -20,6 +20,12 @@ public interface ITaskWindows
     void Activate(long handle);
     void Minimize(long handle);
     void Close(long handle);
+
+    /// <summary>
+    /// Finalizar tarea: mata los procesos dueños de esas ventanas (una app de la Store: el de su <c>CoreWindow</c>, no ApplicationFrameHost).
+    /// Nunca mata al Explorador, a ApplicationFrameHost ni al propio proceso.
+    /// </summary>
+    void EndTask(IReadOnlyList<long> handles);
 }
 
 /// <summary>Lo que el widget de tareas le pide al shell (Platform): fijadas de Windows, resolver accesos directos, íconos y lanzar apps.</summary>
