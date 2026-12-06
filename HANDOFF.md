@@ -103,7 +103,12 @@ Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
    **T13b README** (light): `README.md` es/en con la estructura del de ZeroStart: qué es, capturas (pedírselas al usuario o
    dejar lugar), instalar, rescate (`--restore-taskbar`, Explorador), configuración, compilar, licencia y aviso de ManagedShell
    (Apache-2.0; también en Acerca de si no está).
-3. **T13c métricas** (orquestador + light): `dotnet publish src/ZeroBar.App -c Release` (ReadyToRun, como ZeroStart) a una carpeta
+3. **T13c hecha** (commit "T13c: …"; resultados en PLAN §Decisiones T13c y README §Rendimiento): trim nuevo
+   `App/Shell/MemoryTrimmer` (WS 199 → 36-49 MB), arreglo IL3000 en `SelfProcess`, línea "primer render (N ms…)" en el log. **El
+   usuario aceptó provisoriamente** private 94-99 MB y arranque 479 ms (SPEC §Presupuesto ahora dice ≤ 100 MB y ≤ 500 ms, marcado
+   "a investigar"): **pendiente investigar después** (savvy-heavy: qué ocupa los private bytes —¿D3D/WPF, ManagedShell, WinRT?— y qué
+   demora el primer render). El publish está en `artifacts/publish` y el valor Run del usuario apunta ahí. **Próximo: T14a.** Brief original:
+   **T13c métricas** (orquestador + light): `dotnet publish src/ZeroBar.App -c Release` (ReadyToRun, como ZeroStart) a una carpeta
    del repo ignorada (`artifacts/`); **el usuario lanza el exe publicado desde SU terminal** (las herramientas de Claude ven un
    `%LOCALAPPDATA%` virtualizado: ver la nota de T10 abajo); medir desde las herramientas con `Get-Process`/contadores sobre su
    PID: CPU en reposo 60 s (objetivo ~0 %), con CPU/RAM visible (≤ 0,2 %), working set y private bytes tras 30 s sin interacción

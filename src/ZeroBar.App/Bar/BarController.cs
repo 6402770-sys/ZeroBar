@@ -109,6 +109,8 @@ public sealed class BarController
             _tasks.ReloadPins(); // los íconos de las fijadas se piden a 24 × escala
         };
         _window.InputRoot.MouseRightButtonUp += OnRightClick;
+        _window.InputRoot.MouseEnter += (_, _) => BusyChanged?.Invoke(true);
+        _window.InputRoot.MouseLeave += (_, _) => { if (_holds == 0) BusyChanged?.Invoke(false); };
         _host.LayoutApplied += RequestRender;
         _theme.Changed += RequestRender;
     }
@@ -134,9 +136,17 @@ public sealed class BarController
     /// </summary>
     private void Hold(bool open)
     {
+        bool wasHeld = _holds > 0;
         _holds = Math.Max(0, _holds + (open ? 1 : -1));
         _autoHide.SetHeld(_holds > 0);
+        if (wasHeld != _holds > 0) BusyChanged?.Invoke(_holds > 0);
     }
+
+    /// <summary>
+    /// La barra empieza (true) o termina (false) una interacción: puntero encima, o un popup/menú suyo abierto. Para el recorte de
+    /// memoria (SPEC §Presupuesto). Con un popup abierto, salir con el puntero no cuenta como fin.
+    /// </summary>
+    public event Action<bool>? BusyChanged;
 
     private void OnRightClick(object sender, MouseButtonEventArgs e)
     {

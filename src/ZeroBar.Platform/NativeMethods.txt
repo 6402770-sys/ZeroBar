@@ -139,3 +139,5 @@ IAudioMeterInformation
 GetSystemTimes
 GlobalMemoryStatusEx
 MEMORYSTATUSEX
+SetProcessWorkingSetSizeEx
+GetCurrentProcess

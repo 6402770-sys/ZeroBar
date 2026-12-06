@@ -65,7 +65,16 @@ dotnet run --project src/ZeroBar.App -- --restore-taskbar
 
 ## Rendimiento
 
-Mediciones pendientes (T13c).
+Medido con el exe publicado (Release, ReadyToRun), en reposo y con la barra visible:
+
+| Métrica | Medido | Objetivo |
+|---|---|---|
+| CPU en reposo | 0,04-0,07 % de la máquina | ~0 % |
+| Working set tras 30 s sin interacción | 36-49 MB | ≤ 60 MB |
+| Private bytes | 94-99 MB | ≤ 100 MB |
+| Arranque hasta el primer render | 479 ms | ≤ 500 ms |
+
+30 s después de la última interacción, ZeroBar compacta la memoria y recorta su working set (una sola vez, sin timers en reposo).
 
 ## English
 

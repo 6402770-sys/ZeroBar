@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -39,6 +40,7 @@ public partial class App : Application
     private PowerStatusWatcher? _power;
     private MediaWatcher? _media;
     private ConfigWatcher? _live;
+    private MemoryTrimmer? _trimmer;
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboardingWindow;
     private CancellationTokenSource? _pipeCts;
@@ -89,6 +91,9 @@ public partial class App : Application
         _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi, _media,
             openSettings: () => OpenSettings(SettingsPage.General),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
+        // Recorte de memoria 30 s después de la última interacción (SPEC §Presupuesto); también tras el arranque y al cerrar ventanas propias.
+        _trimmer = new MemoryTrimmer(Dispatcher);
+        _bar.BusyChanged += busy => { if (busy) _trimmer.Busy(); else if (_settingsWindow is null && _onboardingWindow is null) _trimmer.Idle(); };
 
         // Cambios en vivo: settings.json y theme.json (el pipe reload-theme llega por OnPipeCommand).
         _live = new ConfigWatcher(Dispatcher, _settings, reloadTheme: _theme.Reload, settingsReloaded: ApplyReloadedSettings);
@@ -145,9 +150,11 @@ public partial class App : Application
             theme: _theme!, monitor: new PrimaryMonitor());
         window = new SettingsWindow(ctx, page);
         _settingsWindow = window;
+        _trimmer?.Busy();
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_settingsWindow, window)) _settingsWindow = null;
+            TrimIfNoWindows();
         };
         window.Show();
         window.Activate();
@@ -166,10 +173,12 @@ public partial class App : Application
     private void OnFirstRender()
     {
         if (_quitting != 0) return;
+        Log.Info($"primer render ({(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms desde el inicio del proceso)");
         try
         {
             _host!.Start(_window!.Handle);
             _tasks?.ReloadPins();
+            _trimmer?.Idle(); // primer recorte 30 s después del arranque
             if (!_settings!.Current.General.OnboardingShown)
                 Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(ShowOnboarding));
 #if DEBUG
@@ -190,13 +199,21 @@ public partial class App : Application
         if (_quitting != 0 || _settings is null || _onboardingWindow is not null) return;
         var window = new OnboardingWindow(_settings, () => OpenSettings(SettingsPage.General));
         _onboardingWindow = window;
+        _trimmer?.Busy();
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_onboardingWindow, window)) _onboardingWindow = null;
+            TrimIfNoWindows();
         };
         Log.Info("bienvenida: mostrada");
         window.Show();
         window.Activate();
+    }
+
+    /// <summary>Cerrada una ventana propia: programa el recorte de memoria si no queda ninguna abierta.</summary>
+    private void TrimIfNoWindows()
+    {
+        if (_settingsWindow is null && _onboardingWindow is null) _trimmer?.Idle();
     }
 
     private void OnPipeCommand(PipeCommand command)
@@ -249,6 +266,7 @@ public partial class App : Application
         [
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
+            ("detener el recorte de memoria", () => _trimmer?.Stop()),
             ("cerrar la Configuración", () => _settingsWindow?.Close()), // guarda lo pendiente antes de restaurar
             ("cerrar la bienvenida", () => _onboardingWindow?.CloseWithoutSaving()),
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),

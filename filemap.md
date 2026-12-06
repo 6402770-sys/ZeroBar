@@ -87,6 +87,7 @@ src/ZeroBar.Platform/Shell/ShellLauncher.cs — abre URIs del shell (ms-actionce
 src/ZeroBar.Platform/Status/WifiService.cs — Wi-Fi por WinRT bajo demanda (F3): acceso/adaptador/radio, Cached, ScanAsync, ConnectAsync (nunca guarda ni loguea la contraseña), Disconnect
 src/ZeroBar.Platform/Status/MediaWatcher.cs — multimedia por WinRT (GlobalSystemMediaTransportControlsSessionManager, T10a): sesión elegida (la actual o la que el usuario fija por AUMID), instantánea Core por eventos, comandos PlayPause/Next/Previous/Seek, miniatura aparte (ReadThumbnailAsync), nombre de la app por el shell
 src/ZeroBar.Platform/Status/SystemStatsSampler.cs — CPU (GetSystemTimes, delta entre llamadas) y memoria (GlobalMemoryStatusEx) por CsWin32; sin hilo ni timer propios (T10b)
+src/ZeroBar.Platform/Memory/WorkingSet.cs — recorte del working set (SetProcessWorkingSetSizeEx -1,-1) por CsWin32 (T13c)
 src/ZeroBar.Core/Status/ClockText.cs — reloj puro: demora al próximo minuto (+20 ms), textos regionales y muestras para medir el ancho
 src/ZeroBar.Core/Status/CalendarMonth.cs — grilla pura del calendario (42 celdas, orden de días, navegación de meses acotada)
 src/ZeroBar.Core/Status/VolumeStatus.cs — VolumeSnapshot, glifo, tooltip y paso de la rueda del volumen; AudioOutput y su orden
@@ -160,6 +161,7 @@ src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (to
 src/ZeroBar.App/Shell/StartupSync.cs — sincroniza el valor Run "ZeroBar" con LaunchAtStartup (Debug no toca el registro)
 src/ZeroBar.App/Assets/zerostart.ico — ícono del botón Zero (copia de ZeroStart, Resource)
 src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumentos
+src/ZeroBar.App/Shell/MemoryTrimmer.cs — GC compactante + recorte del working set 30 s después de la última interacción (BarController.BusyChanged, ventanas propias) (T13c)
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC

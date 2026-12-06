@@ -265,3 +265,14 @@ Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cu
     el interruptor "Menú de íconos ocultos" de Windows (mejora futura).
   - Probado en vivo por el usuario: clics, Esc y clic afuera, arrastre en los tres sentidos, reordenar en barra y desplegable,
     persistencia al reiniciar. 412 tests, Release sin warnings.
+- 2026-12-06 (T13c, métricas del Release publicado; `dotnet publish src/ZeroBar.App -c Release -r win-x64 --self-contained
+  -p:PublishSingleFile=true -o artifacts/publish`, exe de 237 MB como ZeroStart). Medido con `Get-Process` sobre el PID (16 núcleos,
+  config real del usuario):
+  - Antes del trim: CPU en reposo 0,036 % de la máquina (344 ms/min); WS 199 MB, private 118 MB. Watchdog: WS 40 MB, private 22 MB.
+  - Trim nuevo (`App/Shell/MemoryTrimmer` + `Platform/Memory/WorkingSet`, copiado de ZeroStart): un disparo de GC compactante +
+    `SetProcessWorkingSetSizeEx(-1,-1)` 30 s después del arranque, de sacar el puntero de la barra, de cerrar un popup/menú
+    (`BarController.BusyChanged`) o de cerrar Configuración/bienvenida; nunca mientras hay interacción.
+  - Con el trim: a los 40 s WS 36 MB y private 94 MB; a los 100 s WS 49 MB (vuelve a subir con lo periódico) y private 99 MB;
+    CPU 0,068 % de la máquina (656 ms/min).
+  - Arranque: 479 ms del inicio del proceso al primer render (`Loaded` + `ContextIdle`, línea "primer render" del log).
+  - Arreglado para publicar en un archivo: `SelfProcess` usaba `Assembly.Location` (IL3000).

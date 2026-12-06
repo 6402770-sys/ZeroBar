@@ -12,7 +12,7 @@ internal static class SelfProcess
         string args = arguments;
         // Bajo "dotnet ZeroBar.App.dll" el ejecutable es dotnet.exe: hay que pasarle también la DLL.
         if (string.Equals(Path.GetFileNameWithoutExtension(exe), "dotnet", StringComparison.OrdinalIgnoreCase))
-            args = $"\"{typeof(SelfProcess).Assembly.Location}\" {arguments}";
+            args = $"\"{Path.Combine(AppContext.BaseDirectory, typeof(SelfProcess).Assembly.GetName().Name + ".dll")}\" {arguments}"; // Location es "" en single-file (IL3000)
 
         using Process? process = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true });
     }
