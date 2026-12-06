@@ -17,8 +17,9 @@ namespace ZeroBar.App.Widgets.Flyouts;
 /// Configuración. Todo es bajo demanda: al abrirse pinta al instante con el último reporte y el estado del vigilante de red, pide acceso
 /// y escanea una sola vez (<see cref="WifiService"/>) y repinta; mientras está abierto solo escucha los cambios del vigilante.
 /// <para>
-/// Clic en una red: las empresariales (802.1X) abren Configuración; si no, se intenta conectar sin contraseña (sirve para redes abiertas
-/// y perfiles guardados) y, si hace falta clave, la fila se expande en el lugar con una caja de contraseña. Hay a lo sumo una fila activa
+/// Clic en una red: las empresariales (802.1X) abren Configuración; si no, la fila se expande con la casilla "Conectar automáticamente"
+/// y el botón "Conectar". Este intenta sin contraseña (sirve para redes abiertas y perfiles guardados) y, si hace falta clave, aparece
+/// la caja de contraseña debajo de la casilla (que se conserva). Hay a lo sumo una fila activa
 /// (expandida o conectando) y mientras conecta las otras no responden.
 /// </para>
 /// <para>
@@ -36,7 +37,7 @@ namespace ZeroBar.App.Widgets.Flyouts;
 internal sealed class WifiPanel : FlyoutContent
 {
     private const double RowHeight = 40;
-    private const int MaxVisibleRows = 6;
+    private const int MaxVisibleRows = 8;
     private const int FadeMs = 120;
     private const string ChevronGlyph = "";
 
@@ -56,6 +57,7 @@ internal sealed class WifiPanel : FlyoutContent
     private IReadOnlyList<WifiNetwork> _raw = [];
     private NetworkSnapshot? _shownCard;
     private NetworkRow? _active; // la fila expandida o conectando (a lo sumo una)
+    private bool _autoConnect = true; // última elección de la casilla: default de la próxima fila que se expanda (no se guarda en disco)
     private int _generation, _op;
     private bool _subscribed, _scanning, _scanned, _busy, _radioBusy, _listDirty;
 
@@ -103,13 +105,7 @@ internal sealed class WifiPanel : FlyoutContent
         _availableRow.Children.Add(_searching);
         root.Children.Add(_availableRow);
 
-        root.Children.Add(new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MaxHeight = MaxVisibleRows * RowHeight,
-            Content = _list,
-        });
+        root.Children.Add(new ThinScrollViewer(RowHeight, MaxVisibleRows * RowHeight) { Content = _list });
 
         root.Children.Add(host.CreateFooter(L.T("Más opciones de red", "More network settings"), ShellLauncher.WifiSettingsUri));
         _dispatcher = root.Dispatcher;
@@ -178,6 +174,7 @@ internal sealed class WifiPanel : FlyoutContent
                 if (generation != _generation) return;
                 _raw = found;
                 _scanned = true;
+                LogScan(found);
             }
             _scanning = false;
             RenderAll();
@@ -191,6 +188,13 @@ internal sealed class WifiPanel : FlyoutContent
                 RenderAll();
             }
         }
+    }
+
+    /// <summary>Diagnóstico: cuántas redes trajo el reporte y cuántas quedan en la lista (sin SSIDs en el log).</summary>
+    private void LogScan(IReadOnlyList<WifiNetwork> found)
+    {
+        string? connected = _network.Current is { Kind: NetworkKind.WiFi } card ? card.Name : null;
+        Log.Info($"panel de Wi-Fi: escaneo: {found.Count} redes en el reporte, {WifiList.Arrange(found, connected).Count} tras ordenar");
     }
 
     // ---- Interruptor del radio ----
@@ -219,6 +223,7 @@ internal sealed class WifiPanel : FlyoutContent
                 if (generation != _generation) return;
                 _raw = found;
                 _scanned = true;
+                LogScan(found);
                 _scanning = false;
                 RenderAll();
             }
@@ -400,6 +405,8 @@ internal sealed class WifiPanel : FlyoutContent
         public required StackPanel Root { get; init; }
         public required TextBlock Sub { get; init; }
         public required StackPanel Expansion { get; init; }
+        public required FlatCheckBox AutoBox { get; init; }
+        public required UIElement QuickConnect { get; init; }
         public required PasswordBox Password { get; init; }
         public required TextBlock Message { get; init; }
         public required UIElement Link { get; init; }
@@ -455,6 +462,21 @@ internal sealed class WifiPanel : FlyoutContent
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
         var expansion = new StackPanel { Margin = new Thickness(8, 0, 8, 8), Visibility = Visibility.Collapsed };
+
+        // Casilla "Conectar automáticamente" y, a la derecha, "Conectar" (este último solo mientras no se pide contraseña).
+        var autoBox = new FlatCheckBox(WifiText.ConnectAutomatically(L.Current)) { IsChecked = _autoConnect, VerticalAlignment = VerticalAlignment.Center };
+        autoBox.Toggled += value => _autoConnect = value;
+        var autoRow = new Grid();
+        autoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        autoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        autoRow.Children.Add(autoBox);
+        NetworkRow? self = null;
+        Border quick = FlyoutHost.CreateTextButton(WifiText.Connect(L.Current), () => { if (self is not null) QuickConnect(self); }, primary: true);
+        quick.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(quick, 1);
+        autoRow.Children.Add(quick);
+        expansion.Children.Add(autoRow);
+        password.Margin = new Thickness(0, 8, 0, 0);
         expansion.Children.Add(password);
         expansion.Children.Add(message);
         expansion.Children.Add(link);
@@ -469,6 +491,8 @@ internal sealed class WifiPanel : FlyoutContent
             Root = root,
             Sub = sub,
             Expansion = expansion,
+            AutoBox = autoBox,
+            QuickConnect = quick,
             Password = password,
             Message = message,
             Link = link,
@@ -476,7 +500,7 @@ internal sealed class WifiPanel : FlyoutContent
         };
 
         Border cancel = FlyoutHost.CreateTextButton(L.T("Cancelar", "Cancel"), () => { if (_active == row) AbortActive(); });
-        Border connect = FlyoutHost.CreateTextButton(L.T("Conectar", "Connect"), () => Submit(row), primary: true);
+        Border connect = FlyoutHost.CreateTextButton(WifiText.Connect(L.Current), () => Submit(row), primary: true);
         connect.Margin = new Thickness(8, 0, 0, 0);
         buttons.Children.Add(cancel);
         buttons.Children.Add(connect);
@@ -488,6 +512,7 @@ internal sealed class WifiPanel : FlyoutContent
             Submit(row);
         };
         password.PasswordChanged += (_, _) => message.Visibility = Visibility.Collapsed; // escribir de nuevo borra el aviso
+        self = row;
         OnClick(headerCell, () => OnRowClick(row));
         return row;
     }
@@ -552,6 +577,15 @@ internal sealed class WifiPanel : FlyoutContent
             OpenAndClose(ShellLauncher.WifiSettingsUri); // 802.1X: Windows pide usuario y certificado; no se intenta desde acá
             return;
         }
+        // Se expande con la casilla y el botón; conectar es un segundo paso.
+        _active = row;
+        row.AutoBox.IsChecked = _autoConnect;
+        Expand(row, passwordMode: false, message: null, showLink: false);
+    }
+
+    private void QuickConnect(NetworkRow row)
+    {
+        if (_busy || _active != row) return;
         _ = ConnectAsync(row, null);
     }
 
@@ -573,7 +607,7 @@ internal sealed class WifiPanel : FlyoutContent
             _active = row;
             row.Message.Visibility = Visibility.Collapsed;
             SetSub(row, WifiText.Connecting(L.Current));
-            WifiConnectResult result = await _wifi.ConnectAsync(row.Network.Ssid, password);
+            WifiConnectResult result = await _wifi.ConnectAsync(row.Network.Ssid, password, row.AutoBox.IsChecked);
             if (generation != _generation || op != _op) return; // el panel se cerró o la fila se canceló
             _busy = false;
             SetSub(row, null);
@@ -616,23 +650,23 @@ internal sealed class WifiPanel : FlyoutContent
     {
         bool entering = row.Expansion.Visibility != Visibility.Visible;
         row.Expansion.Visibility = Visibility.Visible;
+        row.QuickConnect.Visibility = passwordMode ? Visibility.Collapsed : Visibility.Visible;
         row.Password.Visibility = passwordMode ? Visibility.Visible : Visibility.Collapsed;
         row.Buttons.Visibility = passwordMode ? Visibility.Visible : Visibility.Collapsed;
         row.Message.Text = message ?? "";
         row.Message.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
         row.Link.Visibility = showLink ? Visibility.Visible : Visibility.Collapsed;
         if (entering) Motion.Enter(row.Expansion, -6, 150); // el área nueva entra con fundido y 6 px desde arriba
-        if (!passwordMode)
-        {
-            if (row.Password.IsKeyboardFocusWithin) _host?.FocusFrame();
-            return;
-        }
+        if (!passwordMode && row.Password.IsKeyboardFocusWithin) _host?.FocusFrame();
         // Después del layout: el control recién visible ya puede tomar el foco, y la fila se trae a la vista dentro del scroll.
         (_dispatcher ?? row.Root.Dispatcher).BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (_active != row || !row.Password.IsVisible) return;
-            Keyboard.Focus(row.Password); // dentro del marco: PopupDismiss no ve que el foco salga
-            row.Password.SelectAll();
+            if (_active != row || !row.Expansion.IsVisible) return;
+            if (passwordMode && row.Password.IsVisible)
+            {
+                Keyboard.Focus(row.Password); // dentro del marco: PopupDismiss no ve que el foco salga
+                row.Password.SelectAll();
+            }
             row.Root.BringIntoView();
         });
     }

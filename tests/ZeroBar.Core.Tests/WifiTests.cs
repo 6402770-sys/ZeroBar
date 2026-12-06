@@ -133,6 +133,10 @@ public class WifiTextTests
         WifiText.NeedsLocation(Lang.Es).Should().Contain("ubicación");
         WifiText.NeedsLocation(Lang.En).Should().Contain("location");
         WifiText.NoNetworks(Lang.En).Should().NotBeNullOrEmpty();
+        WifiText.Connect(Lang.Es).Should().Be("Conectar");
+        WifiText.Connect(Lang.En).Should().Be("Connect");
+        WifiText.ConnectAutomatically(Lang.Es).Should().Be("Conectar automáticamente");
+        WifiText.ConnectAutomatically(Lang.En).Should().Be("Connect automatically");
     }
 
     [Theory]

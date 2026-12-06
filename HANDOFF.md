@@ -84,6 +84,11 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
+- **Wi-Fi con más redes y "Conectar automáticamente": hecho y probado por el usuario** (2026-12-06, pedido del usuario). Lista de 8 filas con
+  `Flyouts/ThinScrollViewer` (barra fina propia, rueda de 3 filas animada; también en la lista de salidas de volumen); clic en una red
+  la expande con `Flyouts/FlatCheckBox` "Conectar automáticamente" (default marcada, se recuerda mientras corre la app) + "Conectar";
+  `WifiService.ConnectAsync(ssid, password, automatic)` = `WiFiReconnectionKind.Automatic/Manual`. El log anota cuántas redes trae cada
+  escaneo (para ver si faltan redes). 562 tests. Commit "Wi-Fi: más redes y conectar automáticamente". Próximo: T10.
 - **Animaciones y feedback de clic: hecho y probado por el usuario** (2026-12-06, pedido del usuario tras probar los paneles: "que se sienta
   clickable"). `Widgets/Motion.cs` (`Motion` = duraciones/curvas y gate `Animations` = ajuste de la barra + "Efectos de animación" de
   Windows; `PressVisual` = hover/apretado, ícono a escala 0,88 y opacidad 0,8, filas a opacidad 0,7, fondo `BarResources.Pressed` =

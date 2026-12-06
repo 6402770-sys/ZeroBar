@@ -109,6 +109,8 @@ src/ZeroBar.App/Widgets/Flyouts/FlatSlider.cs — slider plano propio (F2): pist
 src/ZeroBar.App/Widgets/Flyouts/VolumePanel.cs — panel del volumen (F2): silencio + slider + nivel, lista de salidas (clic = predeterminada), pie al mezclador
 src/ZeroBar.App/Widgets/Flyouts/WifiPanel.cs — panel de Wi-Fi (F3): interruptor del radio, tarjeta de la conexión actual, redes cercanas (fila que se expande con contraseña; Esc y foco resueltos adentro), estados sin permiso/sin adaptador/radio apagado, pie a Configuración
 src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3): píldora 40×20, acento al encender, Clicked sin cambiar IsOn
+src/ZeroBar.App/Widgets/Flyouts/ThinScrollViewer.cs — lista con barra de desplazamiento fina propia superpuesta (pulgar 4 px, hover, arrastre, rueda de 3 filas animada); la usan Wi-Fi y Volumen
+src/ZeroBar.App/Widgets/Flyouts/FlatCheckBox.cs — casilla plana propia (caja 18×18, acento al marcar, Pop del check, Toggled solo por el usuario); "Conectar automáticamente" del panel de Wi-Fi
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
 src/ZeroBar.App/Widgets/TrayView.cs — widget de bandeja (T8): TrayView (chevron, íconos de la barra, desplegable con popup, resolución del soltado), ITrayDragOwner y TrayCellView (reenvío de clics y hover a la app dueña, arrastre con fantasma)
 src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde)

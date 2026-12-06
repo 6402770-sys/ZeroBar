@@ -141,7 +141,7 @@ public sealed class WifiService : IDisposable
     /// Conecta a <paramref name="ssid"/> (la de mejor señal del último reporte). Sin contraseña sirve para redes abiertas y para
     /// perfiles ya guardados; con contraseña, para una red nueva. Nunca lanza.
     /// </summary>
-    public async Task<WifiConnectResult> ConnectAsync(string ssid, string? password)
+    public async Task<WifiConnectResult> ConnectAsync(string ssid, string? password, bool automatic)
     {
         WiFiAdapter? adapter = _adapter;
         if (_disposed || adapter is null) return WifiConnectResult.Failed;
@@ -160,11 +160,12 @@ public sealed class WifiService : IDisposable
             }
 
             bool withPassword = !string.IsNullOrEmpty(password);
+            WiFiReconnectionKind kind = automatic ? WiFiReconnectionKind.Automatic : WiFiReconnectionKind.Manual;
             WiFiConnectionResult result = withPassword
-                ? await adapter.ConnectAsync(target, WiFiReconnectionKind.Automatic, new PasswordCredential { Password = password })
-                : await adapter.ConnectAsync(target, WiFiReconnectionKind.Automatic);
+                ? await adapter.ConnectAsync(target, kind, new PasswordCredential { Password = password })
+                : await adapter.ConnectAsync(target, kind);
             WifiConnectResult mapped = Map(result.ConnectionStatus, withPassword);
-            Log.Info($"wifi: conectar a '{ssid}': {result.ConnectionStatus} ({mapped})");
+            Log.Info($"wifi: conectar a '{ssid}' (automático: {automatic}): {result.ConnectionStatus} ({mapped})");
             return mapped;
         }
         catch (Exception ex)

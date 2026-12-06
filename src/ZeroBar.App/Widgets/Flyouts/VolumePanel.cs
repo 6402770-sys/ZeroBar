@@ -61,13 +61,7 @@ internal sealed class VolumePanel : FlyoutContent
         title.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Gray);
         title.Margin = new Thickness(0, 12, 0, 4);
         root.Children.Add(title);
-        root.Children.Add(new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MaxHeight = MaxVisibleRows * RowHeight,
-            Content = _list,
-        });
+        root.Children.Add(new ThinScrollViewer(RowHeight, MaxVisibleRows * RowHeight) { Content = _list });
 
         root.Children.Add(host.CreateFooter(L.T("Mezclador de volumen", "Volume mixer"), ShellLauncher.VolumeMixerUri));
         ApplySnapshot(_audio.Current);

@@ -49,6 +49,10 @@ public static class WifiText
         ? Pick(lang, "Conectado, con Internet", "Connected, internet")
         : Pick(lang, "Conectado, sin Internet", "Connected, no internet");
 
+    public static string Connect(Lang lang) => Pick(lang, "Conectar", "Connect");
+
+    public static string ConnectAutomatically(Lang lang) => Pick(lang, "Conectar automáticamente", "Connect automatically");
+
     public static string Connecting(Lang lang) => Pick(lang, "Conectando…", "Connecting…");
 
     public static string Searching(Lang lang) => Pick(lang, "Buscando…", "Searching…");
