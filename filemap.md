@@ -35,7 +35,7 @@ src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mic
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes por contenido), compresión de tasks (FitTasks)
 src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums
 src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)
-src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit)
+src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit, get-start-anchor y su respuesta anchor/none)
 src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
 src/ZeroBar.Core/Shell/LaunchMode.cs — parseo de argumentos (barra, --restore-taskbar [--deep], --watchdog, --watchdog-launch, --quit)
 src/ZeroBar.Core/Shell/TaskbarStateFile.cs — estado original de la barra nativa en disco (escribe si no existe, borra tras restaurar)
@@ -132,7 +132,7 @@ src/ZeroBar.App/Widgets/Flyouts/ThinScrollViewer.cs — lista con barra de despl
 src/ZeroBar.App/Widgets/Flyouts/FlatCheckBox.cs — casilla plana propia (caja 18×18, acento al marcar, Pop del check, Toggled solo por el usuario); "Conectar automáticamente" del panel de Wi-Fi
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
 src/ZeroBar.App/Widgets/TrayView.cs — widget de bandeja (T8): TrayView (chevron, íconos de la barra, desplegable con popup, resolución del soltado), ITrayDragOwner y TrayCellView (reenvío de clics y hover a la app dueña, arrastre con fantasma)
-src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde)
+src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde); publica su anclaje en StartAnchorCache tras cada render
 src/ZeroBar.App/Tasks/TasksModel.cs — estado del widget de tareas: fijadas (settings o Windows), resolución e íconos con generación, ventanas abiertas, botones y acciones
 src/ZeroBar.App/Tray/TrayModel.cs — estado del widget de bandeja: íconos de NotificationArea sin ocultos ni volumen/red/energía, repartidos barra/desplegable (arrastre en settings.json + registro de Windows), por eventos y agrupado
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
@@ -156,7 +156,8 @@ src/ZeroBar.App/Settings/Pages/WidgetsPage.xaml(.cs) — Widgets (T11c): tres co
 src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo, nombre, × al hover, borde de acento si está elegida)
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
 src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
-src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control
+src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control (dúplex; responde get-start-anchor desde StartAnchorCache)
+src/ZeroBar.App/Shell/StartAnchorCache.cs — último anclaje del Inicio publicado por el botón Zero (referencia inmutable, sin locks; lo lee el hilo del pipe)
 src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (toggle-at, 300 ms, fuera del hilo de UI; si está instalado y cerrado lo lanza con --background según el ajuste; fallback al Inicio nativo)
 src/ZeroBar.App/Shell/StartupSync.cs — sincroniza el valor Run "ZeroBar" con LaunchAtStartup (Debug no toca el registro)
 src/ZeroBar.App/Assets/zerostart.ico — ícono del botón Zero (copia de ZeroStart, Resource)

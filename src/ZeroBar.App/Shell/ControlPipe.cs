@@ -8,8 +8,8 @@ using ZeroBar.Platform.Shell;
 namespace ZeroBar.App.Shell;
 
 /// <summary>
-/// Pipe <see cref="PipeProtocol.ControlPipe"/> (SPEC §Pipes): una línea por conexión. Servidor asíncrono sin polling (espera con
-/// await) y cliente con timeout de conexión. Sin tipos de WPF: lo usan también los modos de rescate antes de cargar WPF.
+/// Pipe <see cref="PipeProtocol.ControlPipe"/> (SPEC §Pipes): una línea por conexión (<c>get-start-anchor</c> además recibe una línea de
+/// respuesta). Servidor asíncrono sin polling (espera con await) y cliente con timeout de conexión. Sin tipos de WPF: lo usan también los modos de rescate antes de cargar WPF.
 /// </summary>
 public static class ControlPipe
 {
@@ -42,18 +42,27 @@ public static class ControlPipe
         {
             try
             {
-                await using var server = new NamedPipeServerStream(PipeProtocol.ControlPipe, PipeDirection.In, 1,
+                // InOut: get-start-anchor se contesta por la misma conexión. Los clientes de solo escritura (TrySend, --quit) conectan igual.
+                await using var server = new NamedPipeServerStream(PipeProtocol.ControlPipe, PipeDirection.InOut, 1,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
 
-                // Un cliente que conecta y no escribe no puede dejar el servidor colgado.
+                // Un cliente que conecta y no escribe (o no lee la respuesta) no puede dejar el servidor colgado.
                 using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 read.CancelAfter(ReadTimeout);
                 using var reader = new StreamReader(server);
                 string? line = await reader.ReadLineAsync(read.Token).ConfigureAwait(false);
 
-                if (PipeProtocol.TryParse(line, out PipeCommand? command) && command is not null) onCommand(command);
-                else Log.Warn($"pipe {PipeProtocol.ControlPipe}: comando no reconocido: {line}");
+                if (!PipeProtocol.TryParse(line, out PipeCommand? command) || command is null)
+                    Log.Warn($"pipe {PipeProtocol.ControlPipe}: comando no reconocido: {line}");
+                else if (command is GetStartAnchorCommand)
+                {
+                    // Desde el caché, sin tocar el hilo de UI. Respuesta de una línea y se cierra la conexión.
+                    using var writer = new StreamWriter(server) { AutoFlush = false };
+                    await writer.WriteLineAsync(PipeProtocol.FormatStartAnchorReply(StartAnchorCache.Current).AsMemory(), read.Token).ConfigureAwait(false);
+                    await writer.FlushAsync(read.Token).ConfigureAwait(false);
+                }
+                else onCommand(command);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (OperationCanceledException) { /* el cliente no mandó nada a tiempo */ }

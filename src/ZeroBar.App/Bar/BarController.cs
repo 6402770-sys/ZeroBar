@@ -201,6 +201,7 @@ public sealed class BarController
         }
         foreach (var change in changes) ApplyChange(change, paint, scale, duration, token, composition);
         PlaceContent(layout, scale);
+        SyncStartAnchor();
 
         // Auto-ocultar: la composición vigente arranca en la posición actual; después, modo, borde y zona nuevos (puede deslizar).
         _autoHide.SetComposition(_backdrop?.Compositor);
@@ -262,6 +263,17 @@ public sealed class BarController
     {
         foreach (var panel in _panels.Values)
             foreach (TrayView view in panel.Children.OfType<TrayView>()) view.Sync();
+    }
+
+    /// <summary>
+    /// Los widgets ya están en su slot: el botón Zero vuelve a publicar su anclaje (<see cref="StartAnchorCache"/>) para que ZeroStart
+    /// se abra en el mismo lugar con la tecla Windows. Es lo único que mueve el botón en pantalla (ranuras, borde, DPI y monitor pasan
+    /// siempre por un render), y cada render ya es una tanda; la animación de las superficies no lo mueve.
+    /// </summary>
+    private void SyncStartAnchor()
+    {
+        foreach (var panel in _panels.Values)
+            foreach (StartView view in panel.Children.OfType<StartView>()) view.RefreshAnchor();
     }
 
     /// <summary>

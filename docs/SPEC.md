@@ -77,7 +77,14 @@ La barra nativa **siempre** vuelve si ZeroBar deja de correr:
 - Si alguien minimiza la barra (`SC_MINIMIZE`, "minimizar todo"), se bloquea o se restaura en el acto.
 
 ### Pipes
-- `ZeroBar.Control` (servidor en ZeroBar, una línea por comando): `show-settings`, `reload-theme`, `quit`.
+- `ZeroBar.Control` (servidor en ZeroBar, una línea por comando): `show-settings`, `reload-theme`, `quit`, y
+  `get-start-anchor` (pedido/respuesta, el único con respuesta). El pipe es dúplex: los clientes de solo escritura
+  siguen funcionando. ZeroStart lo usa para abrirse en el mismo lugar que con el botón Zero cuando lo abre la tecla
+  Windows, el atajo alternativo o el pipe `show`: escribe `get-start-anchor` y ZeroBar responde una línea,
+  `anchor <edge> <x> <y>` (mismo formato y mismo punto que `toggle-at`) o `none` si la barra no tiene botón Zero (o
+  todavía no se midió). La respuesta sale de un caché que el botón Zero actualiza tras cada render de la barra y
+  vacía al descargarse (no pasa por el hilo de UI ni hay timers). ZeroStart espera como máximo ~50 ms; ante cualquier
+  error, timeout o `none` abre sin anclaje como siempre.
 - `ZeroStart.Show` (existe en ZeroStart, se extiende en T12): se agrega `toggle-at <edge> <x> <y>` (edge =
   `bottom|top`, x/y = punto de anclaje en píxeles físicos: centro del botón y borde de la barra). ZeroStart abre su
   ventana pegada a ese punto (12 px de separación, del lado opuesto al borde). Si el pipe no responde en 300 ms,

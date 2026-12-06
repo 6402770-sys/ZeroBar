@@ -3,9 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Theming;
 using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 
@@ -20,7 +22,7 @@ internal sealed class StartView : WidgetView
     private static readonly ZeroStartClient Client = new(action => Application.Current.Dispatcher.BeginInvoke(action));
 
     private readonly Border _cell;
-    private bool _pressed;
+    private bool _pressed, _refreshQueued;
 
     public StartView(WidgetInstance instance, WidgetContext context) : base(instance, context)
     {
@@ -34,7 +36,12 @@ internal sealed class StartView : WidgetView
             IsHitTestVisible = false,
         };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-        Loaded += (_, _) => icon.Source ??= TryLoadIcon((int)Math.Ceiling(24 * VisualTreeHelper.GetDpi(this).DpiScaleX));
+        Loaded += (_, _) =>
+        {
+            icon.Source ??= TryLoadIcon((int)Math.Ceiling(24 * VisualTreeHelper.GetDpi(this).DpiScaleX));
+            RefreshAnchor();
+        };
+        Unloaded += (_, _) => StartAnchorCache.Clear(this); // sacaron el widget: ZeroStart ya no tiene dónde anclarse
 
         _cell = new Border
         {
@@ -71,6 +78,13 @@ internal sealed class StartView : WidgetView
         e.Handled = true;
         if (!inside || PresentationSource.FromVisual(_cell) is null) return;
 
+        StartAnchorReply anchor = ComputeAnchor();
+        Client.Toggle(anchor.Edge, anchor.X, anchor.Y, Context.Services.WhenZeroStartClosed());
+    }
+
+    /// <summary>El punto de anclaje según dónde está el botón ahora (requiere la vista en un <see cref="PresentationSource"/>).</summary>
+    private StartAnchorReply ComputeAnchor()
+    {
         Point topLeft = _cell.PointToScreen(new Point(0, 0));
         DpiScale dpi = VisualTreeHelper.GetDpi(_cell);
         var rect = new PixelRect(
@@ -78,7 +92,25 @@ internal sealed class StartView : WidgetView
             (int)Math.Round(_cell.ActualWidth * dpi.DpiScaleX), (int)Math.Round(_cell.ActualHeight * dpi.DpiScaleY));
         BarEdge edge = Context.Services.Edge();
         (int x, int y) = StartAnchor.Compute(rect, edge, Context.BarHeight, dpi.DpiScaleX);
-        Client.Toggle(edge, x, y, Context.Services.WhenZeroStartClosed());
+        return new StartAnchorReply(edge, x, y);
+    }
+
+    /// <summary>
+    /// La posición del botón en pantalla pudo cambiar (la barra se acaba de dibujar: <see cref="ZeroBar.App.Bar.BarController"/> lo llama al final de
+    /// cada render): vuelve a publicar el anclaje en <see cref="StartAnchorCache"/> cuando el layout ya se aplicó. Sin timer: va atado a
+    /// los renders de la barra, que ya se juntan en una sola tanda, y varios pedidos seguidos hacen una sola medición.
+    /// </summary>
+    internal void RefreshAnchor()
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        // Loaded está por debajo de Render: corre cuando el layout pendiente (los Canvas.SetLeft del render) ya se organizó.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            _refreshQueued = false;
+            if (!IsLoaded || PresentationSource.FromVisual(_cell) is null) return;
+            StartAnchorCache.Set(this, ComputeAnchor());
+        }));
     }
 
     private static ImageSource? TryLoadIcon(int size)
