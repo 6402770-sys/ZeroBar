@@ -82,6 +82,36 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   dispositivo predeterminado, ráfagas de la rueda, glifos, resincronización del reloj (hora, suspensión, formato regional), batería en laptop.
 
 ## Próximo paso
+
+### Plan para la próxima sesión (escrito 2026-12-06 al cerrar; T1-T12 hechas, quedan T13 y T14)
+Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
+1. **T13a onboarding** (medium): diálogo la primera vez (FluentWindow chico o `ContentDialog`, estilo de `App/Settings/`): explica
+   que ZeroBar reemplaza la barra de Windows y cómo volver (clic derecho en la barra → "Restaurar la barra de Windows";
+   `ZeroBar.exe --restore-taskbar`; si todo falla, reiniciar el Explorador). Botones "Entendido" y "Abrir Configuración". Bandera
+   nueva en `GeneralSettings` (p. ej. `OnboardingShown`), con test de lectura/compatibilidad. Mirar `..\ZeroStart\src\ZeroStart.App\
+   Onboarding\` para copiar (con `// Origen`). Se muestra tras el primer render, no bloquea la toma de control. Diseño: describirlo en
+   el chat y pedir OK antes de delegar (es UI nueva).
+2. **T13b README** (light): `README.md` es/en con la estructura del de ZeroStart: qué es, capturas (pedírselas al usuario o
+   dejar lugar), instalar, rescate (`--restore-taskbar`, Explorador), configuración, compilar, licencia y aviso de ManagedShell
+   (Apache-2.0; también en Acerca de si no está).
+3. **T13c métricas** (orquestador + light): `dotnet publish src/ZeroBar.App -c Release` (ReadyToRun, como ZeroStart) a una carpeta
+   del repo ignorada (`artifacts/`); **el usuario lanza el exe publicado desde SU terminal** (las herramientas de Claude ven un
+   `%LOCALAPPDATA%` virtualizado: ver la nota de T10 abajo); medir desde las herramientas con `Get-Process`/contadores sobre su
+   PID: CPU en reposo 60 s (objetivo ~0 %), con CPU/RAM visible (≤ 0,2 %), working set y private bytes tras 30 s sin interacción
+   (≤ 60 / 90 MB), arranque hasta barra visible (timestamps del log real: pedirle al usuario `Get-Content … -Tail`). Anotar
+   resultados en PLAN §Decisiones (T13) y corregir lo que no cumpla (p. ej. trim del working set a los 30 s, SPEC §Presupuesto).
+4. **T14a comportamiento del botón Zero** (medium): pedido del usuario del 2026-12-05 (PLAN §T14): ajuste nuevo en `GeneralSettings`
+   (si ZeroStart está instalado pero cerrado: arrancarlo y abrirlo, o abrir el Inicio de Windows), implementado en
+   `App/Shell/ZeroStartClient` (lanzar `%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe` y reenviar `toggle-at` cuando el pipe
+   aparezca) y expuesto en Configuración → General.
+5. **T14b instalador** (light): copiar `..\ZeroStart\installer\` (Inno Setup por usuario): instala en
+   `%LOCALAPPDATA%\Programs\ZeroBar`, al desinstalar `--quit` + `--restore-taskbar`, página del instalador para el ajuste de T14a,
+   zip portable y `.sha256` como ZeroStart. No publicar release sin pedido explícito del usuario.
+
+Pendientes conocidos (no bloquean): detectar antes el reinicio del Explorador (PLAN §Decisiones T4); DPI ≠ 100 % y multi-monitor
+sin verificar en ninguna tarea; `Normalize`/`CanAdd` aceptan el mismo widget no repetible en dos zonas si se edita
+`settings.json` a mano (decidir si se fuerza uno por barra); en la página Widgets algunos glifos elegidos de memoria (el usuario
+no reportó problemas).
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
 - **T11 Configuración hecha y probada por el usuario ("todo anda de maravilla")** (2026-12-06; detalle aprobado en SPEC §Diseño → Configuración,
