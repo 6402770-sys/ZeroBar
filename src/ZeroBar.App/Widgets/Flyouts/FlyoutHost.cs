@@ -34,6 +34,12 @@ internal abstract class FlyoutContent
 /// la barra (<see cref="WidgetServices.HoldBar"/>, una vez por apertura) y se cierra con Esc o al perder el foco
 /// (<see cref="PopupDismiss"/>); si la celda se descarga, se cierra y suelta la retención. Un clic en la celda con el panel abierto lo
 /// cierra: la guarda de 250 ms evita que el soltar del mismo clic lo vuelva a abrir.
+/// <para>
+/// Movimiento (<see cref="PopupMotion"/>): aparece con fundido y 12 px desde el lado de la barra; cuando lo cierra nuestro código
+/// (<see cref="Close"/>: toggle, Esc, foco perdido, pie) se va con fundido y 8 px hacia la barra y recién entonces cierra el popup
+/// (<c>HoldBar(false)</c> y <see cref="FlyoutContent.OnClosed"/> van con el cierre real). El cierre propio de WPF por
+/// <c>StaysOpen = false</c> (clic en la barra) es instantáneo. Abrir durante el cierre lo cancela sin parpadeo.
+/// </para>
 /// </summary>
 internal sealed class FlyoutHost
 {
@@ -47,6 +53,7 @@ internal sealed class FlyoutHost
     private readonly FlyoutContent _content;
     private Popup? _popup;
     private Border? _frame;
+    private PopupMotion? _motion;
     private bool _built, _held;
     private long _closedAt = long.MinValue / 2;
 
@@ -55,15 +62,16 @@ internal sealed class FlyoutHost
         _context = context;
         _target = target;
         _content = content;
-        target.Unloaded += (_, _) => Close();
+        target.Unloaded += (_, _) => CloseNow();
     }
 
+    /// <summary>Abierto, también mientras se cierra con animación.</summary>
     public bool IsOpen => _popup is { IsOpen: true };
 
     /// <summary>Clic en la celda: abre el panel o, si está abierto, lo cierra.</summary>
     public void Toggle()
     {
-        if (IsOpen)
+        if (IsOpen && _motion is not { Hiding: true })
         {
             Close();
             return;
@@ -74,23 +82,45 @@ internal sealed class FlyoutHost
 
     public void Open()
     {
-        if (IsOpen) return;
+        if (_popup is { IsOpen: true })
+        {
+            _motion?.CancelHide(); // se pidió abrir mientras se cerraba: sigue abierto
+            return;
+        }
         EnsurePopup();
         _content.OnOpening();
         Popup popup = _popup!;
         bool above = _context.Services.Edge() == BarEdge.Bottom;
         popup.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
-        popup.VerticalOffset = above ? -Gap : Gap;
+        // El marco lleva PopupMotion.Slack de margen transparente hacia la barra (lugar del desplazamiento): se descuenta del hueco.
+        popup.VerticalOffset = above ? PopupMotion.Slack - Gap : Gap - PopupMotion.Slack;
         popup.HorizontalOffset = _target.ActualWidth - Width; // borde derecho del panel = borde derecho de la celda
         // Sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera (la barra es WS_EX_NOACTIVATE).
         _context.Services.BringBarToForeground();
+        _motion!.Show(above);
         popup.IsOpen = true;
     }
 
+    /// <summary>Cierra el panel con animación (sin ella, al instante). Si ya se está cerrando no hace nada.</summary>
     public void Close()
     {
+        if (_popup is not { IsOpen: true })
+        {
+            SetHeld(false); // por si la vista se descargó sin que el Popup llegue a avisar
+            return;
+        }
+        if (_motion is { Hiding: true }) return;
+        _closedAt = Environment.TickCount64; // la guarda de 250 ms corre desde que empieza el cierre
+        Popup popup = _popup;
+        if (_motion is null || !_motion.BeginHide(() => popup.IsOpen = false)) popup.IsOpen = false;
+    }
+
+    // La celda se descargó: no hay a dónde animar.
+    private void CloseNow()
+    {
+        _motion?.Reset();
         if (_popup is { IsOpen: true }) _popup.IsOpen = false;
-        SetHeld(false); // por si la vista se descargó sin que el Popup llegue a avisar
+        SetHeld(false);
     }
 
     private void EnsurePopup()
@@ -123,10 +153,12 @@ internal sealed class FlyoutHost
             Child = frame,
         };
         _frame = frame;
-        PopupDismiss.Attach(_popup, frame, _content.OnEscape);
+        var motion = _motion = new PopupMotion(frame);
+        PopupDismiss.Attach(_popup, frame, _content.OnEscape, Close); // Esc y foco perdido cierran con animación
         _popup.Opened += (_, _) => SetHeld(true);
         _popup.Closed += (_, _) =>
         {
+            motion.Reset(); // sin animaciones vivas ni cierre pendiente (si WPF lo cerró en medio de una animación)
             _closedAt = Environment.TickCount64;
             SetHeld(false);
             _content.OnClosed();
@@ -161,7 +193,7 @@ internal sealed class FlyoutHost
         grid.Children.Add(label);
         grid.Children.Add(chevron);
 
-        Border row = Cells.Cell(double.NaN, 32, grid);
+        Border row = Cells.Cell(double.NaN, 32, grid, PressStyle.Row);
         row.VerticalAlignment = VerticalAlignment.Top;
         row.Cursor = Cursors.Hand;
         bool pressed = false;
@@ -223,13 +255,13 @@ internal sealed class FlyoutHost
             label.Foreground = AccentContrastBrush();
             button.SetResourceReference(Border.BackgroundProperty, BarResources.Accent);
             button.SetResourceReference(Border.BorderBrushProperty, BarResources.Accent);
-            button.MouseEnter += (_, _) => button.Opacity = 0.9;
-            button.MouseLeave += (_, _) => button.Opacity = 1;
+            // El relleno es el acento: no cambia de fondo; encima 0,9, apretado 0,8 y el texto atenuado como una fila.
+            PressVisual press = Motion.AttachPress(button, PressStyle.Row, paintBackground: false);
+            press.Changed += () => button.Opacity = press.IsPressed ? 0.8 : press.IsOver ? 0.9 : 1;
         }
         else
         {
-            button.MouseEnter += (_, _) => button.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
-            button.MouseLeave += (_, _) => button.Background = Brushes.Transparent;
+            Motion.AttachPress(button, PressStyle.Row);
         }
         bool pressed = false;
         button.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };

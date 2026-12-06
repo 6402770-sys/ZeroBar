@@ -10,20 +10,24 @@ namespace ZeroBar.App.Widgets.Flyouts;
 
 /// <summary>
 /// Slider plano 0-100 del panel de volumen (sin plantilla del Slider de WPF): pista de 4 px (gris al 50 %), parte llena en el acento y
-/// pulgar de 18 px (fondo y borde del panel) con un punto de acento de 10 px (12 px con el mouse encima o arrastrando). Clic en la pista
+/// pulgar de 18 px (fondo y borde del panel) con un punto de acento de 10 px (12 con el mouse encima, 8 apretado o arrastrando; es una escala
+/// animada de 100 ms sobre el punto, no un cambio de ancho). Clic en la pista
 /// salta ahí; arrastre con captura del mouse; rueda ±<see cref="VolumeText.WheelStep"/> por muesca; teclado con flechas, RePág/AvPág,
 /// Inicio y Fin. <see cref="ValueChanged"/> solo salta por acción del usuario; asignar <see cref="Value"/> no lo dispara. Sin habilitar
 /// se ve al 40 % y no responde. El cálculo valor↔posición es <see cref="SliderMath"/>.
 /// </summary>
 internal sealed class FlatSlider : Grid
 {
-    private const double TrackHeight = 4, ThumbSize = 18, DotSize = 10, DotHoverSize = 12, HitHeight = 28;
+    private const double TrackHeight = 4, ThumbSize = 18, DotSize = 10, DotHoverSize = 12, DotPressedSize = 8, HitHeight = 28;
+    private const int DotMs = 100;
 
     private readonly Border _fill;
     private readonly Ellipse _dot;
+    private readonly ScaleTransform _dotScale = new(1, 1);
     private readonly Canvas _canvas = new();
     private readonly Grid _thumb;
     private int _value, _wheel;
+    private double _dotTarget = 1;
     private bool _dragging;
 
     public FlatSlider()
@@ -48,6 +52,8 @@ internal sealed class FlatSlider : Grid
         _dot = Cells.Dot(DotSize, BarResources.Accent);
         _dot.HorizontalAlignment = HorizontalAlignment.Center;
         _dot.VerticalAlignment = VerticalAlignment.Center;
+        _dot.RenderTransformOrigin = new Point(0.5, 0.5);
+        _dot.RenderTransform = _dotScale;
         _thumb = new Grid { Width = ThumbSize, Height = ThumbSize, IsHitTestVisible = false };
         _thumb.Children.Add(disc);
         _thumb.Children.Add(_dot);
@@ -97,10 +103,12 @@ internal sealed class FlatSlider : Grid
 
     private void UpdateDot()
     {
-        double size = _dragging || IsMouseOver ? DotHoverSize : DotSize;
-        if (_dot.Width == size) return;
-        _dot.Width = size;
-        _dot.Height = size;
+        double size = _dragging ? DotPressedSize : IsMouseOver ? DotHoverSize : DotSize;
+        double scale = size / DotSize;
+        if (scale == _dotTarget) return;
+        _dotTarget = scale;
+        Motion.Animate(_dotScale, ScaleTransform.ScaleXProperty, scale, DotMs, Motion.EaseOut);
+        Motion.Animate(_dotScale, ScaleTransform.ScaleYProperty, scale, DotMs, Motion.EaseOut);
     }
 
     // ---- Cambio por el usuario ----

@@ -100,8 +100,9 @@ src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan
 src/ZeroBar.App/Widgets/ClickableCellView.cs — base de los widgets de estado (T9): celda con hover, tooltip y clic izquierdo (el derecho sube a la barra)
 src/ZeroBar.App/Widgets/GlyphStatusViews.cs — VolumeView (rueda ±2, clic = panel de volumen), NetworkView (relee al pasar el mouse; clic = panel de Wi-Fi) y BatteryView (colapsa sin batería): glifo de 16 px cambiado en el lugar, suscritos al vigilante entre Loaded y Unloaded
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
-src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover, cajas grises, textos, glifos)
-src/ZeroBar.App/Widgets/PopupDismiss.cs — cierre de los popups de los widgets: foco al abrir, Esc (con gancho opcional onEscape para que el contenido lo atienda primero) y pérdida de foco (clic en otra app) lo cierran
+src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
+src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
+src/ZeroBar.App/Widgets/PopupDismiss.cs — cierre de los popups de los widgets: foco al abrir, Esc (con gancho opcional onEscape para que el contenido lo atienda primero) y pérdida de foco (clic en otra app) lo cierran (con gancho opcional close para cerrar animado)
 src/ZeroBar.App/Widgets/Flyouts/FlyoutHost.cs — base de los paneles flotantes (F1): Popup anclado a la celda, arriba/abajo según el borde, HoldBar, toggle con guarda de 250 ms, pie y botón-glifo compartidos; FlyoutContent es el contrato del contenido
 src/ZeroBar.App/Widgets/Flyouts/ClockPanel.cs — panel del reloj (F1): hora, fecha larga, calendario de 6 semanas con rueda y flechas, pie al Centro de notificaciones
 src/ZeroBar.App/Widgets/Flyouts/FlatSlider.cs — slider plano propio (F2): pista 4 px, pulgar 18 px, clic/arrastre con captura/rueda/teclado; ValueChanged solo por el usuario

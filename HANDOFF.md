@@ -84,7 +84,14 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
-- **Retomar acá: paneles propios (flyouts) hechos, SIN commit ni prueba en vivo** (2026-12-06; decisión del usuario: reemplazan
+- **Animaciones y feedback de clic: hecho y probado por el usuario** (2026-12-06, pedido del usuario tras probar los paneles: "que se sienta
+  clickable"). `Widgets/Motion.cs` (`Motion` = duraciones/curvas y gate `Animations` = ajuste de la barra + "Efectos de animación" de
+  Windows; `PressVisual` = hover/apretado, ícono a escala 0,88 y opacidad 0,8, filas a opacidad 0,7, fondo `BarResources.Pressed` =
+  texto al 5 %; `PopupMotion` = paneles con fundido + 12 px al abrir (200 ms) y 8 px al cerrar (120 ms), margen transparente de 12 px
+  compensado en el offset). Cierre animado por `PopupDismiss.Attach(..., close)`. Interruptor, slider, calendario, fila de contraseña y
+  check de salida animados. Tareas/bandeja: el apretado es solo visual, se suprime al empezar a arrastrar. 562 tests, Release sin
+  warnings. Commit "Animaciones y feedback de clic".
+- T9 + paneles commiteados (0011e3b, probados por el usuario). Resumen de los paneles (2026-12-06; decisión del usuario: reemplazan
   `ms-actioncenter:` y Configuración rápida; diseño aprobado en el chat). Base `Widgets/Flyouts/FlyoutHost` (popup de 300 px con el
   marco de la barra, toggle con guarda de 250 ms, HoldBar, `PopupDismiss` con `onEscape`, pie y botones compartidos). **Reloj** =
   `ClockPanel` (hora, fecha larga, calendario 7×6 de `Core/Status/CalendarMonth`, flechas y rueda, pie a `ms-actioncenter:`).
@@ -93,9 +100,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   `ToggleSwitch` + `Platform/Status/WifiService` (WinRT WiFi/Radios: radio, un escaneo por apertura, conectar con contraseña en el
   panel, desconectar; empresariales a Configuración; sin acceso a la ubicación muestra un aviso con link a `ms-settings:privacy-location`).
   La batería sigue abriendo Configuración rápida (sin panel propio). Probado sin la app: `SetDefaultEndpoint` al mismo dispositivo
-  (HRESULT 0); WiFi acceso Allowed, 1 adaptador, 3 redes. Release sin warnings, 562 tests. **Falta**: prueba en vivo con clics del
-  usuario (reloj, volumen, Wi-Fi; foco del slider y de la contraseña dentro del popup, Esc, clic afuera) y, si sale bien, un solo
-  commit "T9: …" con T9 + paneles.
+  (HRESULT 0); WiFi acceso Allowed, 1 adaptador, 3 redes. Release sin warnings, 562 tests.
 - Después, T10 (multimedia y CPU/RAM, medium). Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.

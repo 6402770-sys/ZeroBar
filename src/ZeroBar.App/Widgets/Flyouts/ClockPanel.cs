@@ -18,12 +18,14 @@ namespace ZeroBar.App.Widgets.Flyouts;
 /// </summary>
 internal sealed class ClockPanel : FlyoutContent
 {
-    private const double TodaySize = 32;
+    private const double TodaySize = 32, MonthShift = 12;
+    private const int MonthMs = 160;
     private static readonly FontFamily DisplayFont = new("Segoe UI Variable Display, Segoe UI");
 
     private readonly TextBlock _time = Cells.Label("", 32), _date = Cells.Label("", 13), _title = Cells.Label("", 13);
     private readonly TextBlock[] _numbers = new TextBlock[CalendarMonth.Cells];
     private readonly Ellipse[] _discs = new Ellipse[CalendarMonth.Cells];
+    private System.Windows.Controls.Primitives.UniformGrid? _calendar;
     private int _year, _month, _wheel;
 
     public override UIElement Build(FlyoutHost host)
@@ -64,7 +66,7 @@ internal sealed class ClockPanel : FlyoutContent
 
         // Grilla 7×6 de celdas cuadradas.
         double side = FlyoutHost.ContentWidth / CalendarMonth.Days;
-        var grid = new System.Windows.Controls.Primitives.UniformGrid
+        var grid = _calendar = new System.Windows.Controls.Primitives.UniformGrid
         {
             Columns = CalendarMonth.Days,
             Rows = CalendarMonth.Weeks,
@@ -139,6 +141,10 @@ internal sealed class ClockPanel : FlyoutContent
     {
         (_year, _month) = CalendarMonth.AddMonths(_year, _month, months);
         RenderMonth(CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now));
+        // El título y la grilla entran con fundido y 12 px: el mes siguiente desde abajo, el anterior desde arriba (160 ms).
+        double fromY = months > 0 ? MonthShift : -MonthShift;
+        Motion.Enter(_title, fromY, MonthMs);
+        if (_calendar is not null) Motion.Enter(_calendar, fromY, MonthMs);
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)

@@ -28,7 +28,7 @@ internal sealed class ClockView : ClickableCellView
 
     public ClockView(WidgetInstance instance, WidgetContext context) : this(instance, context, new StackPanel(), context.BarHeight >= 44) { }
 
-    private ClockView(WidgetInstance instance, WidgetContext context, StackPanel text, bool showDate) : base(instance, context, double.NaN, text)
+    private ClockView(WidgetInstance instance, WidgetContext context, StackPanel text, bool showDate) : base(instance, context, double.NaN, text, PressStyle.Row)
     {
         _text = text;
         _showDate = showDate;

@@ -38,6 +38,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
     private Popup? _popup;
     private WrapPanel? _popupPanel;
     private Border? _popupFrame;
+    private PopupMotion? _popupMotion;
     private bool _popupHeld, _dragHeld;
     private long _popupClosedAt;
 
@@ -152,8 +153,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
             UseLayoutRounding = true,
             Child = glyph,
         };
-        button.MouseEnter += (_, _) => button.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
-        button.MouseLeave += (_, _) => button.Background = Brushes.Transparent;
+        Motion.AttachPress(button, PressStyle.Icon);
         button.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -180,11 +180,15 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
 
         EnsurePopup();
         FillPopup();
-        _popup!.Placement = Context.Services.Edge() == BarEdge.Bottom ? PlacementMode.Top : PlacementMode.Bottom;
+        bool above = Context.Services.Edge() == BarEdge.Bottom;
+        _popup!.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
+        // El marco lleva PopupMotion.Slack de margen transparente hacia la barra (lugar del desplazamiento): se descuenta para que quede pegado como antes.
+        _popup.VerticalOffset = above ? PopupMotion.Slack : -PopupMotion.Slack;
         // Centrado sobre el chevron (WPF lo corre solo si se sale de la pantalla).
         _popup.HorizontalOffset = (TrayMetrics.Chevron - TrayMetrics.PopupWidth(_overflow.Count)) / 2;
         // Como el menú del área vacía: sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera.
         Context.Services.BringBarToForeground();
+        _popupMotion!.Show(above);
         _popup.IsOpen = true;
     }
 
@@ -207,6 +211,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         frame.SetResourceReference(TextElement.ForegroundProperty, BarResources.Text);
 
         _popupFrame = frame;
+        var motion = _popupMotion = new PopupMotion(frame); // aparición con fundido y desplazamiento; el cierre es instantáneo
         _popup = new Popup
         {
             StaysOpen = false,
@@ -218,6 +223,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         _popup.Opened += (_, _) => SetPopupHeld(true);
         _popup.Closed += (_, _) =>
         {
+            motion.Reset();
             _popupClosedAt = Environment.TickCount64;
             SetPopupHeld(false);
         };
@@ -356,6 +362,7 @@ internal sealed class TrayCellView : Border
     private bool _dragging;
     private Point _pressScreen; // píxeles físicos de pantalla
     private Popup? _ghost;
+    private readonly PressVisual _press;
 
     public TrayCellView(TrayItem item, WidgetContext context, ITrayDragOwner owner, bool inPopup, Action? afterClick)
     {
@@ -369,6 +376,7 @@ internal sealed class TrayCellView : Border
         Background = Brushes.Transparent; // no nulo: así recibe el mouse
         VerticalAlignment = VerticalAlignment.Center;
         UseLayoutRounding = true;
+        _press = new PressVisual(this, PressStyle.Icon, paintBackground: true, restHover: null);
 
         _icon = new Image
         {
@@ -381,7 +389,11 @@ internal sealed class TrayCellView : Border
         };
         RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
         Child = _icon;
-        Unloaded += (_, _) => FinishDrag();
+        Unloaded += (_, _) =>
+        {
+            FinishDrag();
+            _press.Reset();
+        };
     }
 
     /// <summary>Toma el ícono y el título vigentes del ícono de la bandeja.</summary>
@@ -400,7 +412,8 @@ internal sealed class TrayCellView : Border
     {
         base.OnMouseEnter(e);
         if (_dragging) return;
-        SetResourceReference(BackgroundProperty, BarResources.Hover);
+        _press.HoverEnabled = true;
+        _press.SetOver(true);
         UpdatePlacement();
         _item.MouseEnter();
     }
@@ -408,7 +421,7 @@ internal sealed class TrayCellView : Border
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        Background = Brushes.Transparent;
+        _press.Leave();
         if (!_dragging) _item.MouseLeave();
     }
 
@@ -420,6 +433,7 @@ internal sealed class TrayCellView : Border
             MoveGhost(ScreenPoint(e));
             return;
         }
+        if (_press.IsDown && IsMouseCaptured) _press.Track(e.GetPosition(this)); // con captura no hay Enter/Leave
         if (_leftPending && PassedDragThreshold(ScreenPoint(e)) && TrayModel.KeyOf(_item).Length > 0)
         {
             StartDrag(ScreenPoint(e));
@@ -438,6 +452,7 @@ internal sealed class TrayCellView : Border
         UpdatePlacement();
         if (e.ChangedButton == MouseButton.Left)
         {
+            _press.SetDown(true); // solo visual: el ícono se achica; el reenvío y el arrastre siguen su lógica
             // El clic izquierdo se reenvía al soltar: si el mouse se mueve antes, es un arrastre y la app no se entera.
             _leftPending = true;
             _pressScreen = ScreenPoint(e);
@@ -451,6 +466,7 @@ internal sealed class TrayCellView : Border
         base.OnMouseUp(e);
         if (!_down.Remove(e.ChangedButton)) return;
         e.Handled = true;
+        if (e.ChangedButton == MouseButton.Left) _press.SetDown(false);
 
         if (e.ChangedButton == MouseButton.Left && _dragging)
         {
@@ -479,6 +495,7 @@ internal sealed class TrayCellView : Border
         base.OnLostMouseCapture(e);
         _down.Clear();
         _leftPending = false;
+        _press.SetDown(false);
         FinishDrag(); // el arrastre se cancela si algo le quita el mouse (cierra el popup, se rehace la fila)
     }
 
@@ -503,7 +520,8 @@ internal sealed class TrayCellView : Border
         _leftPending = false;
         _item.MouseLeave(); // si la app abrió algo al pasar el mouse, que lo cierre
         Opacity = 0.4;
-        Background = Brushes.Transparent;
+        _press.Suppressed = true; // el ícono vuelve a escala 1 al instante y la celda no muestra hover mientras se arrastra
+        _press.HoverEnabled = false;
         ToolTipService.SetIsEnabled(this, false);
         _owner.DragStarted(this);
         OpenGhost();

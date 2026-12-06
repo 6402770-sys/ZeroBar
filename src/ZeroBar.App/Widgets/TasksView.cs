@@ -42,6 +42,7 @@ internal sealed class TasksView : WidgetView
     private TextBlock? _overflowGlyph;
     private Popup? _popup;
     private WrapPanel? _popupPanel;
+    private PopupMotion? _popupMotion;
     private bool _popupHeld;
     private long _popupClosedAt;
 
@@ -182,8 +183,7 @@ internal sealed class TasksView : WidgetView
             UseLayoutRounding = true,
             Child = glyph,
         };
-        button.MouseEnter += (_, _) => button.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
-        button.MouseLeave += (_, _) => button.Background = Brushes.Transparent;
+        Motion.AttachPress(button, PressStyle.Icon);
         button.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -209,9 +209,13 @@ internal sealed class TasksView : WidgetView
 
         EnsurePopup();
         FillPopup();
-        _popup!.Placement = Context.Services.Edge() == BarEdge.Bottom ? PlacementMode.Top : PlacementMode.Bottom;
+        bool above = Context.Services.Edge() == BarEdge.Bottom;
+        _popup!.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
+        // El marco lleva PopupMotion.Slack de margen transparente hacia la barra (lugar del desplazamiento): se descuenta para que quede pegado como antes.
+        _popup.VerticalOffset = above ? PopupMotion.Slack : -PopupMotion.Slack;
         // Como el menú del área vacía: sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera.
         Context.Services.BringBarToForeground();
+        _popupMotion!.Show(above);
         _popup.IsOpen = true;
     }
 
@@ -240,10 +244,12 @@ internal sealed class TasksView : WidgetView
             PlacementTarget = _overflowButton,
             Child = frame,
         };
+        var motion = _popupMotion = new PopupMotion(frame); // aparición con fundido y desplazamiento; el cierre es instantáneo
         PopupDismiss.Attach(_popup, frame);
         _popup.Opened += (_, _) => SetPopupHeld(true);
         _popup.Closed += (_, _) =>
         {
+            motion.Reset();
             _popupClosedAt = Environment.TickCount64;
             SetPopupHeld(false);
         };
@@ -306,7 +312,8 @@ internal sealed class TaskButtonView : Border
     private readonly TranslateTransform _drag = new();
 
     private TaskButton _button = null!;
-    private bool _pressed, _dragging, _middlePressed, _menuHeld, _hover;
+    private readonly PressVisual _press;
+    private bool _pressed, _dragging, _middlePressed, _menuHeld;
     private double _startX;
     private string? _stripeKey;
 
@@ -324,6 +331,8 @@ internal sealed class TaskButtonView : Border
         VerticalAlignment = VerticalAlignment.Center;
         UseLayoutRounding = true;
         RenderTransform = _drag;
+        // Hover y apretado (fondo + ícono achicado). La app activa mantiene el fondo de hover; apretado manda sobre ambos.
+        _press = new PressVisual(this, PressStyle.Icon, paintBackground: true, () => _button is { IsActive: true });
 
         _icon = new Image
         {
@@ -383,24 +392,18 @@ internal sealed class TaskButtonView : Border
         return brush;
     }
 
-    private void UpdateBackground()
-    {
-        if (_button is { IsActive: true } || _hover) SetResourceReference(BackgroundProperty, BarResources.Hover);
-        else Background = Brushes.Transparent;
-    }
+    private void UpdateBackground() => _press.Refresh();
 
     protected override void OnMouseEnter(MouseEventArgs e)
     {
         base.OnMouseEnter(e);
-        _hover = true;
-        UpdateBackground();
+        _press.SetOver(true);
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = false;
-        UpdateBackground();
+        _press.Leave();
     }
 
     // ---- Clics y arrastre ----
@@ -429,17 +432,20 @@ internal sealed class TaskButtonView : Border
         if (CanDrag && Parent is Panel row) _startX = e.GetPosition(row).X;
         CaptureMouse();
         e.Handled = true;
+        _press.SetDown(true); // solo visual: el ícono se achica; el arrastre y el clic siguen su lógica
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (_pressed && IsMouseCaptured && !_dragging) _press.Track(e.GetPosition(this)); // con captura no hay Enter/Leave
         if (!_pressed || !IsMouseCaptured || !CanDrag || Parent is not Panel row) return;
         double dx = e.GetPosition(row).X - _startX;
         if (!_dragging)
         {
             if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance) return;
             _dragging = true;
+            _press.Suppressed = true; // al empezar a arrastrar el ícono vuelve a escala 1 al instante
             Panel.SetZIndex(this, 1);
         }
         // Fijada: dentro de la zona de las fijadas. Abierta: de la fila entera hasta el último botón visible (no sobre el de desborde).
@@ -454,6 +460,7 @@ internal sealed class TaskButtonView : Border
         base.OnMouseLeftButtonUp(e);
         if (!_pressed) return;
         _pressed = false;
+        _press.SetDown(false);
         bool wasDragging = _dragging;
         int slotIndex = Parent is Panel row ? row.Children.IndexOf(this) : 0;
         int visibleOpen = Parent is Panel row2 ? VisibleCount(row2) - PinnedCount() : 0;
@@ -511,6 +518,7 @@ internal sealed class TaskButtonView : Border
     {
         base.OnLostMouseCapture(e);
         _pressed = false;
+        _press.SetDown(false);
         _middlePressed = false;
         CancelDrag();
     }

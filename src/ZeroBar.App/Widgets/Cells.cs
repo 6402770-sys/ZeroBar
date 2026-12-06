@@ -12,8 +12,11 @@ internal static class Cells
     public static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
     public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    /// <summary>Celda con relleno del color de texto al 8 % bajo el mouse (SPEC §Diseño), radio 6. Ancho NaN = el del contenido.</summary>
-    public static Border Cell(double width, double height, UIElement? content)
+    /// <summary>
+    /// Celda con relleno del color de texto al 8 % bajo el mouse (SPEC §Diseño) y al 5 % apretada, radio 6. Ancho NaN = el del contenido.
+    /// El contenido se achica al apretar (<see cref="PressStyle.Icon"/>) o solo se atenúa (<see cref="PressStyle.Row"/>, para filas anchas).
+    /// </summary>
+    public static Border Cell(double width, double height, UIElement? content, PressStyle press = PressStyle.Icon)
     {
         var cell = new Border
         {
@@ -25,8 +28,7 @@ internal static class Cells
             Child = content,
             UseLayoutRounding = true,
         };
-        cell.MouseEnter += (_, _) => cell.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
-        cell.MouseLeave += (_, _) => cell.Background = Brushes.Transparent;
+        Motion.AttachPress(cell, press);
         return cell;
     }
 

@@ -37,6 +37,7 @@ internal sealed class WifiPanel : FlyoutContent
 {
     private const double RowHeight = 40;
     private const int MaxVisibleRows = 6;
+    private const int FadeMs = 120;
     private const string ChevronGlyph = "";
 
     private static readonly Brush ErrorBrush = Frozen(Color.FromRgb(0xF2, 0x6B, 0x6B));
@@ -253,7 +254,7 @@ internal sealed class WifiPanel : FlyoutContent
         _toggle.IsEnabled = _wifi.CanControlRadio && !_radioBusy;
         if (!_radioBusy) _toggle.IsOn = _wifi.RadioOn == true;
         _toggle.Refresh();
-        _searching.Visibility = _scanning ? Visibility.Visible : Visibility.Hidden;
+        ShowSearching(_scanning);
     }
 
     /// <summary>Tarjeta de la conexión actual (nada si no hay). Se rearma solo si cambió la instantánea del vigilante.</summary>
@@ -328,7 +329,7 @@ internal sealed class WifiPanel : FlyoutContent
         bool radioOff = _wifi.Access == WifiAccess.Allowed && _wifi.RadioOn == false;
         bool special = _wifi.Access is WifiAccess.Denied or WifiAccess.NoAdapter || radioOff;
         _availableRow.Visibility = special ? Visibility.Collapsed : Visibility.Visible;
-        _searching.Visibility = _scanning ? Visibility.Visible : Visibility.Hidden;
+        ShowSearching(_scanning);
 
         Lang lang = L.Current;
         if (_wifi.Access == WifiAccess.Denied)
@@ -377,7 +378,7 @@ internal sealed class WifiPanel : FlyoutContent
         grid.Children.Add(Cells.Label(text, 13));
         grid.Children.Add(chevron);
 
-        Border row = Cells.Cell(double.NaN, 32, grid);
+        Border row = Cells.Cell(double.NaN, 32, grid, PressStyle.Row);
         row.VerticalAlignment = VerticalAlignment.Top;
         row.Cursor = Cursors.Hand;
         OnClick(row, () => OpenAndClose(uri));
@@ -431,7 +432,7 @@ internal sealed class WifiPanel : FlyoutContent
             Grid.SetColumn(padlock, 2);
             grid.Children.Add(padlock);
         }
-        Border headerCell = Cells.Cell(double.NaN, RowHeight, grid);
+        Border headerCell = Cells.Cell(double.NaN, RowHeight, grid, PressStyle.Row);
         headerCell.VerticalAlignment = VerticalAlignment.Top;
         headerCell.ToolTip = network.Ssid;
         headerCell.Cursor = Cursors.Hand;
@@ -613,12 +614,14 @@ internal sealed class WifiPanel : FlyoutContent
 
     private void Expand(NetworkRow row, bool passwordMode, string? message, bool showLink)
     {
+        bool entering = row.Expansion.Visibility != Visibility.Visible;
         row.Expansion.Visibility = Visibility.Visible;
         row.Password.Visibility = passwordMode ? Visibility.Visible : Visibility.Collapsed;
         row.Buttons.Visibility = passwordMode ? Visibility.Visible : Visibility.Collapsed;
         row.Message.Text = message ?? "";
         row.Message.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
         row.Link.Visibility = showLink ? Visibility.Visible : Visibility.Collapsed;
+        if (entering) Motion.Enter(row.Expansion, -6, 150); // el área nueva entra con fundido y 6 px desde arriba
         if (!passwordMode)
         {
             if (row.Password.IsKeyboardFocusWithin) _host?.FocusFrame();
@@ -656,10 +659,21 @@ internal sealed class WifiPanel : FlyoutContent
         if (_listDirty) RenderList();
     }
 
+    // "Conectando…" aparece con un fundido de 120 ms (solo al pasar de oculto a visible; cambiar el texto no lo repite).
     private static void SetSub(NetworkRow row, string? text)
     {
+        bool appearing = text is not null && row.Sub.Visibility != Visibility.Visible;
         row.Sub.Text = text ?? "";
         row.Sub.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (appearing) Motion.FadeIn(row.Sub, FadeMs);
+    }
+
+    // "Buscando…": oculto ocupa su lugar (Hidden); al aparecer entra con fundido de 120 ms.
+    private void ShowSearching(bool show)
+    {
+        bool appearing = show && _searching.Visibility != Visibility.Visible;
+        _searching.Visibility = show ? Visibility.Visible : Visibility.Hidden;
+        if (appearing) Motion.FadeIn(_searching, FadeMs);
     }
 
     // ---- Utilidades ----

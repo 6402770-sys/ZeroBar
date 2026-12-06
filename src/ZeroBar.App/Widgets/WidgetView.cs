@@ -45,6 +45,12 @@ public sealed class WidgetServices
 
     /// <summary>Borde de la pantalla donde está la barra (los popups se abren hacia el otro lado).</summary>
     public required Func<BarEdge> Edge { get; init; }
+
+    /// <summary>
+    /// ¿Se anima la interfaz? false si el ajuste de animaciones de la barra o el de Windows están apagados: entonces los estados
+    /// (paneles, apretado, interruptores) cambian al instante. Lo leen las animaciones al empezar, no se guarda.
+    /// </summary>
+    public required Func<bool> Animations { get; init; }
 }
 
 /// <summary>

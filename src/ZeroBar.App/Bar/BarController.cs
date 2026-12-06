@@ -85,7 +85,9 @@ public sealed class BarController
             BringBarToForeground = () => NativeWindow.BringToForeground(_window.Handle),
             RequestRender = RequestRender,
             Edge = () => _settings.Current.Appearance.Normalized().Position,
+            Animations = () => SurfaceTransitions.DurationMs(_settings.Current.Appearance.Normalized().Animations, SystemParameters.ClientAreaAnimation) > 0,
         };
+        Motion.Animations = _services.Animations; // las piezas estáticas (celdas, botones de los paneles) leen lo mismo
 
         foreach (BarZone zone in new[] { BarZone.Left, BarZone.Center, BarZone.Right })
         {

@@ -6,16 +6,16 @@ using ZeroBar.Core.Settings;
 namespace ZeroBar.App.Widgets;
 
 /// <summary>
-/// Base de los widgets de estado (reloj, volumen, red, batería): una celda con hover (<see cref="Cells.Cell"/>), un tooltip y un clic
+/// Base de los widgets de estado (reloj, volumen, red, batería): una celda con hover y apretado (<see cref="Cells.Cell"/>), un tooltip y un clic
 /// izquierdo (<see cref="OnClick"/>). Ni el clic derecho ni la rueda se tocan acá: el derecho sube al menú de la barra.
 /// </summary>
 internal abstract class ClickableCellView : WidgetView
 {
     private bool _pressed;
 
-    protected ClickableCellView(WidgetInstance instance, WidgetContext context, double width, UIElement content) : base(instance, context)
+    protected ClickableCellView(WidgetInstance instance, WidgetContext context, double width, UIElement content, PressStyle press = PressStyle.Icon) : base(instance, context)
     {
-        Cell = Cells.Cell(width, context.CellHeight, content);
+        Cell = Cells.Cell(width, context.CellHeight, content, press);
         Cell.MouseLeftButtonDown += (_, e) =>
         {
             _pressed = true;

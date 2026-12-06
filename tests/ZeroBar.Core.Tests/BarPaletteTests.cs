@@ -37,6 +37,7 @@ public class BarPaletteTests
         Assert.Equal(Accent, p.Accent);
         Assert.Equal(new Argb(20, 255, 255, 255), p.Outline);                // blanco al 8 %
         Assert.Equal(new Argb(20, 255, 255, 255), p.Hover);                  // 8 %
+        Assert.Equal(new Argb(13, 255, 255, 255), p.Pressed);                // 5 %
         Assert.Equal(new Argb(31, 255, 255, 255), p.Separator);              // 12 %
         Assert.Equal(new Argb(102, 255, 255, 255), p.Gray);                  // 40 %
     }
@@ -49,6 +50,7 @@ public class BarPaletteTests
         Assert.Equal(new Argb(255, 0xF3, 0xF3, 0xF3), p.Background);
         Assert.Equal(new Argb(255, 0x1A, 0x1A, 0x1A), p.Text);
         Assert.Equal(new Argb(20, 0x1A, 0x1A, 0x1A), p.Hover);
+        Assert.Equal(new Argb(13, 0x1A, 0x1A, 0x1A), p.Pressed);
     }
 
     [Fact]

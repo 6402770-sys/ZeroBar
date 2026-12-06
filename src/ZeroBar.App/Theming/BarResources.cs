@@ -13,7 +13,10 @@ public static class BarResources
     public const string Text = "ZeroBar.TextBrush";
     public const string Accent = "ZeroBar.AccentBrush";
     public const string Hover = "ZeroBar.HoverBrush";
-    public const string Separator = "ZeroBar.SeparatorBrush";
+    /// <summary>Fondo de lo clicable mientras se aprieta (color de texto al 5 %, más suave que el hover).</summary>
+    public const string Pressed = "ZeroBar.PressedBrush";
+
+    public const string Separator ="ZeroBar.SeparatorBrush";
     public const string Gray = "ZeroBar.GrayBrush";
 
     /// <summary>Fondo opaco y borde de los flyouts propios (desborde de tareas): el color de la barra sin transparencia.</summary>
@@ -34,7 +37,8 @@ public static class BarResources
         resources[Text] = ToBrush(palette.Text);
         resources[Accent] = ToBrush(palette.Accent);
         resources[Hover] = ToBrush(palette.Hover);
-        resources[Separator] = ToBrush(palette.Separator);
+        resources[Pressed] = ToBrush(palette.Pressed);
+        resources[Separator] =ToBrush(palette.Separator);
         resources[Gray] = ToBrush(palette.Gray);
         resources[Flyout] = ToBrush(palette.Background.WithAlpha(255));
         resources[FlyoutBorder] = ToBrush(palette.Text.WithPercent(12));

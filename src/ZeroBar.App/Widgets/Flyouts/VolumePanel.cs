@@ -30,7 +30,7 @@ internal sealed class VolumePanel : FlyoutContent
     private FlyoutHost? _host;
     private VolumeSnapshot _snapshot = VolumeSnapshot.NoDevice;
     private IReadOnlyList<AudioOutput>? _shownOutputs;
-    private bool _subscribed;
+    private bool _subscribed, _opening;
 
     public VolumePanel(AudioEndpointWatcher audio) => _audio = audio;
 
@@ -84,7 +84,9 @@ internal sealed class VolumePanel : FlyoutContent
             _audio.OutputsChanged += RefreshOutputs;
         }
         ApplySnapshot(_audio.Current);
+        _opening = true; // lo que cambió con el panel cerrado aparece ya puesto, sin animar
         RefreshOutputs();
+        _opening = false;
     }
 
     public override void OnClosed()
@@ -136,6 +138,10 @@ internal sealed class VolumePanel : FlyoutContent
     {
         IReadOnlyList<AudioOutput> outputs = _audio.ListOutputs();
         if (_shownOutputs is not null && _shownOutputs.SequenceEqual(outputs)) return;
+        // El check aparece con animación solo si la predeterminada cambió con el panel ya mostrado (no al abrirlo ni al armarlo).
+        string? previousDefault = _shownOutputs?.FirstOrDefault(o => o.IsDefault)?.Id;
+        string? newDefault = outputs.FirstOrDefault(o => o.IsDefault)?.Id;
+        bool animateCheck = !_opening && _shownOutputs is not null && newDefault is not null && newDefault != previousDefault;
         _shownOutputs = outputs;
 
         _list.Children.Clear();
@@ -147,10 +153,10 @@ internal sealed class VolumePanel : FlyoutContent
             _list.Children.Add(new Border { Height = RowHeight, Child = none });
             return;
         }
-        foreach (AudioOutput output in outputs) _list.Children.Add(CreateOutputRow(output));
+        foreach (AudioOutput output in outputs) _list.Children.Add(CreateOutputRow(output, animateCheck && output.IsDefault));
     }
 
-    private Border CreateOutputRow(AudioOutput output)
+    private Border CreateOutputRow(AudioOutput output, bool animateCheck)
     {
         var grid = new Grid { Margin = new Thickness(8, 0, 8, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -170,9 +176,21 @@ internal sealed class VolumePanel : FlyoutContent
             check.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Accent);
             Grid.SetColumn(check, 2);
             grid.Children.Add(check);
+            if (animateCheck)
+            {
+                // Fundido y escala 0,6 → 1 (desde el centro) apenas la fila entra al árbol; sin animaciones queda como está.
+                check.Loaded += OnCheckLoaded;
+
+                static void OnCheckLoaded(object sender, RoutedEventArgs e)
+                {
+                    var glyph = (TextBlock)sender;
+                    glyph.Loaded -= OnCheckLoaded;
+                    Motion.Pop(glyph, 0.6, 150);
+                }
+            }
         }
 
-        Border row = Cells.Cell(double.NaN, RowHeight, grid);
+        Border row = Cells.Cell(double.NaN, RowHeight, grid, PressStyle.Row);
         row.VerticalAlignment = VerticalAlignment.Top;
         row.ToolTip = output.Name;
         if (!output.IsDefault) row.Cursor = Cursors.Hand;

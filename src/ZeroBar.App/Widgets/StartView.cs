@@ -47,25 +47,18 @@ internal sealed class StartView : WidgetView
             Child = icon,
             ToolTip = L.T("Inicio", "Start"),
         };
-        _cell.MouseEnter += (_, _) => UpdateBackground();
-        _cell.MouseLeave += (_, _) => UpdateBackground();
+        // Hover, apretado y achicado del ícono (el mouse queda capturado al apretar: la posición decide si sigue "encima").
+        Motion.AttachPress(_cell, PressStyle.Icon);
         _cell.MouseLeftButtonDown += OnDown;
         _cell.MouseLeftButtonUp += OnUp;
-        _cell.LostMouseCapture += (_, _) => { _pressed = false; UpdateBackground(); };
+        _cell.LostMouseCapture += (_, _) => _pressed = false;
         Child = _cell;
-    }
-
-    private void UpdateBackground()
-    {
-        if (_cell.IsMouseOver || _pressed) _cell.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
-        else _cell.Background = Brushes.Transparent;
     }
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         _pressed = true;
         _cell.CaptureMouse();
-        UpdateBackground();
         e.Handled = true;
     }
 
