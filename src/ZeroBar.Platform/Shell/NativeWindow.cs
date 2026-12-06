@@ -58,6 +58,25 @@ public static class NativeWindow
     /// </summary>
     public static bool IsShiftDown() => (PInvoke.GetAsyncKeyState(VkShift) & 0x8000) != 0;
 
+    /// <summary>
+    /// Deja que el proceso del otro extremo de un pipe pase su ventana al primer plano (<c>AllowSetForegroundWindow</c>). Hay que
+    /// llamarlo mientras este proceso tiene el último clic (la barra <c>NOACTIVATE</c> nunca está en primer plano): si no, Windows
+    /// bloquea el cambio de foco de ZeroStart. False si no se pudo.
+    /// </summary>
+    public static bool AllowForegroundForPipeServer(Microsoft.Win32.SafeHandles.SafePipeHandle pipe) =>
+        PInvoke.GetNamedPipeServerProcessId(pipe, out uint pid) && pid != 0 && PInvoke.AllowSetForegroundWindow(pid);
+
+    /// <summary>
+    /// Hay un servidor del pipe <paramref name="name"/> (se busca por nombre en <c>\\.\pipe\</c>, sin conectarse; menos de 1 ms).
+    /// <c>NamedPipeClientStream.Connect</c> reintenta hasta su timeout aunque el pipe no exista: esto deja fallar en el acto. Ante
+    /// cualquier error dice que existe (el que llama espera con su propio timeout).
+    /// </summary>
+    public static bool PipeExists(string name)
+    {
+        try { return Directory.EnumerateFiles(@"\\.\pipe\", name).Any(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
     /// <summary>Posición del cursor en píxeles físicos de pantalla (<c>GetCursorPos</c>); null si no se pudo leer.</summary>
     public static (int X, int Y)? CursorPosition() =>
         PInvoke.GetCursorPos(out System.Drawing.Point p) ? (p.X, p.Y) : null;

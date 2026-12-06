@@ -23,7 +23,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | hecho |
 | T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | hecho |
 | T6 | Widget de tareas (fijadas + abiertas) | careful | T5 | hecho |
-| T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
+| T7 | Botón Zero (lado ZeroBar) | medium | T5 | hecho |
 | T8 | Widget de bandeja | medium | T5 | pendiente |
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
 | T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
@@ -222,3 +222,16 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   memoria, `TaskList.Build(..., openOrder)`), y soltadas en la zona de fijadas se fijan ahí (`PinList.OpenDragTarget`,
   `TasksModel.PinAt`). Probado a mano por el usuario: clics, menú (Esc y clic afuera, fijar/desfijar, cerrar), clic del medio y
   Mayús+clic, minimizar, arrastre de fijadas y abiertas, popup de desborde. Sin verificar: DPI ≠ 100 % y multi-monitor.
+- 2026-12-05 (T7): botón Zero (`Widgets/StartView`): ícono de ZeroStart (`Assets/zerostart.ico`, copia) a 24 en celda 40, hover 8 %.
+  Clic → `toggle-at <edge> <x> <y>` por `ZeroStart.Show` (`Shell/ZeroStartClient`, fuera del hilo de UI, un envío a la vez);
+  anclaje de `Core/Geometry/StartAnchor` (X = centro del botón, Y = borde interno de la superficie, en físicos). Antes de escribir,
+  `AllowSetForegroundWindow` al pid del servidor del pipe (ZeroBar tiene el último clic; si no, Windows no deja que ZeroStart pase
+  al frente). Inicio nativo sin `SendInput`: `WM_SYSCOMMAND/SC_TASKLIST` a la barra **real** del Explorador
+  (`NativeTaskbar.FindExplorerTray`; `FindWindow` da la falsa de ManagedShell). Si el pipe no existe (búsqueda por nombre en
+  `\\.\pipe\`, menos de 1 ms) se abre el nativo en el acto: `NamedPipeClientStream.Connect` reintenta hasta el timeout aunque no
+  exista, y el usuario notó la demora de 300 ms (`WaitNamedPipe` + `GetLastPInvokeError` de CsWin32 no la cortaba; no se
+  investigó por qué). Los 300 ms quedan solo para un ZeroStart que existe y no contesta. El log anota los ms desde el clic.
+  Verificado en vivo: el ícono; con un servidor de prueba en lugar de ZeroStart llega `toggle-at bottom 1200 1388` (centro del
+  botón; 1388 = borde de arriba de la superficie flotante); sin ZeroStart el usuario ve abrir el Inicio nativo al instante (0 ms
+  en el log). Pendiente de T12: el ZeroStart actual ignora `toggle-at` (solo entiende `show`/`quit`), así que con ZeroStart
+  corriendo el clic no hace nada visible hasta T12.

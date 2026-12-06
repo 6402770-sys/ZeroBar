@@ -20,6 +20,7 @@ src/ZeroBar.Core/Settings/SettingsStore.cs — carga/guardado atómico de settin
 src/ZeroBar.Core/Settings/SettingsJsonContext.cs — source generator de System.Text.Json
 src/ZeroBar.Core/Theme/ZeroTheme.cs — tema compartido Zero (modo, acento, fondo): lectura tolerante y escritura atómica
 src/ZeroBar.Core/Geometry/BarGeometry.cs — geometría pura: ventana, rect reservado, superficies, regiones de hit-test, slots de zona, MaxZoneWidth
+src/ZeroBar.Core/Geometry/StartAnchor.cs — punto de anclaje de toggle-at (centro del botón, borde de la barra)
 src/ZeroBar.Core/Geometry/RegionPlan.cs — qué región de ventana aplicar al empezar y al terminar un cambio (unión durante la animación)
 src/ZeroBar.Core/Geometry/SurfaceTransitions.cs — qué hace cada superficie al cambiar el layout (Snap/Resize/Appear/Disappear) y duración de 150 ms
 src/ZeroBar.Core/Geometry/AutoHidePolicy.cs — auto-ocultar puro (T5c): cuándo ocultar, región por fase (layout/ventana/franja de 2 px), desplazamiento al borde, zona y qué ventana "toca" la barra
@@ -74,10 +75,11 @@ src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorn
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
 src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext, WidgetServices)
-src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (tareas es real; el resto de relleno hasta T7-T10)
+src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (tareas e inicio son reales; el resto de relleno hasta T8-T10)
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a (inicio, bandeja, glifos, reloj, espaciador, separador)
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
+src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde)
 src/ZeroBar.App/Tasks/TasksModel.cs — estado del widget de tareas: fijadas (settings o Windows), resolución e íconos con generación, ventanas abiertas, botones y acciones
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
@@ -85,12 +87,15 @@ src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con 
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
 src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
 src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control
+src/ZeroBar.App/Shell/ZeroStartClient.cs — cliente del pipe ZeroStart.Show (toggle-at, 300 ms, fuera del hilo de UI; fallback al Inicio nativo)
+src/ZeroBar.App/Assets/zerostart.ico — ícono del botón Zero (copia de ZeroStart, Resource)
 src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumentos
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
 tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
 tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
+tests/ZeroBar.Core.Tests/StartAnchorTests.cs — pruebas de StartAnchor
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

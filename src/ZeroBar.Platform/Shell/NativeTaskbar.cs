@@ -22,6 +22,15 @@ public static class NativeTaskbar
     /// <summary>El Shell_TrayWnd del Explorador: el primero cuyo PID no es el nuestro (ManagedShell crea uno falso en nuestro proceso).</summary>
     public static nint FindExplorerTray() => FindForeign(TrayClass).FirstOrDefault();
 
+    /// <summary>Abre o cierra el Inicio nativo sin simular teclas: <c>WM_SYSCOMMAND/SC_TASKLIST</c> a la barra del Explorador. False si no hay barra del Explorador.</summary>
+    public static bool OpenStartMenu()
+    {
+        nint tray = FindExplorerTray();
+        if (tray == 0) return false;
+        PInvoke.PostMessage(new HWND(tray), PInvoke.WM_SYSCOMMAND, (nuint)PInvoke.SC_TASKLIST, default);
+        return true;
+    }
+
     /// <summary>PID del proceso dueño de <paramref name="window"/>; 0 si no existe.</summary>
     public static uint ProcessIdOf(nint window)
     {

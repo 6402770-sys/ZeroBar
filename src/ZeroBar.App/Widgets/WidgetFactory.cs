@@ -9,7 +9,7 @@ public static class WidgetFactory
     /// <summary>La vista del widget, o null si el tipo no se conoce (no debería pasar: las zonas se normalizan al cargar).</summary>
     public static WidgetView? Create(WidgetInstance instance, WidgetContext context) => instance.Type switch
     {
-        WidgetTypes.Start => new StartFillerView(instance, context),
+        WidgetTypes.Start => new StartView(instance, context),
         WidgetTypes.Tasks => new TasksView(instance, context),
         WidgetTypes.Tray => new TrayFillerView(instance, context),
         WidgetTypes.Network => new GlyphFillerView(instance, context, FillerWidgets.WifiGlyph),

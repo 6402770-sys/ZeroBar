@@ -16,13 +16,6 @@ internal static class FillerWidgets
     public const string WifiGlyph = "", VolumeGlyph = "", BatteryGlyph = "";
 }
 
-/// <summary>Botón Zero: celda 40×40 con un círculo de 16 px del acento.</summary>
-internal sealed class StartFillerView : WidgetView
-{
-    public StartFillerView(WidgetInstance instance, WidgetContext context) : base(instance, context)
-        => Child = Cells.Cell(40, context.CellHeight, Cells.Dot(16, BarResources.Accent));
-}
-
 /// <summary>Bandeja: 3 celdas 32×40 con un cuadrado gris de 16 px.</summary>
 internal sealed class TrayFillerView : WidgetView
 {

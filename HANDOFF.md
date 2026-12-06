@@ -63,9 +63,13 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Para probar las tareas en vivo sin tocar las apps del usuario: `scratchpad` de la sesión tenía `Many.cs` (N ventanas WinForms
   minimizadas con AUMID propio vía `SHGetPropertyStoreForWindow`, una app distinta por ventana) y `Grab.cs` (`PrintWindow` de la
   ventana de la barra: sirve aunque haya un juego en pantalla completa encima). Rehacerlos si hacen falta.
+- T7 botón Zero (commit "T7: …"; PLAN §Decisiones T7): `Widgets/StartView`, `Shell/ZeroStartClient` (toggle-at; sin pipe → Inicio
+  nativo al instante con `SC_TASKLIST` a la barra real del Explorador), `Core/Geometry/StartAnchor`, `Assets/zerostart.ico`. 298 tests.
+  Para probar el pipe sin ZeroStart: `ZeroStart.exe --quit` (con permiso), un `NamedPipeServerStream("ZeroStart.Show")` de prueba que
+  anota la línea, y volver a abrir `%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe --background`.
 
 ## Próximo paso
-- T7–T10 (widgets reales, medium). Un widget con menú o popup propio usa
+- T8–T10 (widgets reales, medium). T12 (en `..\ZeroStart`) hace que el botón Zero abra ZeroStart: hoy ignora `toggle-at`. Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).
