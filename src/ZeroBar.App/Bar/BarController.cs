@@ -5,10 +5,12 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using ZeroBar.App.Shell;
+using ZeroBar.App.Tasks;
 using ZeroBar.App.Theming;
 using ZeroBar.App.Widgets;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
 using ZeroBar.Platform.Composition;
@@ -31,6 +33,9 @@ public sealed class BarController
     private readonly ThemeService _theme;
     private readonly IPrimaryMonitor _monitor;
     private readonly BarContextMenu _menu;
+    private readonly TasksModel _tasks;
+    private readonly WidgetServices _services;
+    private int _holds;
     private readonly Dictionary<int, SurfaceView> _views = [];
     private readonly Dictionary<BarZone, ZonePanel> _panels = [];
 
@@ -53,16 +58,26 @@ public sealed class BarController
     private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
-        Action openSettings, Action restoreTaskbar)
+        TasksModel tasks, Action openSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;
         _settings = settings;
         _theme = theme;
         _monitor = monitor;
+        _tasks = tasks;
         _menu = new BarContextMenu(openSettings, restoreTaskbar);
         _autoHide = new AutoHideController(window, () => ApplyRegion(_desired));
-        _menu.OpenChanged += _autoHide.SetHeld;
+        // Todo menú o popup (el del área vacía y los de los widgets) retiene el auto-ocultar con la misma cuenta.
+        _menu.OpenChanged += Hold;
+        _services = new WidgetServices
+        {
+            Tasks = tasks,
+            HoldBar = Hold,
+            BringBarToForeground = () => NativeWindow.BringToForeground(_window.Handle),
+            RequestRender = RequestRender,
+            Edge = () => _settings.Current.Appearance.Normalized().Position,
+        };
 
         foreach (BarZone zone in new[] { BarZone.Left, BarZone.Center, BarZone.Right })
         {
@@ -73,7 +88,11 @@ public sealed class BarController
         }
 
         _window.Loaded += (_, _) => RequestRender();
-        _window.DpiChanged += (_, _) => RequestRender();
+        _window.DpiChanged += (_, _) =>
+        {
+            RequestRender();
+            _tasks.ReloadPins(); // los íconos de las fijadas se piden a 24 × escala
+        };
         _window.InputRoot.MouseRightButtonUp += OnRightClick;
         _host.LayoutApplied += RequestRender;
         _theme.Changed += RequestRender;
@@ -93,6 +112,16 @@ public sealed class BarController
     }
 
     // ---- Menú del área vacía ----
+
+    /// <summary>
+    /// Un menú o popup se abrió (true) o se cerró (false). Lleva la cuenta de los abiertos: el auto-ocultar solo vuelve a poder esconder
+    /// la barra cuando no queda ninguno. Cada fuente manda sus transiciones una vez; la cuenta no baja de cero.
+    /// </summary>
+    private void Hold(bool open)
+    {
+        _holds = Math.Max(0, _holds + (open ? 1 : -1));
+        _autoHide.SetHeld(_holds > 0);
+    }
 
     private void OnRightClick(object sender, MouseButtonEventArgs e)
     {
@@ -118,8 +147,10 @@ public sealed class BarController
         BarPalette palette = _theme.Palette(a);
         Backdrop backdrop = ResolveBackdrop(palette, a, scale, out bool freshBackdrop);
         EnsureWidgets(_settings.Current.Zones, a.Height);
+        SyncTasks();
         ZoneWidths widths = MeasureZones();
-        BarLayout layout = BarGeometry.Compute(new BarGeometryInput(monitor.Rect, monitor.Scale, a, widths));
+        BarGeometryInput input = FitTasks(new BarGeometryInput(monitor.Rect, monitor.Scale, a, widths));
+        BarLayout layout = BarGeometry.Compute(input);
 
         int duration = SurfaceTransitions.DurationMs(a.Animations, SystemParameters.ClientAreaAnimation);
         bool continuous = _layout is not null && _appearance?.Mode == a.Mode && _layout.Window == layout.Window;
@@ -168,7 +199,7 @@ public sealed class BarController
 
     private void EnsureWidgets(ZoneSettings zones, int barHeight)
     {
-        var context = new WidgetContext(barHeight);
+        var context = new WidgetContext(barHeight, _services);
         foreach (var (zone, panel) in _panels)
         {
             if (barHeight == _builtHeight && SameWidgets(panel.Built, zones[zone])) continue;
@@ -189,6 +220,34 @@ public sealed class BarController
             _panels[BarZone.Left].DesiredSize.Width,
             _panels[BarZone.Center].DesiredSize.Width,
             _panels[BarZone.Right].DesiredSize.Width);
+    }
+
+    /// <summary>El widget de tareas toma la lista de botones vigente antes de medir (los cambios de estructura se aplican acá, no antes).</summary>
+    private void SyncTasks()
+    {
+        foreach (var panel in _panels.Values)
+            foreach (TasksView view in panel.Children.OfType<TasksView>()) view.Sync();
+    }
+
+    /// <summary>
+    /// Comprime las tareas (único widget que se comprime) al espacio que deja la geometría: sus botones primero a íconos solos y después
+    /// con desborde. Con el ancho de las demás zonas ya medido, <see cref="ZoneLayout.FitTasks(BarGeometryInput, BarZone, double, TasksMeasure)"/>
+    /// da el ajuste y el input con el ancho final de la zona; la vista se ajusta y su panel se vuelve a medir. El resto de la zona
+    /// (<c>rest</c>) es el ancho del panel sin las tareas, así que no depende del ajuste anterior.
+    /// </summary>
+    private BarGeometryInput FitTasks(BarGeometryInput input)
+    {
+        foreach (var (zone, panel) in _panels)
+        {
+            TasksView? view = panel.Children.OfType<TasksView>().FirstOrDefault();
+            if (view is null) continue;
+            double rest = Math.Max(0, panel.DesiredSize.Width - view.DesiredSize.Width);
+            var (fit, fitted) = ZoneLayout.FitTasks(input, zone, rest, view.MeasureInfo);
+            view.ApplyFit(fit);
+            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // no hace nada si el ajuste no cambió nada
+            input = fitted;
+        }
+        return input;
     }
 
     /// <summary>Cada panel en su slot: Left a la izquierda, Center centrado, Right a la derecha; centrado vertical. No se anima.</summary>

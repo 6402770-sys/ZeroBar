@@ -6,10 +6,32 @@ namespace ZeroBar.App.Widgets;
 
 /// <summary>Datos de la barra que un widget necesita al crearse; si cambia algo (el alto), la barra recrea las vistas.</summary>
 /// <param name="BarHeight">Alto de la barra en píxeles lógicos (<c>Appearance.Height</c>).</param>
-public sealed record WidgetContext(int BarHeight)
+/// <param name="Services">Servicios compartidos (los mismos para todas las vistas).</param>
+public sealed record WidgetContext(int BarHeight, WidgetServices Services)
 {
     /// <summary>Alto de las celdas de los widgets: 40 (SPEC §Diseño), o el de la barra si es menor.</summary>
     public int CellHeight => Math.Min(40, BarHeight);
+}
+
+/// <summary>
+/// Lo que la barra les presta a los widgets. Un widget con menú o popup propio llama a <see cref="BringBarToForeground"/> antes de
+/// abrirlo (si no, no se cierra con Esc ni con un clic afuera: la barra es <c>WS_EX_NOACTIVATE</c>) y a <see cref="HoldBar"/>
+/// mientras está abierto (el auto-ocultar no la esconde).
+/// </summary>
+public sealed class WidgetServices
+{
+    public required Tasks.TasksModel Tasks { get; init; }
+
+    /// <summary>true al abrir un menú o popup, false al cerrarlo (lleva la cuenta: puede haber más de uno).</summary>
+    public required Action<bool> HoldBar { get; init; }
+
+    public required Action BringBarToForeground { get; init; }
+
+    /// <summary>Pide redibujar la barra (una vez por tanda): para un widget cuya medida cambió por algo que no es su tamaño actual.</summary>
+    public required Action RequestRender { get; init; }
+
+    /// <summary>Borde de la pantalla donde está la barra (los popups se abren hacia el otro lado).</summary>
+    public required Func<BarEdge> Edge { get; init; }
 }
 
 /// <summary>

@@ -35,6 +35,12 @@ src/ZeroBar.Core/Shell/SingleInstance.cs — mutex de instancia única Local\Zer
 src/ZeroBar.Core/Shell/SafeSteps.cs — corre pasos nombrados, cada uno en su try/catch
 src/ZeroBar.Core/Shell/RateLimiter.cs — ventana deslizante (límite de re-ocultados)
 src/ZeroBar.Core/Shell/TaskbarPolicy.cs — decisiones puras: qué estado restaurar y si un TaskbarCreated es un reinicio del Explorador
+src/ZeroBar.Core/Tasks/TaskModels.cs — modelos del widget de tareas: PinnedApp, ResolvedPin, TaskWindow, TaskButton, IconPixels
+src/ZeroBar.Core/Tasks/AppIdentity.cs — identidad de una app (AUMID efectivo, explorer.exe, claves) y emparejar fijada con ventana
+src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y después las abiertas, un botón por app
+src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar) y menú de clic derecho de un botón; PinFor y LaunchTarget
+src/ZeroBar.Core/Tasks/PinList.cs — operaciones puras sobre las fijadas (normalizar, agregar, quitar, mover, destino del arrastre)
+src/ZeroBar.Core/Tasks/TaskServices.cs — interfaces ITaskWindows e IAppShell y TaskMetrics (celdas de 40, desborde de 32, reparto visibles/escondidos)
 src/ZeroBar.Platform/ — código nativo: CsWin32 y ManagedShell
 src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
 src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
@@ -52,6 +58,10 @@ src/ZeroBar.Platform/Shell/PrimaryMonitor.cs — rect (px físicos) y escala del
 src/ZeroBar.Platform/Shell/ProcessWait.cs — espera a que un proceso termine (OpenProcess + WaitForSingleObject)
 src/ZeroBar.Platform/Shell/ConflictingTools.cs — detecta RoundedTB/TranslucentTB corriendo
 src/ZeroBar.Platform/Shell/PipeInfo.cs — PID del servidor de un pipe
+src/ZeroBar.Platform/Apps/AppShell.cs — IAppShell con el shell de Windows: fijadas de User Pinned/TaskBar, resolver .lnk, íconos y lanzar apps (todo COM en un hilo STA)
+src/ZeroBar.Platform/Apps/StaWorker.cs — hilo STA con cola que termina solo tras 30 s ocioso (copiado de ZeroStart)
+src/ZeroBar.Platform/Apps/ShellStrings.cs — textos de IShellItem2 (copiado de ZeroStart)
+src/ZeroBar.Platform/Apps/TaskWindowSource.cs — ITaskWindows sobre ManagedShell Tasks.GroupedWindows, por eventos; íconos de ventana y rect del botón para minimizar
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
 src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranque de la barra
@@ -63,10 +73,12 @@ src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y 
 src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorno y relleno) y SurfaceKeys
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
-src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext)
-src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (hoy todas de relleno; T6-T10 las reemplazan)
-src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a (inicio, tareas, bandeja, glifos, reloj, espaciador, separador)
+src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext, WidgetServices)
+src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (tareas es real; el resto de relleno hasta T7-T10)
+src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a (inicio, bandeja, glifos, reloj, espaciador, separador)
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover, cajas grises, textos, glifos)
+src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
+src/ZeroBar.App/Tasks/TasksModel.cs — estado del widget de tareas: fijadas (settings o Windows), resolución e íconos con generación, ventanas abiertas, botones y acciones
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
 src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con debounce de 200 ms; ignora los guardados propios
@@ -77,7 +89,8 @@ src/ZeroBar.App/Shell/SelfProcess.cs — relanza el propio exe con otros argumen
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore, ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
+tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
 spikes/ManagedShellProbe/ — prototipo descartable del spike T2a (fuera de ZeroBar.sln)
 spikes/BorderRenderProbe/ — prototipo descartable del spike T2b (fuera de ZeroBar.sln): técnicas a/a2/b1/b2/c2
 spikes/BorderRenderProbe/Surfaces.cs — las técnicas (ventana layered, ventana glass + región, ventana por isla, composición detrás)

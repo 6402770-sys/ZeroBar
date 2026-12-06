@@ -50,6 +50,14 @@ public static class NativeWindow
     /// </summary>
     public static bool BringToForeground(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    private const int VkShift = 0x10;
+
+    /// <summary>
+    /// Mayús está apretada ahora (<c>GetAsyncKeyState</c>). La barra es <c>WS_EX_NOACTIVATE</c> y nunca recibe el teclado: el estado de
+    /// teclas de su hilo (<c>Keyboard.Modifiers</c> de WPF) puede estar desactualizado.
+    /// </summary>
+    public static bool IsShiftDown() => (PInvoke.GetAsyncKeyState(VkShift) & 0x8000) != 0;
+
     /// <summary>Posición del cursor en píxeles físicos de pantalla (<c>GetCursorPos</c>); null si no se pudo leer.</summary>
     public static (int X, int Y)? CursorPosition() =>
         PInvoke.GetCursorPos(out System.Drawing.Point p) ? (p.X, p.Y) : null;

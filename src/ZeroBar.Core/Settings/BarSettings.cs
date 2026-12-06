@@ -1,5 +1,6 @@
 using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
+using ZeroBar.Core.Tasks;
 
 namespace ZeroBar.Core.Settings;
 
@@ -19,6 +20,12 @@ public sealed record BarSettings
     public AppearanceSettings Appearance { get; set; } = new();
     public ZoneSettings Zones { get; set; } = ZoneLayout.CreateDefault();
 
+    /// <summary>
+    /// Apps fijadas del widget de tareas, en orden. null = nunca se tocaron: se muestran las fijadas de la barra de Windows (sin escribir
+    /// nada) hasta que el usuario fija, desfija o reordena; desde ahí se guarda la lista entera.
+    /// </summary>
+    public IReadOnlyList<PinnedApp>? Pinned { get; set; }
+
     /// <summary>Copia con nulls reemplazados por defaults, números dentro de rango y zonas válidas (ver <see cref="ZoneLayout.Normalize"/>).</summary>
     public BarSettings Normalized() => this with
     {
@@ -26,6 +33,7 @@ public sealed record BarSettings
         General = (General ?? new()).Normalized(),
         Appearance = (Appearance ?? new()).Normalized(),
         Zones = ZoneLayout.Normalize(Zones),
+        Pinned = Pinned is null ? null : PinList.Normalize(Pinned),
     };
 }
 

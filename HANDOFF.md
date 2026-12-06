@@ -55,11 +55,24 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   maximizadas del usuario la ocultan siempre: para ver "nada toca" hay que minimizarlas sin activar (`ShowWindow` 7 y después 4, que las
   devuelve maximizadas sin cambiar el foco), con permiso del usuario.
 
-## En curso
-- Nada.
+- T6 widget de tareas (commit "T6: …"; decisiones y lo verificado en PLAN §Decisiones T6): Core `Tasks/` (modelos, identidad,
+  lista, acciones, fijadas, métricas; 280 tests), Platform `Apps/` (`AppShell`, `TaskWindowSource`, `StaWorker`, `ShellStrings`),
+  App `Tasks/TasksModel` y `Widgets/TasksView` (+ `TaskButtonView`), `WidgetServices` (Tasks, HoldBar con contador,
+  BringBarToForeground, RequestRender, Edge), `BarController` (`SyncTasks` + `FitTasks` en `Render`), `ShellHost.ShellStarted`,
+  pasos de apagado "soltar las tareas" y "soltar el shell de apps". Release sin warnings.
+- Para probar las tareas en vivo sin tocar las apps del usuario: `scratchpad` de la sesión tenía `Many.cs` (N ventanas WinForms
+  minimizadas con AUMID propio vía `SHGetPropertyStoreForWindow`, una app distinta por ventana) y `Grab.cs` (`PrintWindow` de la
+  ventana de la barra: sirve aunque haya un juego en pantalla completa encima). Rehacerlos si hacen falta.
+
+## Pendiente de T6: clics reales del usuario
+Menú contextual (Abrir, Abrir nueva ventana, Fijar/Desfijar → escribe `pinned` en settings.json, Cerrar ventana/todas), clic del
+medio y Mayús+clic (otra instancia), clic en la activa (minimiza, con animación hacia el botón), clic en un grupo (cicla),
+arrastrar una fijada (reordena y guarda), popup de desborde (abre hacia el lado correcto, se cierra con Esc/clic afuera, retiene
+el auto-ocultar). Si algo falla, corregirlo antes de T7. Riesgos anotados por el worker: tras soltar un arrastre el orden nuevo
+aparece un instante después (recarga en Background); el antirrebote del botón de desborde (250 ms) es heurístico.
 
 ## Próximo paso
-- T6–T10 (widgets reales, medium). Un widget con menú o popup propio tiene que hacer lo mismo que el menú del área vacía: llamar a
-  `NativeWindow.BringToForeground` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y retener el auto-ocultar mientras
-  está abierto (`AutoHideController.SetHeld`).
+- Clics reales de T6 con el usuario (ver arriba). Después T7–T10 (widgets reales, medium). Un widget con menú o popup propio usa
+  `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
+  mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

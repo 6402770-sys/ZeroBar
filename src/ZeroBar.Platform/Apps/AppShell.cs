@@ -1,0 +1,176 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Shell;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Tasks;
+
+namespace ZeroBar.Platform.Apps;
+
+/// <summary>
+/// <see cref="IAppShell"/> con el shell de Windows: las fijadas de la barra nativa (accesos directos de <c>User Pinned\TaskBar</c>),
+/// AUMID y destino de un .lnk (<c>IShellItem2</c>), íconos (<c>IShellItemImageFactory</c>) y lanzar apps. Todo lo de COM corre en un
+/// único hilo STA con cola (<see cref="StaWorker"/>, que termina solo tras 30 s ocioso).
+/// </summary>
+public sealed class AppShell : IAppShell, IDisposable
+{
+    private readonly StaWorker _sta = new("ZeroBar.Shell");
+
+    /// <summary>Carpeta de los accesos directos fijados en la barra de Windows.</summary>
+    public static string SystemPinsFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+
+    public Task<IReadOnlyList<PinnedApp>> ReadSystemPinsAsync() => _sta.RunAsync<IReadOnlyList<PinnedApp>>(() =>
+    {
+        var result = new List<PinnedApp>();
+        try
+        {
+            if (!Directory.Exists(SystemPinsFolder)) return result;
+            // El orden real de la barra nativa vive en un blob binario del registro (Taskband\Favorites); se usa el alfabético.
+            foreach (string lnk in Directory.EnumerateFiles(SystemPinsFolder, "*.lnk").Order(StringComparer.CurrentCultureIgnoreCase))
+                result.Add(new PinnedApp { Name = DisplayName(lnk) ?? Path.GetFileNameWithoutExtension(lnk), Path = lnk });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("tareas: no se pudieron leer las fijadas de Windows", ex);
+        }
+        return result;
+    }, CancellationToken.None);
+
+    public Task<ResolvedPin> ResolveAsync(PinnedApp app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (!AppIdentity.IsShortcut(app.Path)) return Task.FromResult(ResolvedPin.Unresolved(app));
+        return _sta.RunAsync(() => ResolveShortcut(app), CancellationToken.None);
+    }
+
+    public Task<IconPixels?> LoadIconAsync(PinnedApp app, int sizePx)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        string? parsing = ParsingName(app);
+        if (parsing is null || sizePx <= 0) return Task.FromResult<IconPixels?>(null);
+        return _sta.RunAsync(() => RenderIcon(parsing, sizePx), CancellationToken.None);
+    }
+
+    public void Launch(PinnedApp app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        // La barra recibió el clic: le cede el primer plano a lo que se abra.
+        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (app.Path.Length > 0)
+                {
+                    var psi = new ProcessStartInfo(app.Path) { UseShellExecute = true, Arguments = app.Arguments };
+                    if (!AppIdentity.IsShortcut(app.Path) && Path.GetDirectoryName(app.Path) is { Length: > 0 } dir && Directory.Exists(dir))
+                        psi.WorkingDirectory = dir;
+                    Process.Start(psi)?.Dispose();
+                }
+                else if (app.AppUserModelId.Length > 0)
+                {
+                    // Como el Inicio: explorer resuelve el AUMID (Store o escritorio) con sus argumentos y UAC.
+                    Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + app.AppUserModelId) { UseShellExecute = false })?.Dispose();
+                }
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { /* el usuario canceló el UAC */ }
+            catch (Exception ex)
+            {
+                Log.Warn($"tareas: no se pudo abrir '{app.Name}' ({app.Path}{app.AppUserModelId})", ex);
+            }
+        });
+    }
+
+    private static string? ParsingName(PinnedApp app) =>
+        app.Path.Length > 0 ? app.Path
+        : app.AppUserModelId.Length > 0 ? @"shell:AppsFolder\" + app.AppUserModelId
+        : null;
+
+    // ---- En el hilo STA ----
+
+    private static unsafe string? DisplayName(string path)
+    {
+        IShellItem* item = null;
+        try
+        {
+            if (PInvoke.SHCreateItemFromParsingName(path, null, out item).Failed || item is null) return null;
+            return ShellStrings.DisplayName(item, SIGDN.SIGDN_NORMALDISPLAY);
+        }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+        finally { if (item is not null) item->Release(); }
+    }
+
+    private static unsafe ResolvedPin ResolveShortcut(PinnedApp app)
+    {
+        IShellItem2* item = null;
+        try
+        {
+            if (PInvoke.SHCreateItemFromParsingName(app.Path, null, out item).Failed || item is null) return ResolvedPin.Unresolved(app);
+            string aumid = ShellStrings.Property(item, PInvoke.PKEY_AppUserModel_ID) ?? "";
+            string target = ShellStrings.Property(item, PInvoke.PKEY_Link_TargetParsingPath) ?? "";
+            // Un destino que no es un archivo (p. ej. "::{…}" del Explorador) no sirve para emparejar por exe.
+            if (!target.Contains(':') || target.StartsWith("::", StringComparison.Ordinal)) target = "";
+            return new ResolvedPin(app, aumid.Length > 0 ? aumid : app.AppUserModelId, target);
+        }
+        catch (System.Runtime.InteropServices.COMException) { return ResolvedPin.Unresolved(app); }
+        finally { if (item is not null) item->Release(); }
+    }
+
+    // Origen: ZeroStart/src/ZeroStart.Platform/Shell/IconService.cs (Render/SavePng; acá devuelve los píxeles en vez de un PNG)
+    private static unsafe IconPixels? RenderIcon(string parsingName, int size)
+    {
+        IShellItem* item = null;
+        IShellItemImageFactory* factory = null;
+        HBITMAP hbm = default;
+        try
+        {
+            if (PInvoke.SHCreateItemFromParsingName(parsingName, null, out item).Failed || item is null) return null;
+            if (item->QueryInterface(out factory).Failed || factory is null) return null;
+            factory->GetImage(new SIZE { cx = size, cy = size }, SIIGBF.SIIGBF_ICONONLY | SIIGBF.SIIGBF_BIGGERSIZEOK, &hbm);
+            return hbm.IsNull ? null : ReadPixels(hbm);
+        }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+        finally
+        {
+            if (!hbm.IsNull) PInvoke.DeleteObject(hbm);
+            if (factory is not null) factory->Release();
+            if (item is not null) item->Release();
+        }
+    }
+
+    private static unsafe IconPixels? ReadPixels(HBITMAP hbm)
+    {
+        BITMAP bm;
+        if (PInvoke.GetObject(hbm, sizeof(BITMAP), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return null;
+        int w = bm.bmWidth, h = bm.bmHeight;
+
+        var bmi = new BITMAPINFO();
+        bmi.bmiHeader.biSize = (uint)sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h; // de arriba hacia abajo
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = 0; // BI_RGB
+
+        byte[] pixels = new byte[w * h * 4];
+        HDC dc = PInvoke.GetDC(HWND.Null);
+        try
+        {
+            fixed (byte* p = pixels)
+                if (PInvoke.GetDIBits(dc, hbm, 0, (uint)h, p, &bmi, DIB_USAGE.DIB_RGB_COLORS) == 0) return null;
+        }
+        finally { PInvoke.ReleaseDC(HWND.Null, dc); }
+
+        // Si el bitmap no trae canal alfa (todo cero), se lo hace opaco.
+        bool anyAlpha = false;
+        for (int i = 3; i < pixels.Length; i += 4) if (pixels[i] != 0) { anyAlpha = true; break; }
+        if (!anyAlpha) for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+        return new IconPixels(w, h, pixels);
+    }
+
+    public void Dispose() => _sta.Dispose();
+}

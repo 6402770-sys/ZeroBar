@@ -1,15 +1,18 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ZeroBar.App.Bar;
 using ZeroBar.App.Live;
 using ZeroBar.App.Shell;
+using ZeroBar.App.Tasks;
 using ZeroBar.App.Theming;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Shell;
+using ZeroBar.Platform.Apps;
 using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App;
@@ -23,6 +26,8 @@ public partial class App : Application
     private BarWindow? _window;
     private BarController? _bar;
     private ThemeService? _theme;
+    private AppShell? _appShell;
+    private TasksModel? _tasks;
     private ConfigWatcher? _live;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
@@ -48,7 +53,15 @@ public partial class App : Application
         // (ShutdownMode es explícito).
         MainWindow = null;
         _window.SystemColorsChanged += () => Dispatcher.BeginInvoke(new Action(_theme.OnSystemColorsChanged));
-        _bar = new BarController(_window, _host, _settings, _theme, monitor,
+        // Widget de tareas: las ventanas abiertas llegan cuando ManagedShell arranca (dentro de ShellHost.Start); las fijadas, tras el primer render.
+        _appShell = new AppShell();
+        _tasks = new TasksModel(Dispatcher, _settings, _appShell, () => _window is { } w ? VisualTreeHelper.GetDpi(w).DpiScaleX : 1.0);
+        _host.ShellStarted += shell =>
+        {
+            if (shell.Tasks is { } tasks) _tasks?.AttachWindows(tasks);
+            else Log.Warn("tareas: ManagedShell no trae el servicio de ventanas; el widget solo muestra las fijadas");
+        };
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks,
             openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
 
@@ -79,6 +92,7 @@ public partial class App : Application
         if (_quitting != 0) return;
         _host?.RequestLayout();
         _bar?.RequestRender();
+        _tasks?.ReloadPins();
     }
 
     private void OnFirstRender()
@@ -87,6 +101,7 @@ public partial class App : Application
         try
         {
             _host!.Start(_window!.Handle);
+            _tasks?.ReloadPins();
 #if DEBUG
             CrashSimulator.ArmFromEnvironment(Dispatcher);
 #endif
@@ -149,6 +164,9 @@ public partial class App : Application
             ("detener el pipe", StopPipe),
             ("detener los watchers", () => _live?.Dispose()),
             ("detener el auto-ocultar", () => _bar?.StopAutoHide()),
+            // Antes de restaurar: sin más eventos de ManagedShell sobre la fuente de ventanas cuando RestoreAll destruye el ShellManager.
+            ("soltar las tareas", () => _tasks?.Dispose()),
+            ("soltar el shell de apps", () => _appShell?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña
             ("cerrar la ventana", () => _window?.CloseForShutdown()),

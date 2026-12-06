@@ -22,7 +22,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T5a | Ventana de la barra: Sólido, modos, región, animación | careful | T2b, T3, T4 | hecho |
 | T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | hecho |
 | T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | hecho |
-| T6 | Widget de tareas (fijadas + abiertas) | medium | T5 | pendiente |
+| T6 | Widget de tareas (fijadas + abiertas) | careful | T5 | hecho (faltan clics reales) |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
 | T8 | Widget de bandeja | medium | T5 | pendiente |
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
@@ -201,3 +201,22 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   cierra con Esc, el foco queda en la barra (igual que la nativa). Verificado por el usuario (Esc y clic afuera). Sin
   verificar: DPI ≠ 100 % y multi-monitor. Limitación conocida: una ventana que no
   está en primer plano y otra app la mueve por código no se detecta hasta el próximo evento.
+- 2026-12-05 (T6): widget de tareas. Fijadas propias en `settings.json` (`BarSettings.Pinned`): null = mostrar las de Windows
+  (`User Pinned\TaskBar`, en orden alfabético porque el orden real está en un blob del registro) sin escribir nada; al fijar,
+  desfijar o reordenar se guarda la lista entera y desde ahí es del usuario. Un botón por app (AUMID si fijada y ventana lo
+  tienen, si no exe); clic en un grupo cicla sus ventanas (no hay vistas previas); sin etiquetas, así que la compresión pasa
+  directo de íconos a desborde (botón de 32 con popup `StaysOpen=false`, máx. 8 columnas); el botón activo nunca queda en el
+  desborde (`TaskMetrics.Split`). `App/Tasks/TasksModel` agrupa los cambios de `TaskWindowSource` en una recomputación por
+  tanda (Background + flag) y descarta cargas viejas con un contador de generación; los cambios de estructura los aplica
+  `BarController.Render` (`SyncTasks` → `MeasureZones` → `ZoneLayout.FitTasks` → `ApplyFit`) para no dibujar un cuadro con el
+  ajuste viejo. Menús y popups de widgets: `WidgetServices.HoldBar` con contador (el menú del área vacía también pasa por él)
+  y `BringBarToForeground` antes de abrir. Mayús se lee con `GetAsyncKeyState` (la barra `NOACTIVATE` no tiene el teclado al
+  día). Apagado: pasos "soltar las tareas" y "soltar el shell de apps" antes de restaurar. Limitación: apps con AUMID solo de
+  proceso (p. ej. Discord) pueden no emparejarse con su fijada.
+  Verificado en vivo (2560×1440 al 100 %, capturas de la barra con `PrintWindow`, sin `SendInput`): fijadas y abiertas con
+  íconos; raya de acento + fondo en la activa y gris en las abiertas; abrir y cerrar una ventana (el botón aparece y se va);
+  53 apps (ventanas de prueba con AUMID propio) → desborde en Floating, Islands y Docked arriba, sin desborde en Dynamic
+  (entran todas); el botón activo sigue visible. Corregido en la revisión: el chevron del desborde no cambiaba al pasar de
+  abajo a arriba sin recrear las vistas (ahora se actualiza en `Sync`). Sin verificar (piden clics reales del usuario): menú
+  contextual, fijar/desfijar, clic del medio, Mayús+clic, arrastrar fijadas, popup de desborde, minimizar con clic; DPI ≠ 100 %
+  y multi-monitor.

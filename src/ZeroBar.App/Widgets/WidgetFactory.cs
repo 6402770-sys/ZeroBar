@@ -10,7 +10,7 @@ public static class WidgetFactory
     public static WidgetView? Create(WidgetInstance instance, WidgetContext context) => instance.Type switch
     {
         WidgetTypes.Start => new StartFillerView(instance, context),
-        WidgetTypes.Tasks => new TasksFillerView(instance, context),
+        WidgetTypes.Tasks => new TasksView(instance, context),
         WidgetTypes.Tray => new TrayFillerView(instance, context),
         WidgetTypes.Network => new GlyphFillerView(instance, context, FillerWidgets.WifiGlyph),
         WidgetTypes.Volume => new GlyphFillerView(instance, context, FillerWidgets.VolumeGlyph),

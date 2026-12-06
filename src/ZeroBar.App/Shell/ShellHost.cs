@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using ManagedShell;
 using ManagedShell.AppBar;
+using ManagedShell.Common.Enums;
 using ManagedShell.Common.Logging;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
@@ -50,6 +51,12 @@ public sealed class ShellHost
     /// La ventana y el rect reservado ya se reaplicaron (tras cada <see cref="RequestLayout"/>): la barra redibuja sus superficies. Hilo de UI.
     /// </summary>
     public event Action? LayoutApplied;
+
+    /// <summary>
+    /// ManagedShell arrancó (hilo de UI, dentro de <see cref="Start"/>): el widget de tareas toma de ahí las ventanas abiertas. Quien se
+    /// suscribe suelta lo que tomó antes del apagado, que destruye el <see cref="ShellManager"/> en <see cref="RestoreAll"/>.
+    /// </summary>
+    public event Action<ShellManager>? ShellStarted;
 
     /// <summary>Posiciona la ventana según la geometría actual, sin tocar la barra nativa (antes de mostrarla).</summary>
     public void PlaceWindow(nint hwnd) => NativeWindow.SetBounds(hwnd, ComputeLayout().Window);
@@ -264,12 +271,21 @@ public sealed class ShellHost
             ShellLogger.Severity = LogSeverity.Warning;
             ShellLogger.Log += OnShellLog;
             // No se toca ExplorerHelper.HideExplorerTaskbar: ocultar la nativa es responsabilidad de este host.
-            _shell = new ShellManager(ShellManager.DefaultShellConfig);
+            ShellConfig config = ShellManager.DefaultShellConfig;
+            config.TaskIconSize = IconSize.Large; // íconos grandes para los botones de tareas (ManagedShell los pide a esa resolución)
+            _shell = new ShellManager(config);
             _shell.FullScreenHelper.FullScreenApps.CollectionChanged += OnFullScreenAppsChanged;
         }
         catch (Exception ex)
         {
             Log.Error("no se pudo iniciar ManagedShell; se sigue sin él", ex);
+        }
+
+        // Aparte: un oyente que falla no debe contarse como un ManagedShell que no arrancó.
+        if (_shell is { } started)
+        {
+            try { ShellStarted?.Invoke(started); }
+            catch (Exception ex) { Log.Error("falló un oyente de ShellStarted", ex); }
         }
     }
 

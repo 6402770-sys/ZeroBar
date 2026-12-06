@@ -1,0 +1,288 @@
+using FluentAssertions;
+using ZeroBar.Core.Layout;
+using ZeroBar.Core.Settings;
+using ZeroBar.Core.Tasks;
+
+namespace ZeroBar.Core.Tests;
+
+public class TasksTests
+{
+    private const string Chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+    private const string Code = @"C:\Users\u\AppData\Local\Programs\Microsoft VS Code\Code.exe";
+    private const string Explorer = @"C:\Windows\explorer.exe";
+
+    private static TaskWindow W(long h, string exe = "", string aumid = "", bool active = false, bool min = false,
+        bool flash = false, long last = 0, bool uwp = false, string title = "") =>
+        new(h, title.Length > 0 ? title : $"w{h}", aumid, exe, uwp)
+        { IsActive = active, IsMinimized = min, IsFlashing = flash, LastActivated = last };
+
+    private static ResolvedPin Pin(string name, string target = "", string aumid = "", string path = "") =>
+        new(new PinnedApp { Name = name, Path = path.Length > 0 ? path : target, AppUserModelId = aumid }, aumid, target);
+
+    private static TaskButton Button(params TaskWindow[] windows) => new("k", -1, null, windows);
+
+    // ---- AppIdentity ----
+
+    [Fact]
+    public void Paths_compare_normalized()
+    {
+        AppIdentity.NormalizePath("  \"C:/Program Files/App/App.EXE\" ").Should().Be(@"c:\program files\app\app.exe");
+        AppIdentity.NormalizePath(null).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Explorer_windows_get_the_explorer_aumid()
+    {
+        AppIdentity.EffectiveAumid("", Explorer).Should().Be(AppIdentity.ExplorerAumid);
+        AppIdentity.EffectiveAumid("", @"C:\Windows\System32\notepad.exe").Should().BeEmpty();
+        AppIdentity.EffectiveAumid("X.Y", Explorer).Should().Be("X.Y");
+    }
+
+    [Fact]
+    public void Window_key_prefers_aumid_then_exe_then_handle()
+    {
+        AppIdentity.KeyOf(W(1, Chrome, "Chrome")).Should().Be("aumid:chrome");
+        AppIdentity.KeyOf(W(1, Code)).Should().Be("exe:" + Code.ToLowerInvariant());
+        AppIdentity.KeyOf(W(7)).Should().Be("hwnd:7");
+    }
+
+    [Fact]
+    public void Pin_matches_by_aumid_when_both_have_one()
+    {
+        var pin = Pin("Chrome", Chrome, "Chrome");
+        AppIdentity.Matches(pin, W(1, Chrome, "Chrome")).Should().BeTrue();
+        AppIdentity.Matches(pin, W(1, Chrome, "Chrome.Profile2")).Should().BeFalse("otro perfil es otra app aunque sea el mismo exe");
+    }
+
+    [Fact]
+    public void Pin_matches_by_exe_when_an_aumid_is_missing()
+    {
+        AppIdentity.Matches(Pin("Code", Code), W(1, Code.ToUpperInvariant())).Should().BeTrue();
+        AppIdentity.Matches(Pin("Code", Code, "Some.Aumid"), W(1, Code)).Should().BeTrue();
+        AppIdentity.Matches(Pin("Code", Code), W(1, Chrome)).Should().BeFalse();
+        AppIdentity.Matches(Pin("Store", aumid: "App_x!App"), W(1, "")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void File_explorer_shortcut_matches_explorer_windows()
+    {
+        var pin = Pin("File Explorer", target: "", aumid: AppIdentity.ExplorerAumid, path: @"C:\pins\File Explorer.lnk");
+        AppIdentity.Matches(pin, W(1, Explorer)).Should().BeTrue();
+        AppIdentity.KeyOf(pin).Should().Be(AppIdentity.KeyOf(W(1, Explorer)));
+    }
+
+    [Fact]
+    public void Unresolved_pin_uses_exe_as_target_but_not_a_shortcut()
+    {
+        ResolvedPin.Unresolved(new PinnedApp { Path = Code }).TargetPath.Should().Be(Code);
+        ResolvedPin.Unresolved(new PinnedApp { Path = @"C:\x\App.lnk" }).TargetPath.Should().BeEmpty();
+    }
+
+    // ---- TaskList ----
+
+    [Fact]
+    public void Pins_come_first_in_order_then_running_apps_in_order_of_appearance()
+    {
+        var pins = new[] { Pin("Code", Code), Pin("Chrome", Chrome, "Chrome") };
+        var windows = new[] { W(1, @"C:\a\notepad.exe"), W(2, Chrome, "Chrome"), W(3, @"C:\a\calc.exe"), W(4, @"C:\a\notepad.exe") };
+
+        var buttons = TaskList.Build(pins, windows);
+
+        buttons.Select(b => b.Name).Should().Equal("Code", "Chrome", "w1", "w3");
+        buttons[0].Windows.Should().BeEmpty();
+        buttons[0].PinIndex.Should().Be(0);
+        buttons[1].Windows.Select(w => w.Handle).Should().Equal(2);
+        buttons[2].Windows.Select(w => w.Handle).Should().Equal(1, 4);
+        buttons[2].IsPinned.Should().BeFalse();
+        buttons.Select(b => b.Key).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public void Window_goes_to_the_first_matching_pin_and_duplicate_pins_get_unique_keys()
+    {
+        var pins = new[] { Pin("Code", Code), Pin("Code (exe)", Code) };
+        var buttons = TaskList.Build(pins, [W(1, Code)]);
+        buttons.Should().HaveCount(2);
+        buttons[0].Windows.Should().HaveCount(1);
+        buttons[1].Windows.Should().BeEmpty();
+        buttons[0].Key.Should().NotBe(buttons[1].Key);
+    }
+
+    [Fact]
+    public void Keys_are_stable_when_windows_come_and_go()
+    {
+        var pins = new[] { Pin("Code", Code) };
+        var a = TaskList.Build(pins, []);
+        var b = TaskList.Build(pins, [W(1, Code), W(2, Chrome)]);
+        b[0].Key.Should().Be(a[0].Key);
+    }
+
+    [Fact]
+    public void Button_state_and_texts()
+    {
+        var b = Button(W(1, Code, active: true, title: "main.cs - Code"));
+        b.IsActive.Should().BeTrue();
+        b.ToolTip.Should().Be("main.cs - Code");
+        Button(W(1, Code, active: true, min: true)).IsActive.Should().BeFalse();
+        Button(W(1, Code, flash: true)).IsFlashing.Should().BeTrue();
+        Button(W(1, Code, flash: true), W(2, Code, active: true)).IsFlashing.Should().BeFalse();
+        new TaskButton("k", 0, Pin("Code", Code), [W(1, Code), W(2, Code)]).ToolTip.Should().Be("Code");
+    }
+
+    // ---- TaskActions ----
+
+    [Fact]
+    public void Click_on_pinned_without_windows_launches_it()
+    {
+        var pin = Pin("Code", Code);
+        var action = TaskActions.OnClick(new TaskButton("k", 0, pin, []), TaskClick.Primary);
+        action.Kind.Should().Be(TaskActionKind.Launch);
+        action.App.Should().Be(pin.App);
+    }
+
+    [Fact]
+    public void Click_activates_or_minimizes_a_single_window()
+    {
+        TaskActions.OnClick(Button(W(5, Code)), TaskClick.Primary).Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+        TaskActions.OnClick(Button(W(5, Code, active: true)), TaskClick.Primary).Should().Be(new TaskAction(TaskActionKind.Minimize, 5));
+        TaskActions.OnClick(Button(W(5, Code, active: true, min: true)), TaskClick.Primary)
+            .Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+    }
+
+    [Fact]
+    public void Click_on_a_group_cycles_from_the_active_window_or_picks_the_most_recent()
+    {
+        var group = Button(W(1, Code), W(2, Code, active: true), W(3, Code));
+        TaskActions.OnClick(group, TaskClick.Primary).Handle.Should().Be(3);
+        TaskActions.OnClick(Button(W(1, Code), W(2, Code), W(3, Code, active: true)), TaskClick.Primary).Handle.Should().Be(1);
+        TaskActions.OnClick(Button(W(1, Code, last: 4), W(2, Code, last: 9), W(3, Code)), TaskClick.Primary).Handle.Should().Be(2);
+        TaskActions.OnClick(Button(W(1, Code), W(2, Code)), TaskClick.Primary).Handle.Should().Be(1);
+    }
+
+    [Fact]
+    public void Middle_and_shift_click_launch_another_instance()
+    {
+        var pin = Pin("Code", Code);
+        TaskActions.OnClick(new TaskButton("k", 0, pin, [W(1, Code)]), TaskClick.Middle).App.Should().Be(pin.App);
+
+        var a = TaskActions.OnClick(Button(W(1, Chrome, "Chrome")), TaskClick.ShiftPrimary);
+        a.Kind.Should().Be(TaskActionKind.Launch);
+        a.App!.Path.Should().Be(Chrome);
+
+        TaskActions.OnClick(Button(W(1)), TaskClick.Middle).Should().Be(TaskAction.None);
+    }
+
+    [Fact]
+    public void Store_apps_are_pinned_and_launched_by_aumid()
+    {
+        var pin = TaskActions.PinFor(W(1, @"C:\Program Files\WindowsApps\x\app.exe", "App_x!App", uwp: true), "App");
+        pin!.Path.Should().BeEmpty();
+        pin.AppUserModelId.Should().Be("App_x!App");
+
+        var desktop = TaskActions.PinFor(W(1, Chrome, "Chrome"), "Chrome");
+        desktop!.Path.Should().Be(Chrome);
+        desktop.AppUserModelId.Should().Be("Chrome");
+
+        TaskActions.PinFor(W(1), "x").Should().BeNull();
+    }
+
+    [Fact]
+    public void Menu_items_follow_the_button_state()
+    {
+        var pin = Pin("Code", Code);
+        TaskActions.MenuFor(new TaskButton("k", 0, pin, [])).Should().Equal(TaskMenuItem.Open, TaskMenuItem.Unpin);
+        TaskActions.MenuFor(new TaskButton("k", 0, pin, [W(1, Code)]))
+            .Should().Equal(TaskMenuItem.NewWindow, TaskMenuItem.Unpin, TaskMenuItem.CloseWindow);
+        TaskActions.MenuFor(Button(W(1, Code), W(2, Code)))
+            .Should().Equal(TaskMenuItem.NewWindow, TaskMenuItem.Pin, TaskMenuItem.CloseAll);
+        TaskActions.MenuFor(Button(W(1))).Should().Equal(TaskMenuItem.CloseWindow);
+    }
+
+    // ---- PinList ----
+
+    [Fact]
+    public void Normalize_drops_empty_and_repeated_pins()
+    {
+        var list = PinList.Normalize(
+        [
+            new PinnedApp { Name = " Code ", Path = Code },
+            null,
+            new PinnedApp { Name = "dup", Path = Code.ToUpperInvariant() },
+            new PinnedApp { Name = "empty" },
+            new PinnedApp { Name = "store", AppUserModelId = "App_x!App" },
+            new PinnedApp { Name = null!, Path = null!, Arguments = null!, AppUserModelId = "Other!App" },
+        ]);
+        list.Select(p => p.Name).Should().Equal("Code", "store", "");
+        list[2].Path.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Add_remove_and_move_pins()
+    {
+        IReadOnlyList<PinnedApp> list = [];
+        list = PinList.Add(list, new PinnedApp { Name = "A", Path = @"C:\a.exe" });
+        list = PinList.Add(list, new PinnedApp { Name = "B", Path = @"C:\b.exe" });
+        list = PinList.Add(list, new PinnedApp { Name = "C", Path = @"C:\c.exe" }, index: 0);
+        PinList.Add(list, new PinnedApp { Name = "A again", Path = @"c:\A.EXE" }).Should().BeSameAs(list);
+        PinList.Add(list, new PinnedApp { Name = "nothing" }).Should().BeSameAs(list);
+        list.Select(p => p.Name).Should().Equal("C", "A", "B");
+
+        PinList.Move(list, 0, 2).Select(p => p.Name).Should().Equal("A", "B", "C");
+        PinList.Move(list, 2, 0).Select(p => p.Name).Should().Equal("B", "C", "A");
+        PinList.Move(list, 1, 99).Select(p => p.Name).Should().Equal("C", "B", "A");
+        PinList.Move(list, 5, 0).Should().BeSameAs(list);
+        PinList.RemoveAt(list, 1).Select(p => p.Name).Should().Equal("C", "B");
+        PinList.RemoveAt(list, 3).Should().BeSameAs(list);
+    }
+
+    [Theory]
+    [InlineData(-30, 0)]
+    [InlineData(10, 0)]
+    [InlineData(45, 1)]
+    [InlineData(119, 2)]
+    [InlineData(500, 2)]
+    public void Drag_target_stays_inside_the_pins(double x, int expected) => PinList.DragTarget(x, 40, 3).Should().Be(expected);
+
+    // ---- TaskMetrics ----
+
+    [Fact]
+    public void Measure_uses_40_px_cells_and_a_32_px_overflow_button()
+    {
+        var m = TaskMetrics.Measure(5);
+        m.LabeledWidth.Should().Be(200);
+        m.IconsOnlyWidth.Should().Be(200);
+        ZoneLayout.FitTasks(m, 150).Should().Be(new TasksFit(TasksDisplay.Overflow, 2, 112));
+    }
+
+    [Fact]
+    public void Split_keeps_order_and_promotes_a_hidden_active_button()
+    {
+        var buttons = Enumerable.Range(1, 5).Select(i => Button(W(i, $@"C:\{i}.exe", active: i == 5))).ToList();
+
+        var (visible, hidden) = TaskMetrics.Split(buttons, new TasksFit(TasksDisplay.Overflow, 3, 152));
+        visible.Select(b => b.Windows[0].Handle).Should().Equal(1, 2, 5);
+        hidden.Select(b => b.Windows[0].Handle).Should().Equal(3, 4);
+
+        TaskMetrics.Split(buttons, new TasksFit(TasksDisplay.IconsOnly, 5, 200)).Visible.Should().HaveCount(5);
+        TaskMetrics.Split(buttons, new TasksFit(TasksDisplay.Overflow, 0, 32)).Hidden.Should().HaveCount(5);
+    }
+
+    // ---- Settings ----
+
+    [Fact]
+    public void Pinned_is_null_until_saved_and_round_trips()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "zb-tasks-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var store = new SettingsStore(Path.Combine(dir, "settings.json"));
+            store.Load().Pinned.Should().BeNull();
+            store.Update(s => s with { Pinned = [new PinnedApp { Name = "Code", Path = Code }, new PinnedApp { Name = "x" }] });
+
+            var reloaded = new SettingsStore(store.Path).Load();
+            reloaded.Pinned.Should().ContainSingle().Which.Should().Be(new PinnedApp { Name = "Code", Path = Code });
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+}

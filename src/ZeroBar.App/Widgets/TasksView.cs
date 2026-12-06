@@ -1,0 +1,549 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using ZeroBar.App.Tasks;
+using ZeroBar.App.Theming;
+using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Layout;
+using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
+using ZeroBar.Core.Tasks;
+using ZeroBar.Platform.Shell;
+
+namespace ZeroBar.App.Widgets;
+
+/// <summary>
+/// Widget de tareas (SPEC §Diseño → Tareas): una celda de 40 por app (fijadas primero), con la lista que arma <see cref="TasksModel"/>.
+/// La barra lo comprime: <see cref="MeasureInfo"/> dice cuánto necesita, <c>BarController.Render</c> calcula el ajuste con
+/// <see cref="ZoneLayout.FitTasks(BarGeometryInput, BarZone, double, TasksMeasure)"/> y se lo da a <see cref="ApplyFit"/>; lo que no
+/// entra va a un botón de desborde con un popup. Un cambio de estado de las ventanas (título, parpadeo, ícono) se aplica en el
+/// lugar; uno de estructura (botones que aparecen, desaparecen o se reordenan) lo aplica la barra en su próximo dibujo
+/// (<see cref="Sync"/>), para no mostrar un cuadro con un ajuste viejo.
+/// </summary>
+internal sealed class TasksView : WidgetView
+{
+    // Columnas máximas del popup de desborde.
+    private const int PopupColumns = 8;
+
+    private readonly TasksModel _model;
+    private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+    private Dictionary<string, TaskButtonView> _views = [];
+    private IReadOnlyList<TaskButton> _all = [];
+    private IReadOnlyList<TaskButton> _visible = [];
+    private IReadOnlyList<TaskButton> _hidden = [];
+    private TasksFit? _fit;
+
+    private Border? _overflowButton;
+    private TextBlock? _overflowGlyph;
+    private Popup? _popup;
+    private WrapPanel? _popupPanel;
+    private bool _popupHeld;
+    private long _popupClosedAt;
+
+    public TasksView(WidgetInstance instance, WidgetContext context) : base(instance, context)
+    {
+        _model = context.Services.Tasks;
+        Child = _row;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        Apply(_model.Buttons);
+    }
+
+    /// <summary>Lo que necesita para <see cref="ZoneLayout.FitTasks(BarGeometryInput, BarZone, double, TasksMeasure)"/>: un botón por app, solo íconos.</summary>
+    public TasksMeasure MeasureInfo => TaskMetrics.Measure(_all.Count);
+
+    /// <summary>
+    /// Toma la lista vigente del modelo (la barra lo llama en cada dibujo, antes de medir) y pone el chevron del desborde según el
+    /// borde actual: la barra puede cambiar de borde sin recrear las vistas (mismo alto).
+    /// </summary>
+    public void Sync()
+    {
+        Apply(_model.Buttons);
+        string glyph = OverflowGlyph();
+        if (_overflowGlyph is not null && _overflowGlyph.Text != glyph) _overflowGlyph.Text = glyph;
+    }
+
+    /// <summary>Cuántos botones se ven y si el resto va al desborde. El mismo ajuste no hace nada.</summary>
+    public void ApplyFit(TasksFit fit)
+    {
+        if (_fit == fit) return;
+        _fit = fit;
+        Rebuild(_all);
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _model.Changed -= OnModelChanged;
+        _model.Changed += OnModelChanged;
+        _model.RectProvider = ButtonRectFor;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _model.Changed -= OnModelChanged;
+        if (_model.RectProvider == (Func<long, PixelRect?>)ButtonRectFor) _model.RectProvider = null;
+        if (_popup is not null) _popup.IsOpen = false;
+        SetPopupHeld(false);
+    }
+
+    private void OnModelChanged()
+    {
+        IReadOnlyList<TaskButton> buttons = _model.Buttons;
+        if (SameStructure(buttons)) Apply(buttons);
+        else Context.Services.RequestRender(); // la estructura la aplica Render (Sync) con el ajuste nuevo en la misma tanda
+    }
+
+    // ---- Estructura ----
+
+    private (IReadOnlyList<TaskButton> Visible, IReadOnlyList<TaskButton> Hidden) SplitFor(IReadOnlyList<TaskButton> buttons) =>
+        _fit is { } fit ? TaskMetrics.Split(buttons, fit) : (buttons, []);
+
+    private bool SameStructure(IReadOnlyList<TaskButton> buttons)
+    {
+        var (visible, hidden) = SplitFor(buttons);
+        return SameKeys(visible, _visible) && SameKeys(hidden, _hidden);
+    }
+
+    private static bool SameKeys(IReadOnlyList<TaskButton> a, IReadOnlyList<TaskButton> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+            if (a[i].Key != b[i].Key || a[i].PinIndex != b[i].PinIndex) return false;
+        return true;
+    }
+
+    private void Apply(IReadOnlyList<TaskButton> buttons)
+    {
+        if (SameStructure(buttons)) UpdateInPlace(buttons);
+        else Rebuild(buttons);
+    }
+
+    private void UpdateInPlace(IReadOnlyList<TaskButton> buttons)
+    {
+        _all = buttons;
+        var (visible, hidden) = SplitFor(buttons);
+        _visible = visible;
+        _hidden = hidden;
+        foreach (TaskButton b in visible)
+            if (_views.TryGetValue(b.Key, out TaskButtonView? view)) view.Bind(b, _model.IconFor(b));
+        if (_popupPanel is not null)
+            foreach (TaskButtonView view in _popupPanel.Children.OfType<TaskButtonView>())
+                if (hidden.FirstOrDefault(h => h.Key == view.Button.Key) is { } b) view.Bind(b, _model.IconFor(b));
+    }
+
+    private void Rebuild(IReadOnlyList<TaskButton> buttons)
+    {
+        _all = buttons;
+        var (visible, hidden) = SplitFor(buttons);
+        _visible = visible;
+        _hidden = hidden;
+
+        var next = new Dictionary<string, TaskButtonView>(visible.Count, StringComparer.Ordinal);
+        _row.Children.Clear();
+        foreach (TaskButton b in visible)
+        {
+            if (!_views.TryGetValue(b.Key, out TaskButtonView? view))
+                view = new TaskButtonView(_model, Context, inPopup: false, afterClick: null);
+            view.Bind(b, _model.IconFor(b));
+            next[b.Key] = view;
+            _row.Children.Add(view);
+        }
+        _views = next;
+
+        if (hidden.Count > 0)
+        {
+            _overflowButton ??= CreateOverflowButton();
+            _row.Children.Add(_overflowButton);
+            if (_popup is { IsOpen: true }) FillPopup();
+        }
+        else if (_popup is not null)
+        {
+            _popup.IsOpen = false;
+        }
+    }
+
+    // ---- Desborde ----
+
+    private Border CreateOverflowButton()
+    {
+        var glyph = _overflowGlyph = Cells.Glyph(OverflowGlyph(), 12);
+        var button = new Border
+        {
+            Width = TaskMetrics.Overflow,
+            Height = Context.CellHeight,
+            CornerRadius = new CornerRadius(6),
+            Background = Brushes.Transparent,
+            VerticalAlignment = VerticalAlignment.Center,
+            UseLayoutRounding = true,
+            Child = glyph,
+        };
+        button.MouseEnter += (_, _) => button.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
+        button.MouseLeave += (_, _) => button.Background = Brushes.Transparent;
+        button.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            ToggleOverflow();
+        };
+        button.MouseRightButtonUp += (_, e) => e.Handled = true; // sin menú propio, y que no abra el del área vacía
+        return button;
+    }
+
+    // Chevron hacia donde se abre el popup: arriba si la barra está abajo, abajo si está arriba.
+    private string OverflowGlyph() => Context.Services.Edge() == BarEdge.Bottom ? "" : "";
+
+    private void ToggleOverflow()
+    {
+        if (_overflowButton is null) return;
+        // Con StaysOpen = false un clic en el botón con el popup abierto lo cierra al apretar y, al soltar, lo volvería a abrir.
+        if (_popup is { IsOpen: false } && Environment.TickCount64 - _popupClosedAt < 250) return;
+        if (_popup is { IsOpen: true })
+        {
+            _popup.IsOpen = false;
+            return;
+        }
+
+        EnsurePopup();
+        FillPopup();
+        _popup!.Placement = Context.Services.Edge() == BarEdge.Bottom ? PlacementMode.Top : PlacementMode.Bottom;
+        // Como el menú del área vacía: sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera.
+        Context.Services.BringBarToForeground();
+        _popup.IsOpen = true;
+    }
+
+    private void EnsurePopup()
+    {
+        if (_popup is not null) return;
+        _popupPanel = new WrapPanel { Orientation = Orientation.Horizontal };
+        var frame = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(4),
+            Child = _popupPanel,
+            UseLayoutRounding = true,
+        };
+        frame.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout);
+        frame.SetResourceReference(Border.BorderBrushProperty, BarResources.FlyoutBorder);
+        TextElement.SetFontFamily(frame, Cells.TextFont);
+        TextElement.SetFontSize(frame, 13);
+        frame.SetResourceReference(TextElement.ForegroundProperty, BarResources.Text);
+
+        _popup = new Popup
+        {
+            StaysOpen = false,
+            AllowsTransparency = true,
+            PlacementTarget = _overflowButton,
+            Child = frame,
+        };
+        _popup.Opened += (_, _) => SetPopupHeld(true);
+        _popup.Closed += (_, _) =>
+        {
+            _popupClosedAt = Environment.TickCount64;
+            SetPopupHeld(false);
+        };
+    }
+
+    private void FillPopup()
+    {
+        if (_popupPanel is null) return;
+        _popupPanel.Children.Clear();
+        _popupPanel.Width = Math.Min(_hidden.Count, PopupColumns) * TaskMetrics.Cell;
+        foreach (TaskButton b in _hidden)
+        {
+            var view = new TaskButtonView(_model, Context, inPopup: true, afterClick: () => { if (_popup is not null) _popup.IsOpen = false; });
+            view.Bind(b, _model.IconFor(b));
+            _popupPanel.Children.Add(view);
+        }
+    }
+
+    // Una sola retención por popup aunque Opened/Closed se repitan.
+    private void SetPopupHeld(bool held)
+    {
+        if (_popupHeld == held) return;
+        _popupHeld = held;
+        Context.Services.HoldBar(held);
+    }
+
+    // ---- Animación de minimizar ----
+
+    /// <summary>Rect en píxeles físicos de pantalla del botón que tiene la ventana <paramref name="handle"/> (o del de desborde si está escondido).</summary>
+    private PixelRect? ButtonRectFor(long handle)
+    {
+        TaskButton? button = _all.FirstOrDefault(b => b.Windows.Any(w => w.Handle == handle));
+        if (button is null) return null;
+        FrameworkElement? target = _views.TryGetValue(button.Key, out TaskButtonView? view) ? view : _overflowButton;
+        if (target is null || !target.IsLoaded || PresentationSource.FromVisual(target) is null) return null;
+        Point topLeft = target.PointToScreen(new Point(0, 0));
+        DpiScale dpi = VisualTreeHelper.GetDpi(target);
+        return new PixelRect(
+            (int)Math.Round(topLeft.X), (int)Math.Round(topLeft.Y),
+            (int)Math.Round(target.ActualWidth * dpi.DpiScaleX), (int)Math.Round(target.ActualHeight * dpi.DpiScaleY));
+    }
+}
+
+/// <summary>
+/// Un botón de tareas: celda de 40 × alto con el ícono de 24 y una raya de 16 × 3 abajo (acento si la app está en primer plano, gris si
+/// está abierta, naranja si pide atención). Clic izquierdo, del medio y Mayús+clic; clic derecho con menú; las fijadas se arrastran para
+/// reordenarlas. Todo lo que cambia (estado, título, ícono) se actualiza en el lugar con <see cref="Bind"/>.
+/// </summary>
+internal sealed class TaskButtonView : Border
+{
+    private static readonly Brush Orange = Frozen(Color.FromRgb(0xF7, 0x63, 0x0C));
+
+    private readonly TasksModel _model;
+    private readonly WidgetServices _services;
+    private readonly bool _inPopup;
+    private readonly Action? _afterClick;
+    private readonly Image _icon;
+    private readonly Border _placeholder;
+    private readonly Border _stripe;
+    private readonly TranslateTransform _drag = new();
+
+    private TaskButton _button = null!;
+    private bool _pressed, _dragging, _middlePressed, _menuHeld, _hover;
+    private double _startX;
+    private string? _stripeKey;
+
+    public TaskButtonView(TasksModel model, WidgetContext context, bool inPopup, Action? afterClick)
+    {
+        _model = model;
+        _services = context.Services;
+        _inPopup = inPopup;
+        _afterClick = afterClick;
+
+        Width = TaskMetrics.Cell;
+        Height = context.CellHeight;
+        CornerRadius = new CornerRadius(6);
+        Background = Brushes.Transparent; // no nulo: así recibe el mouse
+        VerticalAlignment = VerticalAlignment.Center;
+        UseLayoutRounding = true;
+        RenderTransform = _drag;
+
+        _icon = new Image
+        {
+            Width = TaskMetrics.Icon,
+            Height = TaskMetrics.Icon,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
+        _placeholder = Cells.Box(TaskMetrics.Icon, 4, BarResources.Gray);
+        _placeholder.HorizontalAlignment = HorizontalAlignment.Center;
+        _placeholder.VerticalAlignment = VerticalAlignment.Center;
+        _stripe = Cells.Bar(16, 3, 1.5, BarResources.Gray);
+        _stripe.HorizontalAlignment = HorizontalAlignment.Center;
+        _stripe.VerticalAlignment = VerticalAlignment.Bottom;
+        _stripe.Margin = new Thickness(0, 0, 0, 2); // a 2 px del borde inferior de la celda
+
+        var content = new Grid { IsHitTestVisible = false };
+        content.Children.Add(_placeholder);
+        content.Children.Add(_icon);
+        content.Children.Add(_stripe);
+        Child = content;
+    }
+
+    public TaskButton Button => _button;
+
+    /// <summary>Pone el estado vigente del botón (ícono, raya, tooltip, fondo). Si cambia la fijada que se estaba arrastrando, corta el arrastre.</summary>
+    public void Bind(TaskButton button, ImageSource? icon)
+    {
+        if (_dragging && _button is not null && _button.Key != button.Key) CancelDrag();
+        _button = button;
+
+        if (!ReferenceEquals(_icon.Source, icon)) _icon.Source = icon;
+        _icon.Visibility = icon is null ? Visibility.Hidden : Visibility.Visible;
+        _placeholder.Visibility = icon is null ? Visibility.Visible : Visibility.Hidden;
+
+        _stripe.Visibility = button.IsRunning ? Visibility.Visible : Visibility.Hidden;
+        string key = button.IsFlashing ? "flash" : button.IsActive ? BarResources.Accent : BarResources.Gray;
+        if (_stripeKey != key)
+        {
+            _stripeKey = key;
+            if (key == "flash") _stripe.Background = Orange;
+            else _stripe.SetResourceReference(Border.BackgroundProperty, key);
+        }
+
+        string tip = button.ToolTip;
+        if ((ToolTip as string ?? "") != tip) ToolTip = tip.Length == 0 ? null : tip;
+        UpdateBackground();
+    }
+
+    private static Brush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private void UpdateBackground()
+    {
+        if (_button is { IsActive: true } || _hover) SetResourceReference(BackgroundProperty, BarResources.Hover);
+        else Background = Brushes.Transparent;
+    }
+
+    protected override void OnMouseEnter(MouseEventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hover = true;
+        UpdateBackground();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = false;
+        UpdateBackground();
+    }
+
+    // ---- Clics y arrastre ----
+
+    // Una fijada se arrastra solo si está en su lugar de la fila (no en el popup ni desplazada por el botón activo que sube del desborde).
+    private bool CanDrag => !_inPopup && _button.IsPinned && Parent is Panel row && row.Children.IndexOf(this) == _button.PinIndex;
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        _pressed = true;
+        _dragging = false;
+        if (CanDrag && Parent is Panel row) _startX = e.GetPosition(row).X;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (!_pressed || !IsMouseCaptured || !CanDrag || Parent is not Panel row) return;
+        double dx = e.GetPosition(row).X - _startX;
+        if (!_dragging)
+        {
+            if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance) return;
+            _dragging = true;
+            Panel.SetZIndex(this, 1);
+        }
+        // Dentro de la zona de las fijadas: [0, n × celda] relativo al primer botón.
+        double slot = row.Children.IndexOf(this) * TaskMetrics.Cell;
+        double max = PinnedCount() * TaskMetrics.Cell - TaskMetrics.Cell;
+        _drag.X = Math.Clamp(dx, -slot, Math.Max(-slot, max - slot));
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (!_pressed) return;
+        _pressed = false;
+        bool wasDragging = _dragging;
+        double center = (Parent is Panel row ? row.Children.IndexOf(this) * TaskMetrics.Cell : 0) + TaskMetrics.Cell / 2 + _drag.X;
+        bool inside = new Rect(RenderSize).Contains(e.GetPosition(this));
+        ReleaseMouseCapture();
+        CancelDrag();
+        e.Handled = true;
+
+        if (wasDragging)
+        {
+            int target = PinList.DragTarget(center, TaskMetrics.Cell, PinnedCount());
+            if (target != _button.PinIndex) _model.MovePin(_button.PinIndex, target);
+        }
+        else if (inside)
+        {
+            _model.Click(_button, NativeWindow.IsShiftDown() ? TaskClick.ShiftPrimary : TaskClick.Primary);
+            _afterClick?.Invoke();
+        }
+    }
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.ChangedButton != MouseButton.Middle) return;
+        _middlePressed = true;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.ChangedButton != MouseButton.Middle || !_middlePressed) return;
+        _middlePressed = false;
+        bool inside = new Rect(RenderSize).Contains(e.GetPosition(this));
+        ReleaseMouseCapture();
+        e.Handled = true;
+        if (!inside) return;
+        _model.Click(_button, TaskClick.Middle);
+        _afterClick?.Invoke();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _pressed = false;
+        _middlePressed = false;
+        CancelDrag();
+    }
+
+    private void CancelDrag()
+    {
+        _dragging = false;
+        _drag.X = 0;
+        Panel.SetZIndex(this, 0);
+    }
+
+    private int PinnedCount() => _model.Buttons.Count(b => b.IsPinned);
+
+    // ---- Menú ----
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseRightButtonUp(e);
+        e.Handled = true; // el widget maneja su menú: que no suba al del área vacía
+        try { ShowMenu(); }
+        catch (Exception ex) { Log.Error("tareas: no se pudo abrir el menú", ex); }
+    }
+
+    private void ShowMenu()
+    {
+        TaskButton button = _button;
+        IReadOnlyList<TaskMenuItem> items = TaskActions.MenuFor(button);
+        if (items.Count == 0) return;
+
+        // FontFamily/FontSize explícitos: no heredar nada de la barra.
+        var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14, PlacementTarget = this, Placement = PlacementMode.MousePoint };
+        menu.Opened += (_, _) => SetMenuHeld(true);
+        menu.Closed += (_, _) => SetMenuHeld(false);
+        foreach (TaskMenuItem item in items)
+        {
+            var entry = new MenuItem { Header = Header(item) };
+            entry.Click += (_, _) => _model.Execute(button, item);
+            menu.Items.Add(entry);
+        }
+        // Como el menú del área vacía: sin la barra en primer plano el menú no se cierra con Esc ni con un clic afuera.
+        _services.BringBarToForeground();
+        menu.IsOpen = true;
+    }
+
+    // Una sola retención por menú aunque Opened/Closed se repitan.
+    private void SetMenuHeld(bool held)
+    {
+        if (_menuHeld == held) return;
+        _menuHeld = held;
+        _services.HoldBar(held);
+    }
+
+    private static string Header(TaskMenuItem item) => item switch
+    {
+        TaskMenuItem.Open => L.T("Abrir", "Open"),
+        TaskMenuItem.NewWindow => L.T("Abrir nueva ventana", "Open new window"),
+        TaskMenuItem.Pin => L.T("Fijar a la barra", "Pin to the bar"),
+        TaskMenuItem.Unpin => L.T("Desfijar de la barra", "Unpin from the bar"),
+        TaskMenuItem.CloseWindow => L.T("Cerrar ventana", "Close window"),
+        TaskMenuItem.CloseAll => L.T("Cerrar todas las ventanas", "Close all windows"),
+        _ => item.ToString(),
+    };
+}

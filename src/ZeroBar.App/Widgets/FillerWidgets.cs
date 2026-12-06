@@ -23,33 +23,6 @@ internal sealed class StartFillerView : WidgetView
         => Child = Cells.Cell(40, context.CellHeight, Cells.Dot(16, BarResources.Accent));
 }
 
-/// <summary>Tareas: 5 celdas 40×40 con un cuadrado gris; la 1.ª con raya de acento y la 2.ª con raya gris.</summary>
-internal sealed class TasksFillerView : WidgetView
-{
-    public TasksFillerView(WidgetInstance instance, WidgetContext context) : base(instance, context)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        for (int i = 0; i < 5; i++)
-        {
-            var content = new Grid();
-            var icon = Cells.Box(24, 4, BarResources.Gray);
-            icon.HorizontalAlignment = HorizontalAlignment.Center;
-            icon.VerticalAlignment = VerticalAlignment.Center;
-            content.Children.Add(icon);
-            if (i < 2)
-            {
-                var stripe = Cells.Bar(16, 3, 1.5, i == 0 ? BarResources.Accent : BarResources.Gray);
-                stripe.HorizontalAlignment = HorizontalAlignment.Center;
-                stripe.VerticalAlignment = VerticalAlignment.Bottom;
-                stripe.Margin = new Thickness(0, 0, 0, 2); // a 2 px del borde inferior de la celda
-                content.Children.Add(stripe);
-            }
-            row.Children.Add(Cells.Cell(40, context.CellHeight, content));
-        }
-        Child = row;
-    }
-}
-
 /// <summary>Bandeja: 3 celdas 32×40 con un cuadrado gris de 16 px.</summary>
 internal sealed class TrayFillerView : WidgetView
 {

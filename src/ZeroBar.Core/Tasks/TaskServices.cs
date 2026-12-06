@@ -1,0 +1,67 @@
+using ZeroBar.Core.Layout;
+
+namespace ZeroBar.Core.Tasks;
+
+/// <summary>
+/// Ventanas abiertas que van en la barra (Platform la implementa sobre <c>ManagedShell.WindowsTasks.Tasks</c>). Por eventos, sin
+/// polling. Se usa desde el hilo de UI.
+/// </summary>
+public interface ITaskWindows
+{
+    /// <summary>Las ventanas, en orden de aparición.</summary>
+    IReadOnlyList<TaskWindow> Snapshot();
+
+    /// <summary>Cambió algo (ventanas, títulos, íconos o estados). Puede llegar en ráfagas: quien escucha agrupa.</summary>
+    event Action? Changed;
+
+    void Activate(long handle);
+    void Minimize(long handle);
+    void Close(long handle);
+}
+
+/// <summary>Lo que el widget de tareas le pide al shell (Platform): fijadas de Windows, resolver accesos directos, íconos y lanzar apps.</summary>
+public interface IAppShell
+{
+    /// <summary>Las fijadas de la barra de Windows (accesos directos de <c>User Pinned\TaskBar</c>), para la primera vez.</summary>
+    Task<IReadOnlyList<PinnedApp>> ReadSystemPinsAsync();
+
+    /// <summary>AUMID y ejecutable reales de una fijada (de un .lnk los lee del acceso directo). Nunca falla: en el peor caso, sin resolver.</summary>
+    Task<ResolvedPin> ResolveAsync(PinnedApp app);
+
+    /// <summary>Ícono de la app, en píxeles, cerca de <paramref name="sizePx"/> de lado; null si no hay.</summary>
+    Task<IconPixels?> LoadIconAsync(PinnedApp app, int sizePx);
+
+    /// <summary>Lanza la app (sin esperar). No lanza excepciones: los errores se loguean.</summary>
+    void Launch(PinnedApp app);
+}
+
+/// <summary>Medidas fijas de los botones de tareas (SPEC §Diseño: celdas de 40×40, ícono de 24) y el reparto con desborde.</summary>
+public static class TaskMetrics
+{
+    public const double Cell = 40, Overflow = 32, Icon = 24;
+
+    /// <summary>Medida para <see cref="ZoneLayout.FitTasks(TasksMeasure, double)"/>. Sin etiquetas: "normal" = íconos solos.</summary>
+    public static TasksMeasure Measure(int count) => new(count, Math.Max(0, count) * Cell, Cell, Overflow);
+
+    /// <summary>
+    /// Qué botones se ven y cuáles van al desborde. Se conserva el orden; si el botón activo quedaría escondido, ocupa el último lugar
+    /// visible (como hace Windows para que la app en primer plano siempre se vea).
+    /// </summary>
+    public static (IReadOnlyList<TaskButton> Visible, IReadOnlyList<TaskButton> Hidden) Split(IReadOnlyList<TaskButton> buttons, TasksFit fit)
+    {
+        ArgumentNullException.ThrowIfNull(buttons);
+        if (fit.Display != TasksDisplay.Overflow || fit.VisibleCount >= buttons.Count) return (buttons, []);
+        int n = Math.Max(0, fit.VisibleCount);
+        var visible = buttons.Take(n).ToList();
+        var hidden = buttons.Skip(n).ToList();
+        int active = hidden.FindIndex(b => b.IsActive);
+        if (n > 0 && active >= 0)
+        {
+            var promoted = hidden[active];
+            hidden.RemoveAt(active);
+            hidden.Insert(0, visible[^1]);
+            visible[^1] = promoted;
+        }
+        return (visible, hidden);
+    }
+}

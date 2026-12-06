@@ -16,6 +16,9 @@ public static class BarResources
     public const string Separator = "ZeroBar.SeparatorBrush";
     public const string Gray = "ZeroBar.GrayBrush";
 
+    /// <summary>Fondo opaco y borde de los flyouts propios (desborde de tareas): el color de la barra sin transparencia.</summary>
+    public const string Flyout = "ZeroBar.FlyoutBrush", FlyoutBorder = "ZeroBar.FlyoutBorderBrush";
+
     public static Color ToColor(Argb c) => Color.FromArgb(c.A, c.R, c.G, c.B);
 
     public static SolidColorBrush ToBrush(Argb c)
@@ -33,5 +36,7 @@ public static class BarResources
         resources[Hover] = ToBrush(palette.Hover);
         resources[Separator] = ToBrush(palette.Separator);
         resources[Gray] = ToBrush(palette.Gray);
+        resources[Flyout] = ToBrush(palette.Background.WithAlpha(255));
+        resources[FlyoutBorder] = ToBrush(palette.Text.WithPercent(12));
     }
 }
