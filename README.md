@@ -1,0 +1,83 @@
+# ZeroBar
+
+Un reemplazo completo de la barra de tareas de Windows 11, con bordes dinámicos (pegada, flotante, islas o dinámica) y muy personalizable. Hecho en C# / .NET 10 / WPF, con prioridad en gastar poca CPU y poca RAM. Es el hermano de [ZeroStart](https://github.com/6402770-sys/ZeroStart): el botón Zero abre ZeroStart si está instalado y, si no, el Inicio de Windows.
+
+[English below](#english)
+
+<!-- Captura: barra en modo flotante -->
+
+<!-- Captura: paneles de reloj/volumen/Wi-Fi -->
+
+## Features
+
+- **Barra y modos:** bordes dinámicos propios con cuatro modos (Pegada, Flotante, Islas y Dinámica), arriba o abajo, con alto, radio de esquinas, margen, contorno y fondo (Sólido, Acrílico o Mica) configurables. Los cambios de ancho se animan.
+- **Auto-ocultar:** nunca, siempre, o cuando una ventana la toca; vuelve al llevar el mouse al borde.
+- **Tareas:** apps fijadas y abiertas; clic activa o minimiza, clic del medio abre otra instancia, clic derecho abre el menú, y arrastrar reordena (una abierta soltada entre las fijadas queda fijada).
+- **Botón Zero:** abre ZeroStart anclado al botón, o el Inicio de Windows si ZeroStart no responde.
+- **Bandeja:** íconos del área de notificación, con promoción de íconos por arrastre.
+- **Reloj, volumen, red y batería:** con paneles propios (volumen y salidas de audio, Wi-Fi con lista de redes y conexión automática).
+- **Multimedia:** widget con visualizer y panel de reproducción.
+- **CPU/RAM:** widget opcional, con muestreo solo mientras está en la barra.
+- **Configuración:** ventana propia con vista previa en vivo; todo se aplica al instante.
+- **Bienvenida:** pantalla en el primer arranque.
+- **Idiomas:** español e inglés.
+- **Tema compartido con ZeroStart:** modo, acento y fondo en `%LOCALAPPDATA%\Zero\theme.json`; cambiarlo en una app lo cambia en la otra.
+
+## Requisitos
+
+Windows 11 23H2 o posterior (x64), igual que ZeroStart.
+
+## Instalación
+
+Todavía no hay una versión publicada ni un instalador (llegará con el instalador). Por ahora, compilá desde el código: ver [Compilar](#compilar).
+
+## Volver a la barra de Windows
+
+La barra nativa **siempre** vuelve si ZeroBar deja de correr. Si ZeroBar se cierra o se cae (incluso con `taskkill /f`), un watchdog la restaura solo. Si hace falta hacerlo a mano:
+
+1. **Desde la barra:** clic derecho en un lugar vacío de la barra → "Restaurar la barra de Windows".
+2. **Por línea de comandos:** `ZeroBar.App.exe --restore-taskbar`. Cierra la ZeroBar que corre y restaura la barra nativa. Con `ZeroBar.App.exe --restore-taskbar --deep` además reinicia el Explorador de Windows, para borrar un auto-ocultar que haya quedado guardado.
+3. **Si nada responde:** Administrador de tareas (Ctrl+Shift+Esc) → Explorador de Windows → Reiniciar.
+
+## Configuración
+
+Clic derecho en un lugar vacío de la barra → "Configuración de ZeroBar". Tiene cuatro páginas: General, Apariencia, Widgets y Acerca de.
+
+Los datos están en `%LOCALAPPDATA%\ZeroBar`: `settings.json` y `zerobar.log`. ZeroBar recarga `settings.json` solo cuando lo editás.
+
+## Datos y privacidad
+
+Todo es local. ZeroBar no tiene telemetría ni cuentas y no envía nada por la red; lo único que toca la red es lo que ya hace Windows (por ejemplo, el panel de Wi-Fi consulta y conecta redes con el sistema).
+
+## Compilar
+
+```powershell
+dotnet build ZeroBar.sln
+dotnet test ZeroBar.sln
+dotnet run --project src/ZeroBar.App
+```
+
+Rescate de la barra nativa:
+
+```powershell
+dotnet run --project src/ZeroBar.App -- --restore-taskbar
+```
+
+## Rendimiento
+
+Mediciones pendientes (T13c).
+
+## English
+
+ZeroBar is a complete replacement for the Windows 11 taskbar, with dynamic borders (docked, floating, islands or dynamic) and heavy customization. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use. It is the sibling of [ZeroStart](https://github.com/6402770-sys/ZeroStart): the Zero button opens ZeroStart if installed, otherwise the Windows Start menu.
+
+- **Install:** there is no published release or installer yet (it will come with the installer). For now, build from source: `dotnet build ZeroBar.sln`, then `dotnet run --project src/ZeroBar.App`. Windows 11 23H2+ x64.
+- **Getting the Windows taskbar back:** it returns on its own if ZeroBar closes or crashes (watchdog). Manually: right-click an empty spot on the bar → "Restore the Windows taskbar"; or run `ZeroBar.App.exe --restore-taskbar` (add `--deep` to also restart Explorer); if nothing responds, Task Manager → Windows Explorer → Restart.
+- **Settings:** right-click an empty spot on the bar → ZeroBar settings (General, Appearance, Widgets, About). Data lives in `%LOCALAPPDATA%\ZeroBar` (`settings.json`, `zerobar.log`) and reloads when edited. The theme is shared with ZeroStart via `%LOCALAPPDATA%\Zero\theme.json`.
+- **Privacy:** everything stays local. No telemetry, no accounts, nothing sent over the network by ZeroBar.
+
+## Licencia / License
+
+[MIT](LICENSE)
+
+Usa [ManagedShell](https://github.com/cairoshell/ManagedShell) (Apache-2.0) / Uses ManagedShell (Apache-2.0).

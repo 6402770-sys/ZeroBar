@@ -18,6 +18,11 @@ public partial class AboutPage : Page
         DataCard.Description = AppPaths.Root;
     }
 
+    private void OpenManagedShell_Click(object sender, RoutedEventArgs e)
+    {
+        Process.Start(new ProcessStartInfo("https://github.com/cairoshell/ManagedShell") { UseShellExecute = true })?.Dispose();
+    }
+
     private void OpenData_Click(object sender, RoutedEventArgs e)
     {
         AppPaths.EnsureCreated();

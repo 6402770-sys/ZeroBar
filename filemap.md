@@ -3,6 +3,8 @@
 CLAUDE.md — reglas para agentes y comandos
 filemap.md — este índice
 HANDOFF.md — estado actual para retomar
+README.md — presentación del proyecto (es/en), cómo volver a la barra de Windows, compilar
+LICENSE — MIT (copia de ZeroStart)
 docs/SPEC.md — especificación del MVP (objetivos, arquitectura, bordes dinámicos, diseño)
 docs/PLAN.md — tareas, tiers, estado y decisiones
 docs/SPIKE-managedshell.md — resultado del spike T2a (ManagedShell en Win11 26300)

@@ -19,6 +19,9 @@
         <s:SettingCard Title="ZeroBar" Description="{l:T 'Reemplazo de la barra de tareas de Windows 11.', 'Windows 11 taskbar replacement.'}">
             <TextBlock x:Name="VersionText" Style="{StaticResource Secondary}" VerticalAlignment="Center" />
         </s:SettingCard>
+        <s:SettingCard Title="ManagedShell" Description="{l:T 'Bandeja y tareas. Licencia Apache-2.0.', 'Tray and tasks. Apache-2.0 license.'}">
+            <ui:Button Content="{l:T 'Ver proyecto', 'View project'}" Click="OpenManagedShell_Click" />
+        </s:SettingCard>
         <s:SettingCard x:Name="DataCard" Title="{l:T 'Datos del usuario', 'User data'}">
             <ui:Button Content="{l:T 'Abrir carpeta de datos', 'Open data folder'}" Click="OpenData_Click" />
         </s:SettingCard>

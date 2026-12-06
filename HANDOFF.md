@@ -97,7 +97,10 @@ Arrancar con `/savvy-flow` "Seguí el plan". Orden y tiers (un worker a la vez):
    nueva en `GeneralSettings` (p. ej. `OnboardingShown`), con test de lectura/compatibilidad. Mirar `..\ZeroStart\src\ZeroStart.App\
    Onboarding\` para copiar (con `// Origen`). Se muestra tras el primer render, no bloquea la toma de control. Diseño: describirlo en
    el chat y pedir OK antes de delegar (es UI nueva).
-2. **T13b README** (light): `README.md` es/en con la estructura del de ZeroStart: qué es, capturas (pedírselas al usuario o
+2. **T13b hecha** (commit "T13b: …"): `README.md` es/en (sin capturas: dos comentarios `<!-- Captura -->` de lugar; Instalación =
+   compilar hasta T14; Rendimiento = "pendientes (T13c)", completarlo en T13c), `LICENSE` MIT copiada de ZeroStart, card ManagedShell
+   (Apache-2.0, botón "Ver proyecto") en Acerca de. Al hacer T14 actualizar Instalación. **Próximo: T13c métricas.** Brief original:
+   **T13b README** (light): `README.md` es/en con la estructura del de ZeroStart: qué es, capturas (pedírselas al usuario o
    dejar lugar), instalar, rescate (`--restore-taskbar`, Explorador), configuración, compilar, licencia y aviso de ManagedShell
    (Apache-2.0; también en Acerca de si no está).
 3. **T13c métricas** (orquestador + light): `dotnet publish src/ZeroBar.App -c Release` (ReadyToRun, como ZeroStart) a una carpeta
