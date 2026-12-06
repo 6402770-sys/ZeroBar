@@ -137,6 +137,18 @@ Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decis
   (vista previa en vivo del escritorio con la barra arriba de todo, después Modo con 4 tiles dibujados, sliders de
   alto/radio/margen/separación, contorno, fondo, auto-ocultar, tema compartido), Widgets (tres columnas Izquierda/Centro/
   Derecha con arrastrar y soltar, catálogo de widgets para agregar, ajustes del widget elegido), Acerca de.
+  Detalle aprobado el 2026-12-06: todo se aplica en vivo (sin botón Guardar); una sola ventana a la vez, creada al abrirla y
+  destruida al cerrarla; se abre desde el menú del área vacía. **General**: iniciar con Windows, idioma (Sistema / Español /
+  English), "Restaurar la barra de Windows y salir". **Apariencia**: vista previa (fondo de pantalla + barra dibujada con
+  `BarGeometry`), Modo (4 tiles: Pegada, Flotante, Islas, Dinámica), Posición (Abajo / Arriba), sliders de alto, radio, margen
+  lateral, margen al borde y separación entre islas, contorno (grosor, color, opacidad), opacidad del fondo, reservar espacio,
+  auto-ocultar (Nunca / Siempre / Cuando una ventana la toca), animaciones, y una tarjeta del tema compartido (`theme.json`:
+  claro/oscuro/sistema, acento, fondo Sólido/Acrílico/Mica). **Widgets**: tres columnas con fichas (agarradera, ícono, nombre, ×
+  para quitar), arrastrar dentro y entre columnas, zona vacía con "Soltá widgets acá"; catálogo "Agregar widget" (los que ya están
+  muestran check y no se agregan; espaciador y separador se repiten); al elegir una ficha, sus ajustes abajo: Multimedia →
+  visualizer sí/no (`visualizer`: `on`/`off`); Reloj → fecha automática/siempre/nunca (`date`: `auto`/`always`/`never`); CPU/RAM →
+  ambos/solo CPU/solo RAM (`show`: `both`/`cpu`/`ram`); el resto "Este widget no tiene ajustes". Los ajustes van en
+  `WidgetInstance.Settings`.
 - Textos bilingües es/en como ZeroStart (`L.T("…", "…")`, `{l:T '…', '…'}`).
 
 ## Definición de "hecho" (MVP)
