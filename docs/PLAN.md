@@ -216,7 +216,7 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   Verificado en vivo (2560×1440 al 100 %, capturas de la barra con `PrintWindow`, sin `SendInput`): fijadas y abiertas con
   íconos; raya de acento + fondo en la activa y gris en las abiertas; abrir y cerrar una ventana (el botón aparece y se va);
   53 apps (ventanas de prueba con AUMID propio) → desborde en Floating, Islands y Docked arriba, sin desborde en Dynamic
-  (entran todas); el botón activo sigue visible. Corregido en la revisión: el chevron del desborde no cambiaba al pasar de
+  (entran todas; la flecha solo aparece al superar el límite, como confirmó el usuario); el botón activo sigue visible. Corregido en la revisión: el chevron del desborde no cambiaba al pasar de
   abajo a arriba sin recrear las vistas (ahora se actualiza en `Sync`). Arrastre como Windows 11 (pedido del usuario tras
   probarlo): las fijadas se reordenan entre ellas y se guarda; las abiertas sin fijar se reordenan entre ellas (orden solo en
   memoria, `TaskList.Build(..., openOrder)`), y soltadas en la zona de fijadas se fijan ahí (`PinList.OpenDragTarget`,

@@ -65,7 +65,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   ventana de la barra: sirve aunque haya un juego en pantalla completa encima). Rehacerlos si hacen falta.
 
 ## Próximo paso
-- Pendiente: decisión del usuario sobre el botón de desborde de tareas (le parece innecesario; ver PLAN §Decisiones T6). Después T7–T10 (widgets reales, medium). Un widget con menú o popup propio usa
+- T7–T10 (widgets reales, medium). Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).
