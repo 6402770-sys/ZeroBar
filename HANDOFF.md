@@ -69,8 +69,8 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   anota la línea, y volver a abrir `%LOCALAPPDATA%\Programs\ZeroStart\ZeroStart.exe --background`.
 
 ## Próximo paso
-- T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), pero SIN release:
-  el ZeroStart instalado (1.0.2) todavía no lo tiene. Publicar una release de ZeroStart solo si el usuario lo pide (push + GitHub).
+- T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
+  publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
 - T8–T10 (widgets reales, medium). Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
