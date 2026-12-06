@@ -22,7 +22,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T5a | Ventana de la barra: Sólido, modos, región, animación | careful | T2b, T3, T4 | hecho |
 | T5b | Fondos Acrílico y Mica (ventana de composición) | careful | T5a | hecho |
 | T5c | Auto-ocultar (Always / WhenTouched) | careful | T5a | hecho |
-| T6 | Widget de tareas (fijadas + abiertas) | careful | T5 | hecho (faltan clics reales) |
+| T6 | Widget de tareas (fijadas + abiertas) | careful | T5 | hecho |
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | pendiente |
 | T8 | Widget de bandeja | medium | T5 | pendiente |
 | T9 | Reloj, volumen, red y batería | medium | T5 | pendiente |
@@ -217,6 +217,8 @@ Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al d
   íconos; raya de acento + fondo en la activa y gris en las abiertas; abrir y cerrar una ventana (el botón aparece y se va);
   53 apps (ventanas de prueba con AUMID propio) → desborde en Floating, Islands y Docked arriba, sin desborde en Dynamic
   (entran todas); el botón activo sigue visible. Corregido en la revisión: el chevron del desborde no cambiaba al pasar de
-  abajo a arriba sin recrear las vistas (ahora se actualiza en `Sync`). Sin verificar (piden clics reales del usuario): menú
-  contextual, fijar/desfijar, clic del medio, Mayús+clic, arrastrar fijadas, popup de desborde, minimizar con clic; DPI ≠ 100 %
-  y multi-monitor.
+  abajo a arriba sin recrear las vistas (ahora se actualiza en `Sync`). Arrastre como Windows 11 (pedido del usuario tras
+  probarlo): las fijadas se reordenan entre ellas y se guarda; las abiertas sin fijar se reordenan entre ellas (orden solo en
+  memoria, `TaskList.Build(..., openOrder)`), y soltadas en la zona de fijadas se fijan ahí (`PinList.OpenDragTarget`,
+  `TasksModel.PinAt`). Probado a mano por el usuario: clics, menú (Esc y clic afuera, fijar/desfijar, cerrar), clic del medio y
+  Mayús+clic, minimizar, arrastre de fijadas y abiertas, popup de desborde. Sin verificar: DPI ≠ 100 % y multi-monitor.

@@ -6,7 +6,10 @@ namespace ZeroBar.Core.Tasks;
 /// </summary>
 public static class TaskList
 {
-    public static IReadOnlyList<TaskButton> Build(IReadOnlyList<ResolvedPin> pins, IReadOnlyList<TaskWindow> windows)
+    /// <param name="openOrder">Orden (claves de grupo) de las abiertas sin fijar que el usuario armó arrastrando: van primero, en ese
+    /// orden; el resto al final en orden de aparición. Las claves que ya no existen se ignoran.</param>
+    public static IReadOnlyList<TaskButton> Build(IReadOnlyList<ResolvedPin> pins, IReadOnlyList<TaskWindow> windows,
+        IReadOnlyList<string>? openOrder = null)
     {
         ArgumentNullException.ThrowIfNull(pins);
         ArgumentNullException.ThrowIfNull(windows);
@@ -40,6 +43,16 @@ public static class TaskList
         var result = new List<TaskButton>(pins.Count + groups.Count);
         for (int i = 0; i < pins.Count; i++)
             result.Add(new TaskButton(Unique("pin|" + AppIdentity.KeyOf(pins[i]), used), i, pins[i], pinWindows[i]));
+        if (openOrder is { Count: > 0 })
+        {
+            var ordered = new List<(string Key, List<TaskWindow> Windows)>(groups.Count);
+            var placed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string k in openOrder)
+                if (groupIndex.TryGetValue(k, out int gi) && placed.Add(k)) ordered.Add(groups[gi]);
+            foreach (var g in groups)
+                if (!placed.Contains(g.Key)) ordered.Add(g);
+            groups = ordered;
+        }
         foreach (var (key, list) in groups)
             result.Add(new TaskButton(Unique(key, used), -1, null, list));
         return result;

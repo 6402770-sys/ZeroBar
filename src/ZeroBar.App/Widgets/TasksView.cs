@@ -288,8 +288,8 @@ internal sealed class TasksView : WidgetView
 
 /// <summary>
 /// Un botón de tareas: celda de 40 × alto con el ícono de 24 y una raya de 16 × 3 abajo (acento si la app está en primer plano, gris si
-/// está abierta, naranja si pide atención). Clic izquierdo, del medio y Mayús+clic; clic derecho con menú; las fijadas se arrastran para
-/// reordenarlas. Todo lo que cambia (estado, título, ícono) se actualiza en el lugar con <see cref="Bind"/>.
+/// está abierta, naranja si pide atención). Clic izquierdo, del medio y Mayús+clic; clic derecho con menú; se arrastran para
+/// reordenarlas (las abiertas sin fijar también, y soltadas entre las fijadas se fijan). Todo lo que cambia (estado, título, ícono) se actualiza en el lugar con <see cref="Bind"/>.
 /// </summary>
 internal sealed class TaskButtonView : Border
 {
@@ -404,8 +404,21 @@ internal sealed class TaskButtonView : Border
 
     // ---- Clics y arrastre ----
 
-    // Una fijada se arrastra solo si está en su lugar de la fila (no en el popup ni desplazada por el botón activo que sube del desborde).
-    private bool CanDrag => !_inPopup && _button.IsPinned && Parent is Panel row && row.Children.IndexOf(this) == _button.PinIndex;
+    // Un botón se arrastra solo si está en su lugar de la fila: mismo índice que en la lista completa (no en el popup, ni el botón
+    // activo que sube del desborde al último lugar visible).
+    private bool CanDrag
+    {
+        get
+        {
+            if (_inPopup || Parent is not Panel row) return false;
+            int index = row.Children.IndexOf(this);
+            IReadOnlyList<TaskButton> all = _model.Buttons;
+            return index >= 0 && index < all.Count && all[index].Key == _button.Key;
+        }
+    }
+
+    // Botones de tareas visibles en la fila (sin el de desborde).
+    private static int VisibleCount(Panel row) => row.Children.OfType<TaskButtonView>().Count();
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
@@ -428,9 +441,10 @@ internal sealed class TaskButtonView : Border
             _dragging = true;
             Panel.SetZIndex(this, 1);
         }
-        // Dentro de la zona de las fijadas: [0, n × celda] relativo al primer botón.
+        // Fijada: dentro de la zona de las fijadas. Abierta: de la fila entera hasta el último botón visible (no sobre el de desborde).
         double slot = row.Children.IndexOf(this) * TaskMetrics.Cell;
-        double max = PinnedCount() * TaskMetrics.Cell - TaskMetrics.Cell;
+        int lastIndex = _button.IsPinned ? PinnedCount() - 1 : VisibleCount(row) - 1;
+        double max = lastIndex * TaskMetrics.Cell;
         _drag.X = Math.Clamp(dx, -slot, Math.Max(-slot, max - slot));
     }
 
@@ -440,7 +454,9 @@ internal sealed class TaskButtonView : Border
         if (!_pressed) return;
         _pressed = false;
         bool wasDragging = _dragging;
-        double center = (Parent is Panel row ? row.Children.IndexOf(this) * TaskMetrics.Cell : 0) + TaskMetrics.Cell / 2 + _drag.X;
+        int slotIndex = Parent is Panel row ? row.Children.IndexOf(this) : 0;
+        int visibleOpen = Parent is Panel row2 ? VisibleCount(row2) - PinnedCount() : 0;
+        double center = slotIndex * TaskMetrics.Cell + TaskMetrics.Cell / 2 + _drag.X;
         bool inside = new Rect(RenderSize).Contains(e.GetPosition(this));
         ReleaseMouseCapture();
         CancelDrag();
@@ -448,8 +464,18 @@ internal sealed class TaskButtonView : Border
 
         if (wasDragging)
         {
-            int target = PinList.DragTarget(center, TaskMetrics.Cell, PinnedCount());
-            if (target != _button.PinIndex) _model.MovePin(_button.PinIndex, target);
+            int pinned = PinnedCount();
+            if (_button.IsPinned)
+            {
+                int target = PinList.DragTarget(center, TaskMetrics.Cell, pinned);
+                if (target != _button.PinIndex) _model.MovePin(_button.PinIndex, target);
+            }
+            else
+            {
+                var (toPinned, index) = PinList.OpenDragTarget(center, TaskMetrics.Cell, pinned, visibleOpen);
+                if (toPinned) _model.PinAt(_button, index);
+                else if (index != slotIndex - pinned) _model.MoveOpen(slotIndex - pinned, index);
+            }
         }
         else if (inside)
         {

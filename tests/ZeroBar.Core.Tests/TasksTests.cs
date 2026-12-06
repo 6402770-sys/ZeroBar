@@ -243,6 +243,57 @@ public class TasksTests
     [InlineData(500, 2)]
     public void Drag_target_stays_inside_the_pins(double x, int expected) => PinList.DragTarget(x, 40, 3).Should().Be(expected);
 
+    [Fact]
+    public void Open_apps_follow_open_order_then_new_ones_at_the_end_and_unknown_keys_are_ignored()
+    {
+        var pins = new[] { Pin("Code", Code) };
+        var windows = new[] { W(1, @"C:\a\notepad.exe"), W(2, @"C:\a\calc.exe"), W(3, @"C:\a\paint.exe"), W(4, Code) };
+        string calc = AppIdentity.KeyOf(W(2, @"C:\a\calc.exe"));
+        string paint = AppIdentity.KeyOf(W(3, @"C:\a\paint.exe"));
+
+        var buttons = TaskList.Build(pins, windows, [paint, "exe:gone", calc]);
+
+        buttons.Select(b => b.Name).Should().Equal("Code", "w3", "w2", "w1");
+        TaskList.Build(pins, windows, []).Select(b => b.Name).Should().Equal("Code", "w1", "w2", "w3");
+        TaskList.Build(pins, windows, [calc, calc]).Select(b => b.Name).Should().Equal("Code", "w2", "w1", "w3");
+    }
+
+    [Theory]
+    [InlineData(10, 3, 2, true, 0)]
+    [InlineData(25, 3, 2, true, 1)]
+    [InlineData(45, 3, 2, true, 1)]
+    [InlineData(61, 3, 2, true, 2)]
+    [InlineData(119, 3, 2, true, 3)]
+    [InlineData(120, 3, 2, false, 0)]
+    [InlineData(165, 3, 2, false, 1)]
+    [InlineData(500, 3, 2, false, 1)]
+    [InlineData(-20, 3, 2, true, 0)]
+    [InlineData(10, 0, 2, false, 0)]
+    [InlineData(70, 0, 2, false, 1)]
+    public void Open_drag_target_pins_inside_the_pinned_zone_and_reorders_outside(double x, int pinned, int open, bool toPinned, int index) =>
+        PinList.OpenDragTarget(x, 40, pinned, open).Should().Be((toPinned, index));
+
+    [Fact]
+    public void Open_drag_target_ignores_invalid_input()
+    {
+        PinList.OpenDragTarget(double.NaN, 40, 3, 2).Should().Be((false, 0));
+        PinList.OpenDragTarget(double.PositiveInfinity, 40, 3, 2).Should().Be((false, 0));
+        PinList.OpenDragTarget(50, 0, 3, 2).Should().Be((false, 0));
+        PinList.OpenDragTarget(50, -40, 3, 2).Should().Be((false, 0));
+        PinList.OpenDragTarget(500, 40, 3, 0).Should().Be((false, 0));
+    }
+
+    [Fact]
+    public void Open_keys_move_like_pins()
+    {
+        string[] keys = ["a", "b", "c"];
+        PinList.MoveOpen(keys, 0, 2).Should().Equal("b", "c", "a");
+        PinList.MoveOpen(keys, 2, 0).Should().Equal("c", "a", "b");
+        PinList.MoveOpen(keys, 1, 99).Should().Equal("a", "c", "b");
+        PinList.MoveOpen(keys, 5, 0).Should().BeSameAs(keys);
+        PinList.MoveOpen(keys, 1, 1).Should().BeSameAs(keys);
+    }
+
     // ---- TaskMetrics ----
 
     [Fact]

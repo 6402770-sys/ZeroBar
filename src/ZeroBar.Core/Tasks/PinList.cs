@@ -83,4 +83,34 @@ public static class PinList
         if (pinnedCount <= 0 || cellWidth <= 0 || !double.IsFinite(x)) return 0;
         return (int)Math.Clamp(Math.Floor(x / cellWidth), 0, pinnedCount - 1);
     }
+
+    /// <summary>
+    /// Al arrastrar una abierta sin fijar (como Windows 11): si el centro (<paramref name="x"/>, relativo al primer botón) cae en la zona
+    /// de las fijadas, se fija en <c>Index</c> (la mitad izquierda de una celda inserta antes, la derecha después); si no, es la posición
+    /// entre las abiertas.
+    /// </summary>
+    public static (bool ToPinned, int Index) OpenDragTarget(double x, double cellWidth, int pinnedCount, int openCount)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(cellWidth) || cellWidth <= 0) return (false, 0);
+        pinnedCount = Math.Max(0, pinnedCount);
+        if (x < pinnedCount * cellWidth)
+            return (true, Math.Clamp((int)Math.Round(x / cellWidth), 0, pinnedCount));
+        if (openCount <= 0) return (false, 0);
+        double rel = Math.Floor((x - pinnedCount * cellWidth) / cellWidth);
+        return (false, (int)Math.Clamp(rel, 0, openCount - 1));
+    }
+
+    /// <summary>Mueve la clave <paramref name="from"/> a la posición <paramref name="to"/> del orden de abiertas (lista nueva).</summary>
+    public static IReadOnlyList<string> MoveOpen(IReadOnlyList<string> keys, int from, int to)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (from < 0 || from >= keys.Count) return keys;
+        to = Math.Clamp(to, 0, keys.Count - 1);
+        if (from == to) return keys;
+        var list = keys.ToList();
+        string item = list[from];
+        list.RemoveAt(from);
+        list.Insert(to, item);
+        return list;
+    }
 }

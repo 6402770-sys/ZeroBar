@@ -26,6 +26,7 @@ public sealed class TasksModel : IDisposable
     private readonly Dictionary<string, ResolvedPin> _resolvedCache = [];
     private readonly Dictionary<string, ImageSource> _icons = [];
 
+    private List<string> _openOrder = []; // orden de las abiertas sin fijar que armó el usuario; solo en memoria
     private IReadOnlyList<PinnedApp> _pins = [];
     private IReadOnlyList<ResolvedPin> _resolved = [];
     private TaskWindowSource? _source;
@@ -221,6 +222,43 @@ public sealed class TasksModel : IDisposable
     /// <summary>Mueve la fijada <paramref name="from"/> a la posición <paramref name="to"/> y guarda la lista.</summary>
     public void MovePin(int from, int to) => SavePins(PinList.Move(_pins, from, to));
 
+    /// <summary>
+    /// Mueve una abierta sin fijar dentro de las abiertas (orden solo en memoria, no se guarda). <paramref name="from"/> y
+    /// <paramref name="to"/> son posiciones entre las abiertas sin fijar de <see cref="Buttons"/>.
+    /// </summary>
+    public void MoveOpen(int from, int to)
+    {
+        if (_disposed) return;
+        try
+        {
+            IReadOnlyList<string> keys = Buttons.Where(b => !b.IsPinned).Select(b => b.Key).ToList();
+            IReadOnlyList<string> moved = PinList.MoveOpen(keys, from, to);
+            if (ReferenceEquals(moved, keys)) return;
+            _openOrder = moved.ToList();
+            ScheduleRecompute();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("tareas: no se pudo reordenar las abiertas", ex);
+        }
+    }
+
+    /// <summary>Fija la abierta <paramref name="button"/> en la posición <paramref name="index"/> y guarda la lista.</summary>
+    public void PinAt(TaskButton button, int index)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        try
+        {
+            if (TaskActions.LaunchTarget(button) is not { } app) return;
+            _openOrder.Remove(button.Key);
+            SavePins(PinList.Add(_pins, app, index));
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"tareas: no se pudo fijar '{button.Name}'", ex);
+        }
+    }
+
     // Guarda la lista entera (desde acá la lista es del usuario, no la de Windows) y vuelve a cargar solo lo que falta resolver.
     private void SavePins(IReadOnlyList<PinnedApp> pins)
     {
@@ -247,7 +285,7 @@ public sealed class TasksModel : IDisposable
     {
         Volatile.Write(ref _recomputeQueued, 0);
         if (_disposed) return;
-        try { Buttons = TaskList.Build(_resolved, _source?.Snapshot() ?? []); }
+        try { Buttons = TaskList.Build(_resolved, _source?.Snapshot() ?? [], _openOrder); }
         catch (Exception ex)
         {
             Log.Error("tareas: no se pudo armar la lista de botones", ex);
