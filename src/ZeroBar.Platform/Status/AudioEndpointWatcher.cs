@@ -109,6 +109,13 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         Refresh();
     }
 
+    /// <summary>
+    /// Pico de audio (0-1) que suena ahora por el dispositivo de salida predeterminado (<c>IAudioMeterInformation</c>, el mismo medidor que
+    /// usa el mezclador de Windows): para el visualizer del widget de multimedia. 0 sin dispositivo, sin vigilancia en marcha (hay que
+    /// tener algún oyente de <c>Changed</c>) o si falla. Hilo de UI; no suscribe nada, es una lectura puntual.
+    /// </summary>
+    public float ReadPeak() => _endpoint?.ReadPeak() ?? 0f;
+
     // ---- Salidas de audio (hilo de UI) ----
 
     /// <summary>
@@ -262,6 +269,8 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     {
         private IMMDevice* _device;
         private IAudioEndpointVolume* _volume;
+        private IAudioMeterInformation* _meter; // se activa en la primera lectura del pico (solo lo pide el visualizer)
+        private bool _meterFailed;
         private void* _callback;
         private readonly Action? _notify;
 
@@ -344,10 +353,47 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
             _volume->SetMute(muted, &context);
         }
 
+        /// <summary>Pico 0-1 del dispositivo (activa el medidor la primera vez; si no se puede, 0 y no lo vuelve a intentar).</summary>
+        public float ReadPeak()
+        {
+            if (_device is null) return 0f;
+            if (_meter is null)
+            {
+                if (_meterFailed) return 0f;
+                try
+                {
+                    Guid iid = IAudioMeterInformation.IID_Guid;
+                    void* meter = null;
+                    _device->Activate(&iid, CLSCTX.CLSCTX_ALL, null, &meter);
+                    _meter = (IAudioMeterInformation*)meter;
+                }
+                catch (COMException ex)
+                {
+                    _meterFailed = true;
+                    Log.Warn("volumen: no se pudo activar el medidor de audio", ex);
+                    return 0f;
+                }
+                if (_meter is null)
+                {
+                    _meterFailed = true;
+                    return 0f;
+                }
+            }
+            try
+            {
+                float peak = 0f;
+                _meter->GetPeakValue(&peak);
+                return float.IsNaN(peak) ? 0f : Math.Clamp(peak, 0f, 1f);
+            }
+            catch (COMException) { return 0f; }
+        }
+
         public void Notify() => _notify?.Invoke();
 
         public void Dispose()
         {
+            if (_meter is not null) _meter->Release();
+            _meter = null;
             if (_callback is not null)
             {
                 try { _volume->UnregisterControlChangeNotify((IAudioEndpointVolumeCallback*)_callback); }

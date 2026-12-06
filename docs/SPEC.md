@@ -38,6 +38,8 @@ se desactiva o se desinstala.
 | RAM en reposo (> 30 s sin interacción) | ≤ 60 MB de working set y ≤ 90 MB de private bytes |
 | Arranque hasta barra visible | ≤ 400 ms (ReadyToRun; la barra se muestra antes de crear `ShellManager`, bandeja y tareas llegan después del primer render) |
 | Animación de ancho (modo Dinámica / Islas) | 150 ms, sin caer frames, sin blur por software |
+| Visualizer de multimedia | Muestreo de 20 Hz (timer de 50 ms) solo mientras suena algo; detenido en pausa, sin sesión, con animaciones apagadas, con la vista descargada o con la barra auto-ocultada |
+| Progreso del panel de multimedia | Un tick de 1 s solo con el panel abierto y la sesión reproduciendo; detenido al pausar y al cerrar el panel |
 
 Reglas: sin Generic Host, GC como ZeroStart (`ConserveMemory=7`, sin server GC), listas virtualizadas, íconos
 decodificados al tamaño final y congelados, trim del working set a los 30 s sin interacción. Ventana de

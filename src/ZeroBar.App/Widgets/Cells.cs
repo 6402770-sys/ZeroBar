@@ -32,6 +32,21 @@ internal static class Cells
         return cell;
     }
 
+    /// <summary>Clic = apretar y soltar el botón izquierdo sobre el mismo elemento (como el resto de los widgets y paneles); marca el evento como manejado.</summary>
+    public static void OnClick(UIElement element, Action action)
+    {
+        bool pressed = false;
+        element.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+        element.MouseLeave += (_, _) => pressed = false;
+        element.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!pressed) return;
+            pressed = false;
+            e.Handled = true;
+            action();
+        };
+    }
+
     /// <summary>Cuadrado redondeado de relleno con el color enlazado a <paramref name="brushKey"/>.</summary>
     public static Border Box(double size, double radius, string brushKey) => Bar(size, size, radius, brushKey);
 

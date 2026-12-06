@@ -26,9 +26,9 @@ internal sealed class FlatSlider : Grid
     private readonly ScaleTransform _dotScale = new(1, 1);
     private readonly Canvas _canvas = new();
     private readonly Grid _thumb;
-    private int _value, _wheel;
+    private int _value, _wheel, _maximum = SliderMath.Max, _dragStartValue;
     private double _dotTarget = 1;
-    private bool _dragging;
+    private bool _dragging, _readOnly;
 
     public FlatSlider()
     {
@@ -74,13 +74,55 @@ internal sealed class FlatSlider : Grid
     /// <summary>El usuario movió el valor (clic, arrastre, rueda o teclado); ya acotado a 0-100 y solo si cambió.</summary>
     public event Action<int>? ValueChanged;
 
-    /// <summary>Valor actual (0-100). Asignarlo refleja un cambio externo y no dispara <see cref="ValueChanged"/>.</summary>
+    /// <summary>
+    /// Terminó un arrastre (o un clic) que cambió el valor: el valor final. Para quien solo quiere actuar al soltar (la barra de progreso
+    /// del panel de multimedia manda el <c>Seek</c> acá). <see cref="ValueChanged"/> salta además durante el arrastre.
+    /// </summary>
+    public event Action<int>? DragCompleted;
+
+    /// <summary>Escala del slider: 0-<see cref="Maximum"/> (100 por defecto, como el volumen).</summary>
+    public int Maximum
+    {
+        get => _maximum;
+        set
+        {
+            int next = Math.Max(1, value);
+            if (next == _maximum) return;
+            _maximum = next;
+            _value = SliderMath.Clamp(_value, _maximum);
+            Place();
+        }
+    }
+
+    /// <summary>Pasos del teclado (flechas, RePág/AvPág) y de la rueda (0 = la rueda no hace nada), en unidades de <see cref="Maximum"/>.</summary>
+    public int SmallStep { get; set; } = 1;
+
+    public int LargeStep { get; set; } = 10;
+
+    public int WheelStep { get; set; } = VolumeText.WheelStep;
+
+    /// <summary>Solo muestra el valor: sin pulgar, sin mouse ni teclado (la barra de progreso de una sesión que no permite buscar).</summary>
+    public bool ReadOnly
+    {
+        get => _readOnly;
+        set
+        {
+            if (_readOnly == value) return;
+            _readOnly = value;
+            _thumb.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            IsHitTestVisible = !value;
+            Focusable = !value;
+            Cursor = value ? Cursors.Arrow : Cursors.Hand;
+        }
+    }
+
+    /// <summary>Valor actual (0-<see cref="Maximum"/>). Asignarlo refleja un cambio externo y no dispara <see cref="ValueChanged"/>.</summary>
     public int Value
     {
         get => _value;
         set
         {
-            int next = SliderMath.Clamp(value);
+            int next = SliderMath.Clamp(value, _maximum);
             if (next == _value) return;
             _value = next;
             Place();
@@ -95,7 +137,7 @@ internal sealed class FlatSlider : Grid
     private void Place()
     {
         double width = ActualWidth;
-        double center = SliderMath.PositionFromValue(_value, width, ThumbSize / 2);
+        double center = SliderMath.PositionFromValue(_value, width, ThumbSize / 2, _maximum);
         _fill.Width = Math.Max(0, center);
         Canvas.SetLeft(_thumb, center - ThumbSize / 2);
         Canvas.SetTop(_thumb, (HitHeight - ThumbSize) / 2);
@@ -115,7 +157,7 @@ internal sealed class FlatSlider : Grid
 
     private void SetFromUser(int value)
     {
-        int next = SliderMath.Clamp(value);
+        int next = SliderMath.Clamp(value, _maximum);
         if (next == _value) return;
         _value = next;
         Place();
@@ -123,13 +165,14 @@ internal sealed class FlatSlider : Grid
     }
 
     private void SetFromPoint(MouseEventArgs e) =>
-        SetFromUser(SliderMath.ValueFromPosition(e.GetPosition(this).X, ActualWidth, ThumbSize / 2));
+        SetFromUser(SliderMath.ValueFromPosition(e.GetPosition(this).X, ActualWidth, ThumbSize / 2, _maximum));
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
         e.Handled = true;
         Focus();
+        _dragStartValue = _value;
         _dragging = true;
         CaptureMouse();
         UpdateDot();
@@ -153,20 +196,23 @@ internal sealed class FlatSlider : Grid
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
+        bool wasDragging = _dragging;
         _dragging = false;
         UpdateDot();
+        if (wasDragging && _value != _dragStartValue) DragCompleted?.Invoke(_value);
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
         e.Handled = true;
+        if (WheelStep == 0) return;
         // Los touchpads mandan deltas parciales: se acumulan hasta completar una muesca (120).
         _wheel += e.Delta;
         int notches = _wheel / 120;
         if (notches == 0) return;
         _wheel -= notches * 120;
-        SetFromUser(SliderMath.Step(_value, notches * VolumeText.WheelStep));
+        SetFromUser(SliderMath.Step(_value, notches * WheelStep, _maximum));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -174,12 +220,12 @@ internal sealed class FlatSlider : Grid
         base.OnKeyDown(e);
         int? next = e.Key switch
         {
-            Key.Left or Key.Down => SliderMath.Step(_value, -1),
-            Key.Right or Key.Up => SliderMath.Step(_value, 1),
-            Key.PageDown => SliderMath.Step(_value, -10),
-            Key.PageUp => SliderMath.Step(_value, 10),
+            Key.Left or Key.Down => SliderMath.Step(_value, -SmallStep, _maximum),
+            Key.Right or Key.Up => SliderMath.Step(_value, SmallStep, _maximum),
+            Key.PageDown => SliderMath.Step(_value, -LargeStep, _maximum),
+            Key.PageUp => SliderMath.Step(_value, LargeStep, _maximum),
             Key.Home => SliderMath.Min,
-            Key.End => SliderMath.Max,
+            Key.End => _maximum,
             _ => null,
         };
         if (next is not { } value) return;

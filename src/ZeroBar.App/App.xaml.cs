@@ -35,6 +35,7 @@ public partial class App : Application
     private NetworkStatusWatcher? _network;
     private WifiService? _wifi;
     private PowerStatusWatcher? _power;
+    private MediaWatcher? _media;
     private ConfigWatcher? _live;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
@@ -72,6 +73,7 @@ public partial class App : Application
         _network = new NetworkStatusWatcher(post);
         _power = new PowerStatusWatcher(post);
         _wifi = new WifiService();
+        _media = new MediaWatcher(post, _appShell); // multimedia (T10a): escucha al sistema solo mientras el widget o su panel lo escuchan
         _host.ShellStarted += shell =>
         {
             if (shell.Tasks is { } tasks) _tasks?.AttachWindows(tasks);
@@ -79,7 +81,7 @@ public partial class App : Application
             if (shell.NotificationArea is { } area) _tray?.Attach(area);
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi, _media,
             openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
 
@@ -191,6 +193,7 @@ public partial class App : Application
             ("soltar la red", () => _network?.Dispose()),
             ("soltar el Wi-Fi", () => _wifi?.Dispose()),
             ("soltar la batería", () => _power?.Dispose()),
+            ("soltar la multimedia", () => _media?.Dispose()), // antes del shell de apps: puede estar resolviendo un nombre
             ("soltar el shell de apps", () => _appShell?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña

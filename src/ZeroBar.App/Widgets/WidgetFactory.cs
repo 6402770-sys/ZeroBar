@@ -3,7 +3,7 @@ using ZeroBar.Core.Settings;
 
 namespace ZeroBar.App.Widgets;
 
-/// <summary>Tipo de widget → vista. Los que todavía no tienen vista real (T10) usan las de relleno; cada tarea cambia su línea por la vista real.</summary>
+/// <summary>Tipo de widget → vista (todas reales).</summary>
 public static class WidgetFactory
 {
     /// <summary>La vista del widget, o null si el tipo no se conoce (no debería pasar: las zonas se normalizan al cargar).</summary>
@@ -18,7 +18,8 @@ public static class WidgetFactory
         WidgetTypes.Clock => new ClockView(instance, context),
         WidgetTypes.Spacer => new SpacerFillerView(instance, context),
         WidgetTypes.Separator => new SeparatorFillerView(instance, context),
-        WidgetTypes.Media or WidgetTypes.Stats => new CollapsedFillerView(instance, context),
+        WidgetTypes.Media => new MediaView(instance, context),
+        WidgetTypes.Stats => new StatsView(instance, context),
         _ => null,
     };
 }

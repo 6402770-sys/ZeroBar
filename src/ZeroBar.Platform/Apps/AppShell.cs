@@ -55,6 +55,13 @@ public sealed class AppShell : IAppShell, IDisposable
         return _sta.RunAsync(() => RenderIcon(parsing, sizePx), CancellationToken.None);
     }
 
+    /// <summary>Nombre para mostrar de la app con ese AUMID (el que muestra el shell en <c>shell:AppsFolder</c>); null si el shell no la conoce.</summary>
+    public Task<string?> ResolveAppNameAsync(string appUserModelId)
+    {
+        if (string.IsNullOrWhiteSpace(appUserModelId)) return Task.FromResult<string?>(null);
+        return _sta.RunAsync(() => DisplayName(@"shell:AppsFolder\" + appUserModelId), CancellationToken.None);
+    }
+
     public void Launch(PinnedApp app)
     {
         ArgumentNullException.ThrowIfNull(app);

@@ -62,6 +62,9 @@ public sealed class AutoHideController
     /// <summary>Si la barra está oculta o ocultándose.</summary>
     public bool IsHidden => _phase is AutoHidePhase.Hidden or AutoHidePhase.Hiding;
 
+    /// <summary><see cref="IsHidden"/> cambió (empezó a ocultarse o a mostrarse). Lo usan los widgets que animan solos (visualizer) para detenerse con la barra oculta.</summary>
+    public event Action? HiddenChanged;
+
     /// <summary>
     /// Nuevos ajustes o geometría (desde <see cref="BarController"/> en cada dibujo): modo, borde, rect de la ventana, duración y zona que
     /// hay que tocar. La primera vez aplica el estado sin animar.
@@ -195,7 +198,9 @@ public sealed class AutoHideController
     {
         int token = ++_token;
         int offset = AutoHidePolicy.SlideOffset(_edge, _bounds.Height, hide);
+        bool wasHidden = IsHidden;
         _phase = hide ? AutoHidePhase.Hiding : AutoHidePhase.Showing;
+        if (wasHidden != IsHidden) HiddenChanged?.Invoke();
         if (!hide) _composition?.SetVisible(true);
         _regionChanged(); // la ventana entera mientras se desliza: la región no recorta el movimiento
         _composition?.Slide(offset, durationMs);

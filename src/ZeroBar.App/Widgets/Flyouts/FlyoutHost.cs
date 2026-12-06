@@ -25,6 +25,9 @@ internal abstract class FlyoutContent
 
     /// <summary>Esc con el panel abierto: true si el contenido lo atendió (cerró algo propio) y el panel debe quedarse abierto.</summary>
     public virtual bool OnEscape() => false;
+
+    /// <summary>Una tecla que nadie atendió dentro del panel (llega por burbujeo al marco): true si el contenido la usó.</summary>
+    public virtual bool OnKeyDown(Key key) => false;
 }
 
 /// <summary>
@@ -155,6 +158,10 @@ internal sealed class FlyoutHost
         _frame = frame;
         var motion = _motion = new PopupMotion(frame);
         PopupDismiss.Attach(_popup, frame, _content.OnEscape, Close); // Esc y foco perdido cierran con animación
+        frame.KeyDown += (_, e) =>
+        {
+            if (!e.Handled && _content.OnKeyDown(e.Key)) e.Handled = true;
+        };
         _popup.Opened += (_, _) => SetHeld(true);
         _popup.Closed += (_, _) =>
         {

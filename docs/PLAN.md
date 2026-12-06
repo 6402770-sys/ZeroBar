@@ -26,7 +26,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T7 | Botón Zero (lado ZeroBar) | medium | T5 | hecho |
 | T8 | Widget de bandeja | medium | T5 | hecho |
 | T9 | Reloj, volumen, red y batería | medium | T5 | hecho |
-| T10 | Multimedia y CPU/RAM | medium | T5 | pendiente |
+| T10 | Multimedia y CPU/RAM | medium | T5 | hecho |
 | T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | pendiente |
 | T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | hecho |
 | T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |

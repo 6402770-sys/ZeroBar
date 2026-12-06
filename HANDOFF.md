@@ -84,6 +84,19 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
+- **T10 hecho y probado por el usuario** (2026-12-06; diseño aprobado por el usuario, con visualizer pedido por él).
+  **Multimedia**: `Platform/Status/MediaWatcher` (SMTC; relecturas agrupadas por ráfaga, miniatura aparte por versión, elección de
+  fuente por AUMID), `AudioEndpointWatcher.ReadPeak` (`IAudioMeterInformation`), Core `Status/MediaStatus` (`MediaSnapshot`,
+  `MediaTimeline`, `Visualizer`, `MediaText`), App `Widgets/MediaView` (tapa 28, visualizer de 4 barras a 20 Hz solo reproduciendo,
+  título/artista 120 px, anterior/play/siguiente, rueda = volumen), `Widgets/MediaArt`, `Flyouts/MediaPanel` (tapa 16:9, progreso con
+  seek y tic de 1 s solo abierto y reproduciendo, controles, lista de fuentes). Excepciones de presupuesto anotadas en SPEC §Presupuesto.
+  `AutoHideController.HiddenChanged` + `WidgetServices.IsBarHidden` (el visualizer para con la barra oculta). **CPU/RAM**: Core
+  `Status/SystemStats`, Platform `Status/SystemStatsSampler` (GetSystemTimes/GlobalMemoryStatusEx), App `Widgets/StatsView` (muestreo
+  cada 2 s solo cargado; clic = Administrador de tareas). `CollapsedFillerView` borrado. 633 tests, Release sin warnings. Multimedia
+  probado por el usuario (le gustó, "dejalo así"). **Ojo**: las herramientas de Claude corren dentro del contenedor MSIX de la app de
+  Claude y ven un `%LOCALAPPDATA%\ZeroBar` virtualizado (copias en `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\ZeroBar`):
+  editar `settings.json` o leer `zerobar.log` desde ahí no llega a la app real. Cambiar los ajustes reales con un comando que corre el
+  usuario en su terminal; ver la barra con UI Automation (solo lectura). CPU/RAM probado tras agregar `stats` con un comando del usuario. Commit "T10: …". **Próximo: T11 (Configuración).**
 - **Wi-Fi con más redes y "Conectar automáticamente": hecho y probado por el usuario** (2026-12-06, pedido del usuario). Lista de 8 filas con
   `Flyouts/ThinScrollViewer` (barra fina propia, rueda de 3 filas animada; también en la lista de salidas de volumen); clic en una red
   la expande con `Flyouts/FlatCheckBox` "Conectar automáticamente" (default marcada, se recuerda mientras corre la app) + "Conectar";

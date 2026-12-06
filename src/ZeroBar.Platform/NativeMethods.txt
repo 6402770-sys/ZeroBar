@@ -135,3 +135,7 @@ PropVariantClear
 STGM
 IMMDeviceCollection
 DEVICE_STATE
+IAudioMeterInformation
+GetSystemTimes
+GlobalMemoryStatusEx
+MEMORYSTATUSEX

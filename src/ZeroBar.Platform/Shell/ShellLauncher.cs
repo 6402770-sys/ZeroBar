@@ -24,6 +24,9 @@ public static class ShellLauncher
     /// <summary>Privacidad de ubicación (sin ese permiso Windows 11 no deja que una app de escritorio vea las redes cercanas).</summary>
     public const string LocationSettingsUri = "ms-settings:privacy-location";
 
+    /// <summary>Administrador de tareas (clic en el widget de CPU/RAM; se abre con <see cref="OpenUri"/>).</summary>
+    public const string TaskManagerExe = "taskmgr.exe";
+
     /// <summary>Abre <paramref name="uri"/> con el shell. Si falla lo registra y sigue (un clic que no hace nada es mejor que una excepción en la barra).</summary>
     public static void OpenUri(string uri)
     {

@@ -35,6 +35,17 @@ public sealed class WidgetServices
     /// <summary>Wi-Fi bajo demanda (F3): lo usa el panel de red al abrirse; no vigila nada por su cuenta.</summary>
     public required WifiService Wifi { get; init; }
 
+    /// <summary>Multimedia (T10a): como los otros vigilantes, solo escucha al sistema mientras algún widget o panel lo escucha.</summary>
+    public required MediaWatcher Media { get; init; }
+
+    /// <summary>¿La barra está auto-ocultada (oculta u ocultándose)? Lo usa el visualizer para no animar lo que nadie ve.</summary>
+    public required Func<bool> IsBarHidden { get; init; }
+
+    /// <summary>La barra pasó de visible a auto-ocultada o al revés (hilo de UI). Quien se engancha se suelta al descargarse.</summary>
+    public event Action? BarHiddenChanged;
+
+    public void RaiseBarHiddenChanged() => BarHiddenChanged?.Invoke();
+
     /// <summary>true al abrir un menú o popup, false al cerrarlo (lleva la cuenta: puede haber más de uno).</summary>
     public required Action<bool> HoldBar { get; init; }
 

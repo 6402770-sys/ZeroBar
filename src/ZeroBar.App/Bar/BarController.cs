@@ -61,7 +61,7 @@ public sealed class BarController
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
         TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
-        Action openSettings, Action restoreTaskbar)
+        MediaWatcher media, Action openSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;
@@ -81,6 +81,8 @@ public sealed class BarController
             Network = network,
             Power = power,
             Wifi = wifi,
+            Media = media,
+            IsBarHidden = () => _autoHide.IsHidden,
             HoldBar = Hold,
             BringBarToForeground = () => NativeWindow.BringToForeground(_window.Handle),
             RequestRender = RequestRender,
@@ -88,6 +90,7 @@ public sealed class BarController
             Animations = () => SurfaceTransitions.DurationMs(_settings.Current.Appearance.Normalized().Animations, SystemParameters.ClientAreaAnimation) > 0,
         };
         Motion.Animations = _services.Animations; // las piezas estáticas (celdas, botones de los paneles) leen lo mismo
+        _autoHide.HiddenChanged += _services.RaiseBarHiddenChanged; // el visualizer se detiene con la barra oculta
 
         foreach (BarZone zone in new[] { BarZone.Left, BarZone.Center, BarZone.Right })
         {
