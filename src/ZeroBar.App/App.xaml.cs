@@ -15,6 +15,7 @@ using ZeroBar.Core.Settings;
 using ZeroBar.Core.Shell;
 using ZeroBar.Platform.Apps;
 using ZeroBar.Platform.Shell;
+using ZeroBar.Platform.Status;
 
 namespace ZeroBar.App;
 
@@ -30,6 +31,10 @@ public partial class App : Application
     private AppShell? _appShell;
     private TasksModel? _tasks;
     private TrayModel? _tray;
+    private AudioEndpointWatcher? _audio;
+    private NetworkStatusWatcher? _network;
+    private WifiService? _wifi;
+    private PowerStatusWatcher? _power;
     private ConfigWatcher? _live;
     private CancellationTokenSource? _pipeCts;
     private int _quitting, _crashing;
@@ -61,6 +66,12 @@ public partial class App : Application
         // Widget de bandeja: los íconos llegan cuando ManagedShell arranca (NotificationArea); el reparto, de lo que el usuario arrastró
         // (settings.json) y, para lo que nunca arrastró, de lo promovido en el registro de Windows.
         _tray = new TrayModel(Dispatcher, _settings);
+        // Volumen, red y batería: cada vigilante se suscribe al sistema solo mientras algún widget lo escucha (los eventos llegan en hilos ajenos y se pasan al de UI).
+        Action<Action> post = action => Dispatcher.BeginInvoke(action);
+        _audio = new AudioEndpointWatcher(post);
+        _network = new NetworkStatusWatcher(post);
+        _power = new PowerStatusWatcher(post);
+        _wifi = new WifiService();
         _host.ShellStarted += shell =>
         {
             if (shell.Tasks is { } tasks) _tasks?.AttachWindows(tasks);
@@ -68,7 +79,7 @@ public partial class App : Application
             if (shell.NotificationArea is { } area) _tray?.Attach(area);
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi,
             openSettings: () => Log.Info("menú: Configuración de ZeroBar (pendiente de T11)"),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
 
@@ -176,6 +187,10 @@ public partial class App : Application
             ("soltar las tareas", () => _tasks?.Dispose()),
             // Antes de restaurar, por lo mismo: sin más eventos de la bandeja de ManagedShell ni del registro (espera y evento liberados).
             ("soltar la bandeja", () => _tray?.Dispose()),
+            ("soltar el audio", () => _audio?.Dispose()),
+            ("soltar la red", () => _network?.Dispose()),
+            ("soltar el Wi-Fi", () => _wifi?.Dispose()),
+            ("soltar la batería", () => _power?.Dispose()),
             ("soltar el shell de apps", () => _appShell?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña

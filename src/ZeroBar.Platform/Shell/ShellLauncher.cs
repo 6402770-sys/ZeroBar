@@ -1,0 +1,39 @@
+using System.Diagnostics;
+using ZeroBar.Core.Diagnostics;
+
+namespace ZeroBar.Platform.Shell;
+
+/// <summary>Abre URIs del shell de Windows (<c>ms-actioncenter:</c> y similares) sin sintetizar teclas.</summary>
+public static class ShellLauncher
+{
+    /// <summary>Centro de notificaciones (clic en el reloj).</summary>
+    public const string NotificationCenterUri = "ms-actioncenter:";
+
+    /// <summary>Configuración rápida de Windows 11 (clic en la batería).</summary>
+    public const string QuickSettingsUri = "ms-actioncenter:controlcenter/&showFooter=true";
+
+    /// <summary>Configuración de sonido (plan B si no se puede cambiar la salida predeterminada).</summary>
+    public const string SoundSettingsUri = "ms-settings:sound";
+
+    /// <summary>Mezclador de volumen por aplicación (pie del panel de volumen).</summary>
+    public const string VolumeMixerUri = "ms-settings:apps-volume";
+
+    /// <summary>Configuración de Wi-Fi (pie del panel de red, redes empresariales y "Abrir Configuración" si falla una conexión).</summary>
+    public const string WifiSettingsUri = "ms-settings:network-wifi";
+
+    /// <summary>Privacidad de ubicación (sin ese permiso Windows 11 no deja que una app de escritorio vea las redes cercanas).</summary>
+    public const string LocationSettingsUri = "ms-settings:privacy-location";
+
+    /// <summary>Abre <paramref name="uri"/> con el shell. Si falla lo registra y sigue (un clic que no hace nada es mejor que una excepción en la barra).</summary>
+    public static void OpenUri(string uri)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"no se pudo abrir '{uri}'", ex);
+        }
+    }
+}

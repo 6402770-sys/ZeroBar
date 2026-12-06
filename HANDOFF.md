@@ -73,10 +73,30 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   arrastre (`settings.json` → `tray`), porque Windows no escribe a tiempo `NotifyIconSettings` con ZeroBar corriendo; el registro
   queda como default. El log anota cada ícono (clave y barra/desplegable) al arrancar y tras cada cambio. 412 tests.
 
+- T9 reloj, volumen, red y batería (hecho por un worker, SIN commit ni prueba en vivo todavía): Core `Status/` (`ClockText`, `VolumeStatus`,
+  `NetworkStatus`, `PowerStatus`: instantáneas, glifos, tooltips, demora al próximo minuto), Platform `Status/` (`StatusWatcher` base con
+  suscripción perezosa, `AudioEndpointWatcher` por Core Audio con CsWin32 + objeto COM a mano `ManagedComObject` para los callbacks,
+  `NetworkStatusWatcher` y `PowerStatusWatcher` por WinRT), Platform `Shell/ShellLauncher`, App `Widgets/ClickableCellView`,
+  `GlyphStatusViews` (volumen, red, batería), `ClockView`; `WidgetServices` trae `Audio`/`Network`/`Power`, pasos de apagado "soltar el
+  audio/la red/la batería". Rellenos de red/volumen/batería/reloj borrados. 485 tests. A verificar en vivo: callback de cambio de
+  dispositivo predeterminado, ráfagas de la rueda, glifos, resincronización del reloj (hora, suspensión, formato regional), batería en laptop.
+
 ## Próximo paso
 - T12 hecha en ZeroStart (commits Z1: `toggle-at`, tecla Win con la barra arriba y tema compartido `theme.json`), con release:
   publicada como ZeroStart v1.1.0 e instalada en la máquina del usuario (2026-12-05).
-- T9–T10 (widgets reales, medium). Un widget con menú o popup propio usa
+- **Retomar acá: paneles propios (flyouts) hechos, SIN commit ni prueba en vivo** (2026-12-06; decisión del usuario: reemplazan
+  `ms-actioncenter:` y Configuración rápida; diseño aprobado en el chat). Base `Widgets/Flyouts/FlyoutHost` (popup de 300 px con el
+  marco de la barra, toggle con guarda de 250 ms, HoldBar, `PopupDismiss` con `onEscape`, pie y botones compartidos). **Reloj** =
+  `ClockPanel` (hora, fecha larga, calendario 7×6 de `Core/Status/CalendarMonth`, flechas y rueda, pie a `ms-actioncenter:`).
+  **Volumen** = `VolumePanel` + `FlatSlider` (mute, nivel, lista de salidas; cambio de salida por `Platform/Status/PolicyConfig` =
+  IPolicyConfig, segunda excepción a "solo CsWin32" anotada en CLAUDE.md; plan B `ms-settings:sound`). **Wi-Fi** = `WifiPanel` +
+  `ToggleSwitch` + `Platform/Status/WifiService` (WinRT WiFi/Radios: radio, un escaneo por apertura, conectar con contraseña en el
+  panel, desconectar; empresariales a Configuración; sin acceso a la ubicación muestra un aviso con link a `ms-settings:privacy-location`).
+  La batería sigue abriendo Configuración rápida (sin panel propio). Probado sin la app: `SetDefaultEndpoint` al mismo dispositivo
+  (HRESULT 0); WiFi acceso Allowed, 1 adaptador, 3 redes. Release sin warnings, 562 tests. **Falta**: prueba en vivo con clics del
+  usuario (reloj, volumen, Wi-Fi; foco del slider y de la contraseña dentro del popup, Esc, clic afuera) y, si sale bien, un solo
+  commit "T9: …" con T9 + paneles.
+- Después, T10 (multimedia y CPU/RAM, medium). Un widget con menú o popup propio usa
   `WidgetServices`: `BringBarToForeground()` antes de abrirlo (si no, no se cierra con Esc ni con un clic afuera) y `HoldBar(true/false)`
   mientras está abierto (una vez por transición; `TasksView` es el ejemplo). `WidgetContext.Services` sirve para agregar servicios nuevos.
 - Mejora anotada en PLAN (T4): detectar antes el reinicio del Explorador (hoy la nativa queda visible 6 a 11 s).

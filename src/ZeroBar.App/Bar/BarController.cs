@@ -16,6 +16,7 @@ using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
 using ZeroBar.Platform.Composition;
 using ZeroBar.Platform.Shell;
+using ZeroBar.Platform.Status;
 
 namespace ZeroBar.App.Bar;
 
@@ -59,7 +60,8 @@ public sealed class BarController
     private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
-        TasksModel tasks, TrayModel tray, Action openSettings, Action restoreTaskbar)
+        TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
+        Action openSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;
@@ -75,6 +77,10 @@ public sealed class BarController
         {
             Tasks = tasks,
             Tray = tray,
+            Audio = audio,
+            Network = network,
+            Power = power,
+            Wifi = wifi,
             HoldBar = Hold,
             BringBarToForeground = () => NativeWindow.BringToForeground(_window.Handle),
             RequestRender = RequestRender,

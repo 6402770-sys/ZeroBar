@@ -29,5 +29,21 @@ public readonly record struct Argb(byte A, byte R, byte G, byte B)
     public static byte PercentToAlpha(int percent) =>
         (byte)Math.Round(Math.Clamp(percent, 0, 100) * 255 / 100.0, MidpointRounding.AwayFromZero);
 
+    /// <summary>Luminancia relativa por encima de la cual <see cref="ContrastText"/> da negro (el punto de igual contraste, 0,18, dejaría texto negro sobre el azul de Windows).</summary>
+    public const double BlackTextAbove = 0.3;
+
+    /// <summary>Texto legible sobre este color como fondo: blanco o negro opacos según la luminancia relativa (WCAG), sesgado al blanco. El alfa se ignora.</summary>
+    public Argb ContrastText()
+    {
+        double l = 0.2126 * Linear(R) + 0.7152 * Linear(G) + 0.0722 * Linear(B);
+        return l > BlackTextAbove ? Opaque(0, 0, 0) : Opaque(255, 255, 255);
+    }
+
+    private static double Linear(byte channel)
+    {
+        double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+
     public override string ToString() => $"#{A:X2}{R:X2}{G:X2}{B:X2}";
 }

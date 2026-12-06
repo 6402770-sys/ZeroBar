@@ -13,7 +13,8 @@ namespace ZeroBar.App.Widgets;
 /// </summary>
 public static class PopupDismiss
 {
-    public static void Attach(Popup popup, FrameworkElement content)
+    /// <param name="onEscape">Si se pasa, se consulta antes de cerrar con Esc: devuelve true si ya lo atendió (p. ej. cerró una caja de contraseña) y entonces el popup sigue abierto. El marco ve el Esc primero (los eventos Preview bajan de la raíz al control con foco), por eso la consulta va acá y no en el control.</param>
+    public static void Attach(Popup popup, FrameworkElement content, Func<bool>? onEscape = null)
     {
         content.Focusable = true;
         content.FocusVisualStyle = null;
@@ -24,6 +25,7 @@ public static class PopupDismiss
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
+            if (onEscape?.Invoke() == true) return;
             popup.IsOpen = false;
         };
         content.IsKeyboardFocusWithinChanged += (_, e) =>

@@ -1,41 +1,11 @@
 using System.Windows;
-using System.Windows.Controls;
 using ZeroBar.App.Theming;
-using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 
 namespace ZeroBar.App.Widgets;
 
-/// <summary>
-/// Vistas de relleno de T5a: miden y se ven como las reales (SPEC §Diseño) pero sin servicios ni timers. T6-T10 las reemplazan una
-/// por una en <see cref="WidgetFactory"/>. Ninguna maneja el clic derecho: sube al menú de la barra.
-/// </summary>
-internal static class FillerWidgets
-{
-    // Segoe Fluent Icons / Segoe MDL2 Assets: E701 = Wifi, E767 = Volume, E83F = Battery10 (llena).
-    public const string WifiGlyph = "", VolumeGlyph = "", BatteryGlyph = "";
-}
-
-/// <summary>Red, volumen y batería: celda 32×40 con un glifo de 16 px.</summary>
-internal sealed class GlyphFillerView : WidgetView
-{
-    public GlyphFillerView(WidgetInstance instance, WidgetContext context, string glyph) : base(instance, context)
-        => Child = Cells.Cell(32, context.CellHeight, Cells.Glyph(glyph, 16));
-}
-
-/// <summary>Reloj de relleno: <c>HH:mm</c> y, con barra de 44 px o más, la fecha corta debajo; 12 px, a la derecha. Se pinta una vez (T9 trae el tick).</summary>
-internal sealed class ClockFillerView : WidgetView
-{
-    public ClockFillerView(WidgetInstance instance, WidgetContext context) : base(instance, context)
-    {
-        DateTime now = DateTime.Now;
-        var text = new StackPanel { Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Cells.Label(now.ToString("HH:mm", L.Culture), 12, TextAlignment.Right));
-        if (context.BarHeight >= 44)
-            text.Children.Add(Cells.Label(now.ToString("d", L.Culture), 12, TextAlignment.Right));
-        Child = Cells.Cell(double.NaN, context.CellHeight, text);
-    }
-}
+// Vistas de relleno de T5a que quedan: espaciador, separador y los widgets que todavía no ocupan nada (multimedia y CPU/RAM hasta T10).
+// Ninguna maneja el clic derecho: sube al menú de la barra.
 
 /// <summary>Espaciador: 12 de ancho, vacío.</summary>
 internal sealed class SpacerFillerView : WidgetView

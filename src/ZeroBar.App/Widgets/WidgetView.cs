@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using ZeroBar.Core.Settings;
+using ZeroBar.Platform.Status;
 
 namespace ZeroBar.App.Widgets;
 
@@ -24,6 +25,16 @@ public sealed class WidgetServices
 
     public required Tray.TrayModel Tray { get; init; }
 
+    /// <summary>Volumen, red y batería (T9): una instancia por proceso; cada una vigila al sistema solo mientras algún widget la escucha.</summary>
+    public required AudioEndpointWatcher Audio { get; init; }
+
+    public required NetworkStatusWatcher Network { get; init; }
+
+    public required PowerStatusWatcher Power { get; init; }
+
+    /// <summary>Wi-Fi bajo demanda (F3): lo usa el panel de red al abrirse; no vigila nada por su cuenta.</summary>
+    public required WifiService Wifi { get; init; }
+
     /// <summary>true al abrir un menú o popup, false al cerrarlo (lleva la cuenta: puede haber más de uno).</summary>
     public required Action<bool> HoldBar { get; init; }
 
@@ -37,7 +48,7 @@ public sealed class WidgetServices
 }
 
 /// <summary>
-/// Contrato de las vistas de widgets (T6-T10 las implementan; hoy hay vistas de relleno en <see cref="FillerWidgets"/>).
+/// Contrato de las vistas de widgets (T6-T10 las implementan; quedan vistas de relleno en FillerWidgets.cs para espaciador, separador y los widgets de T10).
 /// <list type="bullet">
 /// <item>Alto = alto de la barra; el contenido se centra vertical.</item>
 /// <item>Medida estable: el ancho solo cambia cuando cambia el contenido del widget (nunca por hover, tema o posición), porque
