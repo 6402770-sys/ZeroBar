@@ -41,7 +41,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T17b | Widget Aplicaciones (lanzadores + editor en Configuración) | medium | T17a | hecha (sin prueba en vivo) |
 | T17c | Widget Centro de control (maqueta aprobada primero) | careful | T17a | hecha (sin prueba en vivo) |
 | T17d | Widget Notificaciones (factibilidad primero) | heavy → medium | T17a | en curso |
-| T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | pendiente |
+| T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | hecha (sin prueba en vivo) |
 | T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → medium | T17a | pendiente |
 | T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | pendiente |
 | T17h | Grouper (zonas anidadas: diseño + modelo + Configuración) | heavy | T17a–g | pendiente |

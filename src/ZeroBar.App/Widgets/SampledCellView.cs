@@ -43,12 +43,15 @@ internal abstract class SampledCellView : ClickableCellView
     /// <summary>La vista empieza a muestrear (al cargarse o al volver a verse la barra), justo antes del muestreo inmediato.</summary>
     protected virtual void OnResumed() { }
 
+    /// <summary>¿Hay algo que muestrear? Si es false (p. ej. un widget sin configurar) el timer no corre. Se evalúa al cargarse y al cambiar la visibilidad de la barra.</summary>
+    protected virtual bool ShouldRun => true;
+
     /// <summary>La vista se descargó: soltar lo que tenga abierto.</summary>
     protected virtual void OnUnloaded() { }
 
     private void Update()
     {
-        bool run = _loaded && !Context.Services.IsBarHidden();
+        bool run = _loaded && ShouldRun && !Context.Services.IsBarHidden();
         if (run == _timer.IsEnabled) return;
         if (run)
         {

@@ -40,6 +40,8 @@ public static class WidgetFactory
         WidgetTypes.Switcher => new WindowSwitcherView(instance, context),
         WidgetTypes.Apps => new AppLauncherView(instance, context),
         WidgetTypes.Control => new ControlCenterView(instance, context),
+        WidgetTypes.Custom => new CustomCommandView(instance, context),
+        WidgetTypes.Servers => new ServerMonitorView(instance, context),
         _ => null,
     };
 }

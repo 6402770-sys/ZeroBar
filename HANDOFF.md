@@ -87,6 +87,10 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 **Instrucción del usuario:** implementar TODO T17 seguido, sin parar a probar cada lote; él prueba en vivo al final. Por eso: cada lote
 revisado (build Release 0 warnings + tests) se commitea con "(sin prueba en vivo)" en el mensaje, para poder retomar si corta el límite;
 publish solo al final. Si la sesión se cortó: `git status` + `git log`, ver qué lote quedó a medias (tabla de PLAN) y seguir.
+Spikes hechos: `docs/SPIKE-notifications.md` (T17d: WNF `WNF_SHEL_NOTIFICATION_TOTAL` + `ms-actioncenter:`; 5ª excepción P/Invoke) y
+`docs/SPIKE-updates.md` (T17f: WU por CsWin32 `Online=false` + "Buscar ahora" online; winget CLI parseado por columnas; Scoop por
+manifests, sin probar). Decisión del orquestador: drivers opcionales se listan aparte y NO cuentan en el número (como "opcionales" de
+Windows). Notificaciones: número = total; si hay sin ver (`WNF_SHEL_NOTIFICATIONS` > 0) el número va en acento.
 Centro de control (T17c): maqueta APROBADA por el usuario. Panel 300 px: título "Centro de control" + batería (gris 12, derecha);
 grilla 2×2 de botones (Wi-Fi con nombre de red, Bluetooth con "N conectados", No molestar, Micrófono; activo = relleno de acento con texto
 on-accent, inactivo = relleno gris con estado gris); sliders de volumen y brillo (FlatSlider, glifo izq., valor der.); separador; fila de

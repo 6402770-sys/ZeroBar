@@ -110,6 +110,29 @@ public static class WidgetOptions
     /// <summary>El valor a guardar en <c>items</c> para esta lista.</summary>
     public static string LauncherItemsValue(IEnumerable<LauncherItem> items) => AppLauncherText.Serialize(items);
 
+    // ---- Comando personalizado y Monitor de servidores (T17e) ----
+
+    /// <summary>Comando personalizado: el comando (sin espacios en los bordes, con sus mayúsculas); null si no hay.</summary>
+    public static string? CustomCommand(WidgetInstance instance) => ReadRaw(instance, CustomCommandText.CommandKey);
+
+    /// <summary>Comando personalizado: segundos entre ejecuciones. Default 60.</summary>
+    public static int CustomInterval(WidgetInstance instance) => CustomCommandText.ParseInterval(ReadRaw(instance, CustomCommandText.IntervalKey));
+
+    /// <summary>Comando personalizado: ruta con puntos dentro del JSON de la salida; null si no hay.</summary>
+    public static string? CustomJsonPath(WidgetInstance instance) => ReadRaw(instance, CustomCommandText.JsonKey);
+
+    /// <summary>Comando personalizado: texto antes del valor; null si no hay.</summary>
+    public static string? CustomPrefix(WidgetInstance instance) => ReadRaw(instance, CustomCommandText.PrefixKey);
+
+    /// <summary>Comando personalizado: ancho máximo de la celda en px. Default 150.</summary>
+    public static int CustomWidth(WidgetInstance instance) => CustomCommandText.ParseWidth(ReadRaw(instance, CustomCommandText.WidthKey));
+
+    /// <summary>Monitor de servidores: los destinos guardados en <c>hosts</c> (los inválidos y los que pasan de 10 se descartan).</summary>
+    public static ServerParseResult ServerHosts(WidgetInstance instance) => ServerMonitorText.Parse(instance?.Settings is { } s && s.TryGetValue(ServerMonitorText.HostsKey, out string? text) ? text : null);
+
+    /// <summary>Monitor de servidores: segundos entre comprobaciones. Default 60.</summary>
+    public static int ServerInterval(WidgetInstance instance) => ServerMonitorText.ParseInterval(ReadRaw(instance, ServerMonitorText.IntervalKey));
+
     // ---- Clima: ciudad y unidades ----
 
     public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";

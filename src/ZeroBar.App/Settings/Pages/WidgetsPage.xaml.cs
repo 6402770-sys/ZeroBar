@@ -431,6 +431,12 @@ public partial class WidgetsPage : Page
             case WidgetTypes.Apps:
                 BuildAppsSettings(widget, id);
                 break;
+            case WidgetTypes.Custom:
+                BuildCustomSettings(widget, id);
+                break;
+            case WidgetTypes.Servers:
+                BuildServersSettings(widget, id);
+                break;
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
                 break;
@@ -597,6 +603,99 @@ public partial class WidgetsPage : Page
         System.Windows.Media.ImageSource? icon = await Ctx.FileIcon(path, 16);
         if (icon is not null && IsLoaded) image.Source = icon;
     }
+    // ---- Comando personalizado y Monitor de servidores (T17e) ----
+
+    private void BuildCustomSettings(WidgetInstance widget, string id)
+    {
+        SettingsHost.Children.Add(TextCard(L.T("Comando", "Command"), L.T("Se ejecuta con cmd.exe /c; hasta 10 s por ejecución", "Runs with cmd.exe /c; up to 10 s per run"),
+            id, CustomCommandText.CommandKey, WidgetOptions.CustomCommand(widget), CustomCommandText.MaxCommand, L.T("p. ej. powershell -c Get-Date", "e.g. powershell -c Get-Date")));
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Intervalo", "Interval"), id, CustomCommandText.IntervalKey, WidgetOptions.CustomInterval(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            [.. CustomCommandText.Intervals.Select(s => (s.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomCommandText.IntervalLabel(s)))]));
+        SettingsHost.Children.Add(TextCard(L.T("Ruta JSON", "JSON path"), L.T("Opcional: si la salida es JSON, muestra este valor (data.temp, items.0.name)", "Optional: if the output is JSON, shows this value (data.temp, items.0.name)"),
+            id, CustomCommandText.JsonKey, WidgetOptions.CustomJsonPath(widget), CustomCommandText.MaxJson, "data.temp"));
+        SettingsHost.Children.Add(TextCard(L.T("Prefijo", "Prefix"), L.T("Opcional: texto antes del valor", "Optional: text shown before the value"),
+            id, CustomCommandText.PrefixKey, WidgetOptions.CustomPrefix(widget), CustomCommandText.MaxPrefix, ""));
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Ancho máximo", "Maximum width"), id, CustomCommandText.WidthKey, WidgetOptions.CustomWidth(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            [.. CustomCommandText.Widths.Select(w => (w.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{w} px"))]));
+    }
+
+    /// <summary>Tarjeta con una caja de texto de una línea y "Guardar" (Enter también guarda). Vacío quita el ajuste.</summary>
+    private SettingCard TextCard(string title, string description, string id, string key, string? current, int maxLength, string placeholder)
+    {
+        var box = new Wpf.Ui.Controls.TextBox { MinWidth = 220, MaxLength = maxLength, Text = current ?? "", PlaceholderText = placeholder };
+        System.Windows.Automation.AutomationProperties.SetName(box, title);
+        var save = new Wpf.Ui.Controls.Button { Content = L.T("Guardar", "Save"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, Margin = new Thickness(8, 0, 0, 0) };
+        void Save()
+        {
+            string text = box.Text.Trim();
+            string? value = text.Length == 0 ? null : text;
+            if (value == current) return;
+            current = value;
+            Ctx.Update(s => s with { Zones = ZoneLayout.SetWidgetSetting(s.Zones, id, key, value) });
+        }
+        save.Click += (_, _) => Save();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            Save();
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(box);
+        row.Children.Add(save);
+        return new SettingCard { Title = title, Description = description, Content = row };
+    }
+
+    private void BuildServersSettings(WidgetInstance widget, string id)
+    {
+        ServerParseResult parsed = WidgetOptions.ServerHosts(widget);
+        var box = new Wpf.Ui.Controls.TextBox
+        {
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MinHeight = 120,
+            MaxHeight = 200,
+            MaxLength = ServerMonitorText.MaxHosts,
+            Text = parsed.Normalized.Replace("\n", Environment.NewLine),
+            PlaceholderText = "https://example.com\n192.168.1.1\nmi-servidor",
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(box, L.T("Servidores", "Servers"));
+        var save = new Wpf.Ui.Controls.Button { Content = L.T("Guardar", "Save"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary };
+        var note = new TextBlock { Style = (Style)FindResource("Secondary"), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        string saved = parsed.Normalized;
+
+        void Save()
+        {
+            ServerParseResult result = ServerMonitorText.Parse(box.Text);
+            var notes = new List<string>();
+            if (result.Skipped.Count > 0)
+                notes.Add(L.T($"Se omitieron {result.Skipped.Count} líneas inválidas: ", $"Skipped {result.Skipped.Count} invalid lines: ") + string.Join(", ", result.Skipped.Take(3)) + (result.Skipped.Count > 3 ? "…" : ""));
+            if (result.Overflow > 0)
+                notes.Add(L.T($"Máximo {ServerMonitorText.MaxTargets} servidores: se omitieron {result.Overflow}.", $"{ServerMonitorText.MaxTargets} servers maximum: skipped {result.Overflow}."));
+            note.Text = string.Join(" ", notes);
+            note.Visibility = notes.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            box.Text = result.Normalized.Replace("\n", Environment.NewLine);
+            string normalized = result.Normalized;
+            if (normalized == saved) return;
+            saved = normalized;
+            Ctx.Update(s => s with { Zones = ZoneLayout.SetWidgetSetting(s.Zones, id, ServerMonitorText.HostsKey, normalized.Length == 0 ? null : normalized) });
+        }
+        save.Click += (_, _) => Save();
+
+        SettingsHost.Children.Add(new TextBlock { Text = L.T("Servidores (uno por línea, hasta 10)", "Servers (one per line, up to 10)"), Margin = new Thickness(0, 0, 0, 6) });
+        SettingsHost.Children.Add(new TextBlock { Text = L.T("URL http(s) (se pide por HTTP) o nombre de host / IP (se hace ping)", "http(s) URL (checked over HTTP) or host name / IP (pinged)"), Style = (Style)FindResource("Secondary"), Margin = new Thickness(0, 0, 0, 6) });
+        SettingsHost.Children.Add(box);
+        SettingsHost.Children.Add(save);
+        SettingsHost.Children.Add(note);
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Intervalo", "Interval"), id, ServerMonitorText.IntervalKey, WidgetOptions.ServerInterval(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            [.. ServerMonitorText.Intervals.Select(s => (s.ToString(System.Globalization.CultureInfo.InvariantCulture), ServerMonitorText.IntervalLabel(s)))]));
+    }
+
     // ---- Clima: ciudad (buscador de Open-Meteo) y unidades ----
 
     private void BuildWeatherSettings(WidgetInstance widget, string id)
