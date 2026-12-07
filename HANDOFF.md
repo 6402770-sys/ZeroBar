@@ -83,7 +83,16 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (20) — LEER ESTO: T15d3 aprobado por el usuario y commiteado ("T15d3: widget No molestar"). T15d completo.
+### 2026-12-07 (22) — LEER ESTO: T15e aprobado por el usuario y commiteado. T15 (todos los widgets) completo. Próximo: ver PLAN.
+
+### 2026-12-07 (21): T15e (historia, ver (22)).
+`WidgetsPage.xaml.cs`: los botones del catálogo son origen de arrastre (umbral del sistema, se suelta la captura del botón para que no
+haya clic, `DoDragDrop` como Copy); las columnas ya eran destino: `_drag` ahora admite Id/From null (catálogo) y el drop hace
+`ZoneLayout.Add(zona, tipo, hueco)` y deja elegido el widget nuevo. Tooltip "Clic para agregar, o arrastralo a una zona". 1152 tests,
+0 warnings. Al aprobar: commit "T15e: arrastrar widgets del catálogo a cualquier zona" y marcar T15e hecha en PLAN. Después: T15 completo;
+ver PLAN por lo que siga.
+
+### 2026-12-07 (20): T15d3 aprobado por el usuario y commiteado ("T15d3: widget No molestar"). T15d completo.
 Siguiente: T15e (Configuración → Widgets: arrastrar del catálogo a cualquier zona, en la posición donde se suelta; PLAN §T15e).
 
 ### 2026-12-07 (19): T15d3 No molestar (historia, ver (20)).

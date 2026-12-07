@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Shapes;
 using ZeroBar.Core.Layout;
@@ -24,6 +25,11 @@ namespace ZeroBar.App.Settings.Pages;
 /// (diferido: no se destruye el origen del arrastre dentro de su propio drop). Sin arrastre, el clic elige la ficha. El teclado también
 /// mueve: Enter/Espacio elige, Supr quita, Alt + flechas mueve.
 /// </para>
+/// <para>
+/// El <b>catálogo</b> también es origen (T15e): un botón del catálogo agrega con el clic (al final de la columna elegida) y, si se lo
+/// arrastra, se suelta en cualquier columna en el hueco marcado (<see cref="ZoneLayout.Add"/> con índice), con las mismas reglas de tipos
+/// no repetibles. El widget nuevo queda elegido.
+/// </para>
 /// </summary>
 public partial class WidgetsPage : Page
 {
@@ -35,7 +41,9 @@ public partial class WidgetsPage : Page
     private string? _selectedId;
     private WidgetCard? _pressed;
     private Point _pressPoint;
-    private (string Id, string Type, BarZone From)? _drag;
+    /// <summary>El arrastre en curso: una ficha (Id y zona de origen) o un tipo del catálogo (Id y From null).</summary>
+    private (string? Id, string Type, BarZone? From)? _drag;
+    private (string Type, ButtonBase Button)? _catalogPress;
 
     public SettingsContext Ctx { get; }
 
@@ -250,7 +258,7 @@ public partial class WidgetsPage : Page
             HideIndicators();
             return;
         }
-        e.Effects = DragDropEffects.Move;
+        e.Effects = _drag is { Id: null } ? DragDropEffects.Copy : DragDropEffects.Move;
         ShowIndicator(column, SlotAt(column, e.GetPosition(column.Cards)));
     }
 
@@ -260,7 +268,14 @@ public partial class WidgetsPage : Page
         HideIndicators();
         if (!e.Data.GetDataPresent(DragFormat) || !CanDropIn(column.Zone) || _drag is not { } d) return;
         int slot = SlotAt(column, e.GetPosition(column.Cards));
-        Ctx.Update(s => s with { Zones = ZoneLayout.MoveToSlot(s.Zones, d.Id, column.Zone, slot) });
+        if (d.Id is { } id) Ctx.Update(s => s with { Zones = ZoneLayout.MoveToSlot(s.Zones, id, column.Zone, slot) });
+        else
+        {
+            // Del catálogo: se agrega en el hueco y queda elegido (el id nuevo es el que no estaba antes en la columna).
+            HashSet<string> before = [.. Ctx.Current.Zones[column.Zone].Select(w => w.Id)];
+            Ctx.Update(s => s with { Zones = ZoneLayout.Add(s.Zones, column.Zone, d.Type, slot) });
+            if (Ctx.Current.Zones[column.Zone].FirstOrDefault(w => !before.Contains(w.Id)) is { } added) _selectedId = added.Id;
+        }
         // Redibujar después: el origen del arrastre sigue en la pila de DoDragDrop y no se lo destruye acá adentro.
         Dispatcher.BeginInvoke(new Action(Refresh), System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -585,8 +600,43 @@ public partial class WidgetsPage : Page
                 MinHeight = 36,
             };
             System.Windows.Automation.AutomationProperties.SetName(button, present ? L.T($"{name} (ya está en la barra)", $"{name} (already on the bar)") : name);
+            if (!present) button.ToolTip = L.T("Clic para agregar, o arrastralo a una zona", "Click to add, or drag it to a zone");
             button.Click += (_, _) => AddWidget(type);
+            button.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                _catalogPress = (type, button);
+                _pressPoint = e.GetPosition(this);
+            };
+            button.PreviewMouseMove += (_, e) => Catalog_PreviewMouseMove(button, e);
             Catalog.Children.Add(button);
+        }
+    }
+
+    /// <summary>
+    /// Arrastre desde el catálogo: pasado el umbral del sistema, se suelta la captura del botón (así no hay clic al soltar) y empieza
+    /// <see cref="DragDrop.DoDragDrop"/> como copia; las columnas lo reciben igual que a una ficha.
+    /// </summary>
+    private void Catalog_PreviewMouseMove(ButtonBase button, MouseEventArgs e)
+    {
+        if (_catalogPress is not { } press || !ReferenceEquals(press.Button, button)) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _catalogPress = null;
+            return;
+        }
+        Vector moved = e.GetPosition(this) - _pressPoint;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _catalogPress = null;
+        button.ReleaseMouseCapture();
+        _drag = (null, press.Type, null);
+        button.Opacity = 0.5;
+        try { DragDrop.DoDragDrop(button, new DataObject(DragFormat, press.Type), DragDropEffects.Copy); }
+        finally
+        {
+            _drag = null;
+            button.Opacity = 1;
+            HideIndicators();
         }
     }
 
