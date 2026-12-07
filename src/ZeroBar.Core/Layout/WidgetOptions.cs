@@ -1,4 +1,5 @@
 using ZeroBar.Core.Settings;
+using ZeroBar.Core.Status;
 
 namespace ZeroBar.Core.Layout;
 
@@ -14,7 +15,7 @@ public enum StatsShowMode { Both, Cpu, Ram }
 /// </summary>
 public static class WidgetOptions
 {
-    public const string VisualizerKey = "visualizer", DateKey = "date", ShowKey = "show";
+    public const string VisualizerKey = "visualizer", DateKey = "date", ShowKey = "show", DriveKey = "drive", SystemDriveValue = "system";
 
     // ---- Multimedia: visualizer ----
 
@@ -39,6 +40,14 @@ public static class WidgetOptions
         ClockDateMode.Never => "never",
         _ => "auto",
     };
+
+    // ---- Disco: unidad de la celda ----
+
+    /// <summary>Disco: la unidad de la celda ("C:"), o null para la del sistema (default). Valor ausente o inválido da null.</summary>
+    public static string? DiskDrive(WidgetInstance instance) => DiskText.NormalizeDrive(Read(instance, DriveKey));
+
+    /// <summary>Valor guardado: la letra ("D:") o <c>system</c> para la unidad del sistema.</summary>
+    public static string DriveValue(string? drive) => DiskText.NormalizeDrive(drive) ?? SystemDriveValue;
 
     // ---- CPU y RAM: qué mostrar ----
 

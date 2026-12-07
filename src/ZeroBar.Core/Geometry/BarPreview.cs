@@ -195,6 +195,8 @@ public static class BarPreviewLayout
         WidgetTypes.Volume or WidgetTypes.Network or WidgetTypes.Battery => new(36, PreviewMarkerKind.Icon),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),
         WidgetTypes.Stats => new(56, PreviewMarkerKind.Block),
+        WidgetTypes.Disk or WidgetTypes.Gpu => new(56, PreviewMarkerKind.Block),
+        WidgetTypes.Traffic => new(barHeight >= 44 ? 76 : 150, PreviewMarkerKind.Block),
         WidgetTypes.Spacer => new(12, null),
         WidgetTypes.Separator => new(9, PreviewMarkerKind.Separator),
         _ => new(0, null),

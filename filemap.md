@@ -97,6 +97,9 @@ src/ZeroBar.Platform/Shell/PowerActions.cs — suspender el equipo (SetSuspendSt
 src/ZeroBar.Platform/Status/WifiService.cs — Wi-Fi por WinRT bajo demanda (F3): acceso/adaptador/radio, Cached, ScanAsync, ConnectAsync (nunca guarda ni loguea la contraseña), Disconnect
 src/ZeroBar.Platform/Status/MediaWatcher.cs — multimedia por WinRT (GlobalSystemMediaTransportControlsSessionManager, T10a): sesión elegida (la actual o la que el usuario fija por AUMID), instantánea Core por eventos, comandos PlayPause/Next/Previous/Seek, miniatura aparte (ReadThumbnailAsync), nombre de la app por el shell
 src/ZeroBar.Platform/Status/SystemStatsSampler.cs — CPU (GetSystemTimes, delta entre llamadas) y memoria (GlobalMemoryStatusEx) por CsWin32; sin hilo ni timer propios (T10b)
+src/ZeroBar.Platform/Status/DiskReader.cs — unidades fijas con DriveInfo (letra, etiqueta, total, libre) y %SystemDrive%; sin P/Invoke (T15a)
+src/ZeroBar.Platform/Status/GpuSampler.cs — GPU por PDH ("GPU Engine"/"GPU Adapter Memory" con comodín, consulta abierta entre muestras, candado) y DXGI (nombre y VRAM dedicada por LUID); sin temperatura (D3DKMT no está en CsWin32) (T15a)
+src/ZeroBar.Platform/Status/TrafficSampler.cs — tráfico por GetIfTable2 (interfaces activas, de hardware, sin loopback) con TrafficMeter; instancia compartida con los totales de la sesión (T15a)
 src/ZeroBar.Platform/Memory/WorkingSet.cs — recorte del working set (SetProcessWorkingSetSizeEx -1,-1) por CsWin32 (T13c)
 src/ZeroBar.Core/Status/ClockText.cs — reloj puro: demora al próximo minuto (+20 ms), textos regionales y muestras para medir el ancho
 src/ZeroBar.Core/Status/CalendarMonth.cs — grilla pura del calendario (42 celdas, orden de días, navegación de meses acotada)
@@ -107,6 +110,10 @@ src/ZeroBar.Core/Status/WifiStatus.cs — WifiNetwork, WifiAccess, WifiConnectRe
 src/ZeroBar.Core/Status/PowerStatus.cs — PowerSnapshot, glifo y tooltip de la batería
 src/ZeroBar.Core/Status/MediaStatus.cs — MediaSnapshot (igualdad con la lista de fuentes), MediaTimeline (posición extrapolada, m:ss), Visualizer (4 barras: onda por barra, ataque rápido / caída lenta) y MediaText (textos bilingües, nombre limpio del AUMID)
 src/ZeroBar.Core/Status/SystemStats.cs — CpuTimes, CpuUsage.FromTimes (1 - Δidle/Δtotal), StatsSnapshot y StatsText (valores "n %", tooltip es/en, peor caso) (T10b)
+src/ZeroBar.Core/Status/ByteFormat.cs — tamaños (1024, truncados como el Explorador), GB con decimal, velocidades (1000, <= 4 cifras) y velocidad de enlace, con la cultura del idioma (T15a)
+src/ZeroBar.Core/Status/DiskStatus.cs — DiskInfo y DiskText: % usado, nombre, detalle, tooltip, crítico (>= 90 %), unidad de la celda y normalización de la letra (T15a)
+src/ZeroBar.Core/Status/GpuStatus.cs — GpuUsage (instancias PDH -> adaptador, máximo entre tipos de motor de las sumas), GpuSnapshot y GpuText (T15a)
+src/ZeroBar.Core/Status/TrafficStatus.cs — TrafficMath, TrafficMeter (diferencias por interfaz, totales de la sesión) y TrafficText (T15a)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
 src/ZeroBar.App/AppIcon.cs — ícono de la app (Assets/zerostart.ico) al tamaño pedido; lo usa la ventana de Configuración
@@ -120,6 +127,7 @@ src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorn
 src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
 src/ZeroBar.App/Bar/QuickLinksMenu.cs — menú de clic derecho del botón Zero (tipo Win+X): ítems como datos (Entries, ShutdownEntries) y su ejecución
+src/ZeroBar.App/Bar/SubmenuPlacement.cs — ubica los submenús de un ContextMenu de Wpf.Ui (popup Custom: tope con tope o fondo con fondo, derecha/izquierda)
 src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext, WidgetServices)
 src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (todas reales)
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan (espaciador, separador)
@@ -128,6 +136,11 @@ src/ZeroBar.App/Widgets/GlyphStatusViews.cs — VolumeView (rueda ±2, clic = pa
 src/ZeroBar.App/Widgets/MediaView.cs — multimedia en la barra (T10a): portada, visualizer de 4 barras (ajuste visualizer off = sin barras ni timer) (timer de 50 ms solo reproduciendo, visible y con animaciones), título/artista, anterior · play/pausa · siguiente, rueda = volumen; colapsa sin sesión
 src/ZeroBar.App/Widgets/MediaArt.cs — portada decodificada al tamaño final (DecodePixelWidth), congelada, como ImageBrush UniformToFill
 src/ZeroBar.App/Widgets/StatsView.cs — CPU/RAM en la barra (T10b; ajuste show: ambos/solo CPU/solo RAM): dos columnas (o una línea con barra baja), ancho de "100 %" reservado, DispatcherTimer de 2 s solo cargada, clic = Administrador de tareas
+src/ZeroBar.App/Widgets/SampledCellView.cs — base de las celdas con timer propio: corre solo cargada y con la barra visible, muestreo inmediato al arrancar (T15a)
+src/ZeroBar.App/Widgets/LabelValueContent.cs — contenido etiqueta gris + valor SemiBold (dos columnas o una línea) con el ancho del peor caso reservado (T15a)
+src/ZeroBar.App/Widgets/DiskView.cs — Disco en la barra (opción drive): "C:" + % usado, cada 60 s en el pool, clic = DiskPanel (T15a)
+src/ZeroBar.App/Widgets/GpuView.cs — GPU en la barra: uso % por PDH cada 2 s en el pool, consulta abierta solo cargada, clic = GpuPanel (T15a)
+src/ZeroBar.App/Widgets/TrafficView.cs — Tráfico en la barra: "↓"/"↑" por segundo cada 2 s (GetIfTable2), tooltip con totales, clic = TrafficPanel (T15a)
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
@@ -136,6 +149,10 @@ src/ZeroBar.App/Widgets/Flyouts/FlyoutHost.cs — base de los paneles flotantes 
 src/ZeroBar.App/Widgets/Flyouts/ClockPanel.cs — panel del reloj (F1): hora, fecha larga, calendario de 6 semanas con rueda y flechas, pie al Centro de notificaciones
 src/ZeroBar.App/Widgets/Flyouts/FlatSlider.cs — slider plano propio (F2): pista 4 px, pulgar 18 px, clic/arrastre con captura/rueda/teclado; ValueChanged solo por el usuario; Maximum, pasos, ReadOnly y DragCompleted (progreso de multimedia)
 src/ZeroBar.App/Widgets/Flyouts/VolumePanel.cs — panel del volumen (F2): silencio + slider + nivel, lista de salidas (clic = predeterminada), pie al mezclador
+src/ZeroBar.App/Widgets/Flyouts/MeterBar.cs — medidor de 4 px (riel + relleno acento o rojo crítico) de los paneles de Disco y GPU (T15a)
+src/ZeroBar.App/Widgets/Flyouts/DiskPanel.cs — panel de Disco: fila por unidad fija con medidor (clic = abrir en el Explorador), lectura nueva al abrir, pie a Almacenamiento (T15a)
+src/ZeroBar.App/Widgets/Flyouts/GpuPanel.cs — panel de GPU: adaptador, uso, VRAM dedicada con medidor, pie al Administrador de tareas (T15a)
+src/ZeroBar.App/Widgets/Flyouts/TrafficPanel.cs — panel de Tráfico: bajada/subida actuales, totales de la sesión, interfaces activas con su velocidad, pie a Estado de la red (T15a)
 src/ZeroBar.App/Widgets/Flyouts/WifiPanel.cs — panel de Wi-Fi (F3): interruptor del radio, tarjeta de la conexión actual, redes cercanas (fila que se expande con contraseña; Esc y foco resueltos adentro), estados sin permiso/sin adaptador/radio apagado, pie a Configuración
 src/ZeroBar.App/Widgets/Flyouts/MediaPanel.cs — panel de multimedia (T10a): portada 274×154, título, progreso con FlatSlider (Seek al soltar; tick de 1 s solo abierto y reproduciendo), controles, pie con la app y lista de fuentes desplegable, Espacio = play/pausa
 src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3): píldora 40×20, acento al encender, Clicked sin cambiar IsOn
@@ -189,6 +206,7 @@ tests/ZeroBar.Core.Tests/SliderTests.cs — pruebas de F2: SliderMath (bordes, c
 tests/ZeroBar.Core.Tests/WifiTests.cs — pruebas de F3: WifiList.Arrange (dedupe, orden, conectada excluida, SSID vacío) y textos/glifos de WifiText es/en
 tests/ZeroBar.Core.Tests/MediaTests.cs — pruebas de T10a: MediaSnapshot (igualdad con lista), MediaTimeline (extrapolación, tope, m:ss / h:mm:ss), Visualizer (silencio, desfase por barra, ataque/caída), MediaText (es/en, nombre limpio del AUMID) y SliderMath con otro máximo
 tests/ZeroBar.Core.Tests/StatsTests.cs — pruebas de T10b: CpuUsage.FromTimes (reposo, carga, tope, delta 0, contadores que retroceden) y StatsText (valores, tooltip es/en con decimales de cada cultura)
+tests/ZeroBar.Core.Tests/SystemWidgetsTests.cs — pruebas de T15a: ByteFormat, DiskText y la opción drive, GpuUsage/GpuText, TrafficMath/TrafficMeter/TrafficText
 tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices
 tests/ZeroBar.Core.Tests/WidgetOptionsTests.cs — pruebas de T11c: lectura de ajustes por widget con default, nombres y glifos del catálogo (las de MoveToSlot, SetWidgetSetting, IsPresent y SameWidgets están en ZoneLayoutTests)
 tests/ZeroBar.Core.Tests/Startup/StartupEntryTests.cs — pruebas de StartupEntry (comando, escribir/borrar/nada, mayúsculas, argumento de más)

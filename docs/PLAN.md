@@ -31,6 +31,10 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | hecho |
 | T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
 | T14 | Instalador Inno Setup | light | T13 | pendiente |
+| T15a | Widgets: Disco, GPU, Tráfico de red | medium | T11 | hecho |
+| T15b | Widgets: Micrófono, Brillo, Bluetooth, Plan de energía, Idioma | medium | T15a | pendiente |
+| T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | pendiente |
+| T15d | Widgets: Clima, Pomodoro, Notas y pendientes, No molestar | medium | T15a | pendiente |
 
 ### T1 Scaffold (light)
 `ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y
@@ -97,6 +101,28 @@ README (es/en, rescate con el Explorador), medición del presupuesto en Release 
 Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al desinstalar, zip portable y .sha256.
 Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cuando ZeroStart está instalado pero cerrado
 (arrancar ZeroStart o abrir el Inicio de Windows). Hoy (T7): si ZeroStart corre → `toggle-at`; si no → Inicio de Windows.
+
+### T15 Widgets nuevos (pedido del usuario 2026-12-07: "Todos" de los 16 propuestos)
+Reglas comunes (diseño del orquestador): cada widget sigue el patrón de `StatsView`/`GlyphStatusViews` (glifo Segoe Fluent +
+texto corto en la celda, tooltip con el detalle, `PressVisual`); el clic abre un panel `Flyouts/FlyoutHost` (300 px, mismo pie y
+botones) cuando hay algo que mostrar o elegir; la rueda ajusta cuando hay un nivel (como volumen). Cada tipo nuevo se registra en
+`WidgetTypes` (Core `ZoneLayout`), `WidgetCatalog` (nombre bilingüe + glifo), `WidgetFactory`, `BarPreview` (marcador) y, si tiene
+opciones, `WidgetOptions` + página Widgets. Lógica pura (formatos, cálculos) en Core con tests; lo nativo en Platform detrás de
+interfaces. Presupuesto: muestreo solo con la vista cargada y la barra no oculta (`WidgetServices.IsBarHidden`), por eventos cuando
+existan; intervalos en SPEC §Presupuesto. Sin gráficos en la primera versión (se suman después, pasando por el skill dataviz).
+Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
+- **T15a** Disco (unidades fijas: uso %, libre/total; panel con todas y clic = abrir en el Explorador; opción: unidad de la celda),
+  GPU (uso % del motor 3D más cargado y VRAM dedicada por contadores PDH "GPU Engine"/"GPU Adapter Memory"; temperatura solo si
+  `D3DKMTQueryAdapterInfo` la da), Tráfico (↓/↑ por segundo de todas las interfaces activas, totales de la sesión en el panel).
+- **T15b** Micrófono (como volumen sobre el endpoint de captura: mute, nivel, rueda, lista de entradas), Brillo (WMI
+  `WmiMonitorBrightness` en laptops, DDC/CI `SetMonitorBrightness` en externos; rueda y slider), Bluetooth (radio on/off y
+  dispositivos conectados por WinRT), Plan de energía (nombre y cambio de plan), Idioma (distribución de teclado activa, panel
+  para cambiar).
+- **T15c** Título de la ventana activa (ícono + título, por `EVENT_SYSTEM_FOREGROUND`/`NAMECHANGE`), Controles de ventana
+  (minimizar/maximizar/cerrar la ventana activa), Escritorios virtuales (API no documentada: aislar y degradar sin romper),
+  Papelera (cantidad y tamaño por `SHQueryRecycleBin`, abrir, vaciar con confirmación).
+- **T15d** Clima (Open-Meteo sin clave, ciudad elegida en opciones, refresco cada 30 min), Pomodoro, Notas y pendientes (JSON en
+  `%LOCALAPPDATA%\ZeroBar`), No molestar (estado y alternar; factibilidad primero).
 
 ## Decisiones
 - 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinámicos son

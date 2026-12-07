@@ -20,6 +20,9 @@ public static class WidgetFactory
         WidgetTypes.Separator => new SeparatorFillerView(instance, context),
         WidgetTypes.Media => new MediaView(instance, context),
         WidgetTypes.Stats => new StatsView(instance, context),
+        WidgetTypes.Disk => new DiskView(instance, context),
+        WidgetTypes.Gpu => new GpuView(instance, context),
+        WidgetTypes.Traffic => new TrafficView(instance, context),
         _ => null,
     };
 }

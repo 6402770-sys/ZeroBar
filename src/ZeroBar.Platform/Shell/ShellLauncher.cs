@@ -27,6 +27,12 @@ public static class ShellLauncher
     /// <summary>Administrador de tareas (clic en el widget de CPU/RAM; se abre con <see cref="OpenUri"/>).</summary>
     public const string TaskManagerExe = "taskmgr.exe";
 
+    /// <summary>Configuración de almacenamiento (pie del panel de Disco).</summary>
+    public const string StorageSettingsUri = "ms-settings:storagesense";
+
+    /// <summary>Estado de la red (pie del panel de Tráfico).</summary>
+    public const string NetworkStatusUri = "ms-settings:network-status";
+
     /// <summary>Abre <paramref name="uri"/> con el shell. Si falla lo registra y sigue (un clic que no hace nada es mejor que una excepción en la barra).</summary>
     public static void OpenUri(string uri)
     {

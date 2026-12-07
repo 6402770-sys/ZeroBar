@@ -5,6 +5,8 @@ using System.Windows.Shapes;
 using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
+using ZeroBar.Core.Status;
+using ZeroBar.Platform.Status;
 using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace ZeroBar.App.Settings.Pages;
@@ -376,6 +378,16 @@ public partial class WidgetsPage : Page
                     (WidgetOptions.StatsShowValue(StatsShowMode.Cpu), L.T("Solo CPU", "CPU only")),
                     (WidgetOptions.StatsShowValue(StatsShowMode.Ram), L.T("Solo RAM", "RAM only"))));
                 break;
+            case WidgetTypes.Disk:
+            {
+                string current = WidgetOptions.DriveValue(WidgetOptions.DiskDrive(widget));
+                var choices = new List<(string Value, string Text)> { (WidgetOptions.SystemDriveValue, L.T("Unidad del sistema", "System drive")) };
+                foreach (DiskInfo disk in DiskReader.ReadFixed()) choices.Add((disk.Letter, DiskText.Name(disk, L.Current)));
+                if (current != WidgetOptions.SystemDriveValue && choices.All(c => c.Value != current))
+                    choices.Add((current, $"{current} " + L.T("(no disponible)", "(not available)")));
+                SettingsHost.Children.Add(ChoiceCard(L.T("Unidad", "Drive"), id, WidgetOptions.DriveKey, current, [.. choices]));
+                break;
+            }
             default:
             {
                 var none = new TextBlock { Text = L.T("Este widget no tiene ajustes.", "This widget has no settings."), Style = (Style)FindResource("Secondary") };
