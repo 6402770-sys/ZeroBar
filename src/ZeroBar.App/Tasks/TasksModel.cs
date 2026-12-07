@@ -167,6 +167,30 @@ public sealed class TasksModel : IDisposable
         return bitmap;
     }
 
+    private readonly Dictionary<(string Path, int Px), ImageSource> _fileIcons = [];
+
+    /// <summary>
+    /// El ícono del shell de un archivo a <paramref name="logicalSize"/> px lógicos (por la escala de la barra), decodificado a su tamaño final y
+    /// congelado; el shell se consulta fuera del hilo de UI (hilo STA propio). Null si no se pudo (archivo inexistente). Se guarda en memoria por
+    /// ruta y tamaño. Lo usan el widget Aplicaciones y su editor (T17b). Hilo de UI.
+    /// </summary>
+    public async Task<ImageSource?> LoadFileIconAsync(string path, int logicalSize)
+    {
+        int px = Math.Max(1, (int)Math.Round(logicalSize * Math.Max(1, _dpiScale())));
+        if (_fileIcons.TryGetValue((path, px), out ImageSource? cached)) return cached;
+        ImageSource? bitmap = null;
+        try
+        {
+            bitmap = ToBitmap(await _shell.LoadIconAsync(new PinnedApp { Name = path, Path = path }, px));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Warn($"aplicaciones: no se pudo cargar el ícono de '{path}'", ex);
+        }
+        if (bitmap is not null && !_disposed) _fileIcons[(path, px)] = bitmap;
+        return bitmap;
+    }
+
     /// <summary>El ícono que ManagedShell sacó de una ventana de la barra de tareas por su handle (null si no es una o todavía no llegó). Lo usa Título de ventana cuando la ventana no da su ícono.</summary>
     public ImageSource? IconOfWindow(long handle) => _source?.IconOf(handle);
 

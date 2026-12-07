@@ -14,7 +14,7 @@ namespace ZeroBar.App.Settings;
 /// con un <see cref="DispatcherTimer"/> de un tiro que solo existe tras un cambio); <see cref="Dispose"/> guarda lo pendiente.
 /// </summary>
 public sealed class SettingsContext(SettingsStore store, Dispatcher dispatcher, Action applied, Action<SettingsPage> reopen,
-    Action restoreAndExit, ThemeService theme, IPrimaryMonitor monitor) : IDisposable
+    Action restoreAndExit, ThemeService theme, IPrimaryMonitor monitor, Func<string, int, Task<System.Windows.Media.ImageSource?>>? fileIcon = null) : IDisposable
 {
     private const int SaveDebounceMs = 300;
 
@@ -25,6 +25,9 @@ public sealed class SettingsContext(SettingsStore store, Dispatcher dispatcher, 
 
     /// <summary>Tema vigente de la barra (paleta, claro/oscuro, fondo efectivo); lo usa la vista previa y, tras escribir <c>theme.json</c>, <see cref="ThemeService.Reload"/>.</summary>
     public ThemeService Theme { get; } = theme;
+
+    /// <summary>Ícono del shell de un archivo (ruta, px lógicos), el mismo que usa la barra (T17b: editor del widget Aplicaciones); null si no hay barra.</summary>
+    public Func<string, int, Task<System.Windows.Media.ImageSource?>> FileIcon { get; } = fileIcon ?? ((_, _) => Task.FromResult<System.Windows.Media.ImageSource?>(null));
 
     /// <summary>Monitor principal (tamaño y escala para dibujar la vista previa a escala de la pantalla real).</summary>
     public IPrimaryMonitor Monitor { get; } = monitor;

@@ -88,6 +88,12 @@ public static class NativeWindow
         PInvoke.GetNamedPipeServerProcessId(pipe, out uint pid) && pid != 0 && PInvoke.AllowSetForegroundWindow(pid);
 
     /// <summary>
+    /// Cede el primer plano a lo que se abra a continuación (<c>AllowSetForegroundWindow(ASFW_ANY)</c>), como hace <c>AppShell.Launch</c>
+    /// con las fijadas. Llamarlo en el hilo del clic, antes de lanzar: la barra <c>NOACTIVATE</c> nunca tiene el foco.
+    /// </summary>
+    public static bool AllowAnyForeground() => PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+
+    /// <summary>
     /// Hay un servidor del pipe <paramref name="name"/> (se busca por nombre en <c>\\.\pipe\</c>, sin conectarse; menos de 1 ms).
     /// <c>NamedPipeClientStream.Connect</c> reintenta hasta su timeout aunque el pipe no exista: esto deja fallar en el acto. Ante
     /// cualquier error dice que existe (el que llama espera con su propio timeout).

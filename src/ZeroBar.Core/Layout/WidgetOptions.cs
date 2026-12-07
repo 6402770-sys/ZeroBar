@@ -101,6 +101,15 @@ public static class WidgetOptions
     /// <summary>Menú de apagado: ¿pide confirmación (segundo clic) para cerrar sesión, reiniciar y apagar? Default sí.</summary>
     public static bool PowerConfirm(WidgetInstance instance) => Read(instance, PowerMenuText.ConfirmKey) is not "off";
 
+    // ---- Aplicaciones: lista de botones ----
+
+    /// <summary>Aplicaciones (T17b): la lista guardada en el ajuste <c>items</c> (JSON). Ausente o inválido da una lista vacía.</summary>
+    public static IReadOnlyList<LauncherItem> LauncherItems(WidgetInstance instance) =>
+        AppLauncherText.Parse(instance?.Settings is { } s && s.TryGetValue(AppLauncherText.ItemsKey, out string? json) ? json : null);
+
+    /// <summary>El valor a guardar en <c>items</c> para esta lista.</summary>
+    public static string LauncherItemsValue(IEnumerable<LauncherItem> items) => AppLauncherText.Serialize(items);
+
     // ---- Clima: ciudad y unidades ----
 
     public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";

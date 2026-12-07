@@ -38,8 +38,8 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T15e | Configuración → Widgets: arrastrar del catálogo a cualquier zona (además del clic) | medium | T15d | hecha |
 | T16 | Widgets existentes a la par de YASB (más datos y gráficos) | — | T15 | para después |
 | T17a | Widgets: Menú de apagado, Selector de ventanas | medium | T15 | hecha (sin prueba en vivo) |
-| T17b | Widget Aplicaciones (lanzadores + editor en Configuración) | medium | T17a | en curso |
-| T17c | Widget Centro de control (maqueta aprobada primero) | careful | T17a | pendiente |
+| T17b | Widget Aplicaciones (lanzadores + editor en Configuración) | medium | T17a | hecha (sin prueba en vivo) |
+| T17c | Widget Centro de control (maqueta aprobada primero) | careful | T17a | en curso |
 | T17d | Widget Notificaciones (factibilidad primero) | heavy → medium | T17a | pendiente |
 | T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | pendiente |
 | T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → medium | T17a | pendiente |

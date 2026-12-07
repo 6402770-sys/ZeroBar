@@ -428,6 +428,9 @@ public partial class WidgetsPage : Page
                     (PowerMenuText.ConfirmValue(true), L.T("Sí", "On")),
                     (PowerMenuText.ConfirmValue(false), L.T("No", "Off"))));
                 break;
+            case WidgetTypes.Apps:
+                BuildAppsSettings(widget, id);
+                break;
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
                 break;
@@ -440,6 +443,160 @@ public partial class WidgetsPage : Page
         }
     }
 
+
+    // ---- Aplicaciones: lista de botones (T17b) ----
+
+    private void BuildAppsSettings(WidgetInstance widget, string id)
+    {
+        IReadOnlyList<LauncherItem> items = WidgetOptions.LauncherItems(widget);
+        var host = new StackPanel();
+        SettingsHost.Children.Add(host);
+
+        void Commit(IReadOnlyList<LauncherItem> next)
+        {
+            if (ReferenceEquals(next, items)) return;
+            items = next;
+            SetSetting(id, AppLauncherText.ItemsKey, WidgetOptions.LauncherItemsValue(items)); // una escritura por cambio
+            Render();
+        }
+
+        Wpf.Ui.Controls.Button IconButton(string glyph, string tip, Action click, bool enabled)
+        {
+            var button = new Wpf.Ui.Controls.Button
+            {
+                Content = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 12 },
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+                ToolTip = tip,
+                Padding = new Thickness(6),
+                Margin = new Thickness(4, 0, 0, 0),
+                IsEnabled = enabled,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, tip);
+            button.Click += (_, _) => click();
+            return button;
+        }
+
+        void Render()
+        {
+            host.Children.Clear();
+            bool full = AppLauncherText.IsFull(items);
+
+            // Lista actual.
+            var list = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            if (items.Count == 0)
+                list.Children.Add(new TextBlock { Text = L.T("Sin aplicaciones todavía.", "No applications yet."), Style = (Style)FindResource("Secondary") });
+            for (int i = 0; i < items.Count; i++)
+            {
+                int index = i;
+                LauncherItem item = items[i];
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                UIElement icon = LauncherIcon(item);
+                row.Children.Add(icon);
+                var text = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(new TextBlock { Text = item.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+                var target = new TextBlock { Text = item.Target, Style = (Style)FindResource("Secondary"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = item.Target };
+                text.Children.Add(target);
+                Grid.SetColumn(text, 1);
+                row.Children.Add(text);
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                buttons.Children.Add(IconButton("\uE70E", L.T("Subir", "Move up"), () => Commit(AppLauncherText.Move(items, index, -1)), index > 0));
+                buttons.Children.Add(IconButton("\uE70D", L.T("Bajar", "Move down"), () => Commit(AppLauncherText.Move(items, index, 1)), index < items.Count - 1));
+                buttons.Children.Add(IconButton("\uE711", L.T("Quitar", "Remove"), () => Commit(AppLauncherText.Remove(items, index)), true));
+                Grid.SetColumn(buttons, 2);
+                row.Children.Add(buttons);
+                list.Children.Add(row);
+            }
+            host.Children.Add(list);
+
+            // Agregar un programa.
+            var pick = new Wpf.Ui.Controls.Button
+            {
+                Content = L.T("Agregar programa…", "Add program…"),
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+                IsEnabled = !full,
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            pick.Click += (_, _) =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Filter = L.T("Programas (*.exe;*.lnk;*.bat;*.cmd)|*.exe;*.lnk;*.bat;*.cmd|Todos los archivos (*.*)|*.*",
+                        "Programs (*.exe;*.lnk;*.bat;*.cmd)|*.exe;*.lnk;*.bat;*.cmd|All files (*.*)|*.*"),
+                    CheckFileExists = true,
+                };
+                if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+                Commit(AppLauncherText.Add(items, AppLauncherText.DefaultName(dialog.FileName), dialog.FileName));
+            };
+            host.Children.Add(pick);
+
+            // Agregar una dirección o un comando.
+            var nameBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = L.T("Nombre (opcional)", "Name (optional)"), MaxLength = AppLauncherText.MaxName, IsEnabled = !full, Margin = new Thickness(0, 0, 0, 6) };
+            var targetBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = L.T("https://… o un comando", "https://… or a command"), MaxLength = AppLauncherText.MaxTarget, IsEnabled = !full, Margin = new Thickness(0, 0, 0, 6) };
+            System.Windows.Automation.AutomationProperties.SetName(nameBox, L.T("Nombre", "Name"));
+            System.Windows.Automation.AutomationProperties.SetName(targetBox, L.T("Destino", "Target"));
+            var add = new Wpf.Ui.Controls.Button { Content = L.T("Agregar", "Add"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, IsEnabled = !full };
+            var error = new TextBlock { Style = (Style)FindResource("Secondary"), Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+            void TryAdd()
+            {
+                if (targetBox.Text.Trim().Length == 0)
+                {
+                    error.Text = L.T("Escribí un destino.", "Enter a target.");
+                    error.Visibility = Visibility.Visible;
+                    return;
+                }
+                Commit(AppLauncherText.Add(items, nameBox.Text, targetBox.Text));
+            }
+            add.Click += (_, _) => TryAdd();
+            targetBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                TryAdd();
+            };
+            host.Children.Add(new TextBlock { Text = L.T("Agregar URL o comando", "Add URL or command"), Margin = new Thickness(0, 0, 0, 6) });
+            host.Children.Add(nameBox);
+            host.Children.Add(targetBox);
+            host.Children.Add(add);
+            host.Children.Add(error);
+            if (full)
+                host.Children.Add(new TextBlock { Text = L.T("Máximo 12 aplicaciones", "12 applications maximum"), Style = (Style)FindResource("Secondary"), Margin = new Thickness(0, 6, 0, 0) });
+        }
+
+        Render();
+    }
+
+    private static readonly System.Windows.Media.FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    /// <summary>Ícono de 16 px de una fila (el mismo criterio que la celda de la barra): el del shell para un programa, globo, comando o página atenuada.</summary>
+    private UIElement LauncherIcon(LauncherItem item)
+    {
+        FrameworkElement Glyph(string glyph, double opacity = 1) => new TextBlock
+        {
+            Text = glyph, FontFamily = IconFont, FontSize = 14, Width = 16, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = opacity,
+        };
+
+        switch (item.Kind(System.IO.File.Exists))
+        {
+            case LauncherKind.Url:
+                return Glyph(AppLauncherText.UrlGlyph);
+            case LauncherKind.Command:
+                return Glyph(AppLauncherText.CommandGlyph);
+            default:
+                if (!System.IO.File.Exists(item.Target)) return Glyph(AppLauncherText.MissingGlyph, 0.5);
+                var image = new Image { Width = 16, Height = 16, Stretch = System.Windows.Media.Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+                _ = LoadIcon(image, item.Target);
+                return image;
+        }
+    }
+
+    private async Task LoadIcon(Image image, string path)
+    {
+        System.Windows.Media.ImageSource? icon = await Ctx.FileIcon(path, 16);
+        if (icon is not null && IsLoaded) image.Source = icon;
+    }
     // ---- Clima: ciudad (buscador de Open-Meteo) y unidades ----
 
     private void BuildWeatherSettings(WidgetInstance widget, string id)

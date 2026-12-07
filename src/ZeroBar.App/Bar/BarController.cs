@@ -63,7 +63,7 @@ public sealed class BarController
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
         TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, AudioEndpointWatcher mic, BrightnessService brightness, BluetoothWatcher bluetooth, PowerPlanWatcher powerPlan, InputLanguageWatcher language, ForegroundWindowWatcher foreground, RecycleBinWatcher recycleBin, VirtualDesktopWatcher desktops, WeatherService weather, PomodoroService pomodoro, NotesStore notes, DoNotDisturbWatcher doNotDisturb, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
-        MediaWatcher media, Action openSettings, Action restoreTaskbar)
+        MediaWatcher media, Action openSettings, Action openWidgetSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;
@@ -92,6 +92,7 @@ public sealed class BarController
             Pomodoro = pomodoro,
             Notes = notes,
             DoNotDisturb = doNotDisturb,
+            OpenWidgetSettings = openWidgetSettings,
             SetWidgetSettings = (id, pairs) => _settings.Update(s => s with { Zones = pairs.Aggregate(s.Zones, (z, kv) => ZoneLayout.SetWidgetSetting(z, id, kv.Key, kv.Value)) }),
             Network = network,
             Power = power,

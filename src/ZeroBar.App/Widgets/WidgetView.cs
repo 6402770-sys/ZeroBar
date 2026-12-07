@@ -65,6 +65,9 @@ public sealed class WidgetServices
     /// <summary>"No molestar" (T15d3): modo efectivo por WinRT y perfil por la API interna; vigila solo mientras alguna vista está cargada.</summary>
     public required DoNotDisturbWatcher DoNotDisturb { get; init; }
 
+    /// <summary>Abre Configuración en la página Widgets (si ya está abierta, la lleva ahí). Lo usa Aplicaciones sin ítems (T17b).</summary>
+    public required Action OpenWidgetSettings { get; init; }
+
     /// <summary>Escribe opciones del widget con ese id en un solo cambio de configuración (valor nulo = quitar la clave). Reconstruye las vistas del widget.</summary>
     public required Action<string, IReadOnlyList<(string Key, string? Value)>> SetWidgetSettings { get; init; }
 

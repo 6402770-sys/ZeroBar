@@ -38,6 +38,7 @@ public static class WidgetFactory
         WidgetTypes.DoNotDisturb => new DoNotDisturbView(instance, context),
         WidgetTypes.PowerMenu => new PowerMenuView(instance, context),
         WidgetTypes.Switcher => new WindowSwitcherView(instance, context),
+        WidgetTypes.Apps => new AppLauncherView(instance, context),
         _ => null,
     };
 }

@@ -143,6 +143,7 @@ src/ZeroBar.Core/Status/NotesStatus.cs — Notas y pendientes (T15d2b): NoteItem
 src/ZeroBar.Core/Status/DoNotDisturbStatus.cs — No molestar (T15d3): DoNotDisturbState, DoNotDisturbText (glifos E708/EA8F, tooltip bilingüe, ClickAction Toggle/OpenSettings, Resolve con ByRule) y QuietHoursProfiles (ids de perfil y validación de la prueba)
 src/ZeroBar.Core/Status/PowerMenuStatus.cs — Menú de apagado (T17a): PowerAction, PowerMenuState (armar con el primer clic y ejecutar con el segundo; un clic en otra fila desarma) y PowerMenuText (filas según hibernación, glifos, textos y "¿Apagar? Clic de nuevo para confirmar")
 src/ZeroBar.Core/Status/WindowSwitcherStatus.cs — Selector de ventanas (T17a): SwitcherEntry y WindowSwitcherText (orden por última activación, filtro sin mayúsculas ni tildes, fila resaltada con vuelta, textos y glifos)
+src/ZeroBar.Core/Status/AppLauncherStatus.cs — Aplicaciones (T17b): LauncherItem, LauncherKind (Url, Program, Command por el destino), AppLauncherText (lista JSON en el ajuste items: leer tolerante, serializar, agregar, quitar, mover; nombre por defecto; separar comando y argumentos; glifos)
 src/ZeroBar.Core/Status/VirtualDesktopStatus.cs — VirtualDesktopSnapshot/Entry/RegistryState, VirtualDesktopRules (blob de ids, actual, coincidencia API-registro, solo lectura, rueda, vecino al eliminar) y VirtualDesktopText (T15c)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
@@ -187,6 +188,7 @@ src/ZeroBar.App/Widgets/NotesStore.cs — Notas (T15d2b): un almacén por proces
 src/ZeroBar.App/Widgets/NotesView.cs — Notas en la barra (T15d2b): glifo E70B y cantidad de pendientes solo si hay, tooltip; el clic abre NotesPanel
 src/ZeroBar.App/Widgets/DoNotDisturbView.cs — No molestar en la barra (T15d3): solo glifo (campana / luna en acento / campana atenuada), sin panel; clic = alternar o abrir ms-settings:notifications, ignora clics mientras alterna
 src/ZeroBar.App/Widgets/PowerMenuView.cs — Menú de apagado en la barra (T17a): solo el glifo de encendido y el tooltip; el clic abre PowerMenuPanel; la opción confirm se lee al crear la vistasrc/ZeroBar.App/Widgets/WindowSwitcherView.cs — Selector de ventanas en la barra (T17a): solo el glifo de ventana y el tooltip; el clic abre WindowSwitcherPanel
+src/ZeroBar.App/Widgets/AppLauncherView.cs — Aplicaciones en la barra (T17b): un botón de 32 px por ítem con el ícono del shell a 20 px (TasksModel.LoadFileIconAsync), globo para URL, símbolo para comando; sin ítems una celda que abre Configuración → Widgets; lanza con ProcessStartInfo en un hilo aparte
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
@@ -272,6 +274,7 @@ tests/ZeroBar.Core.Tests/PomodoroTests.cs — pruebas del Pomodoro (T15d2): cicl
 tests/ZeroBar.Core.Tests/NotesTests.cs — pruebas de Notas (T15d2b): operaciones y límites del documento, orden, notes.json (ida y vuelta, lectura tolerante), textos y registro
 tests/ZeroBar.Core.Tests/DoNotDisturbTests.cs — pruebas de No molestar (T15d3): glifo, atenuado, acción del clic, tooltips, Resolve/ByRule, validación de ids de perfil y registro
 tests/ZeroBar.Core.Tests/PowerMenuSwitcherTests.cs — pruebas de T17a: filas del menú de apagado, máquina de confirmación, opción confirm, registro de los dos widgets; orden, filtro y resaltado del selector de ventanas
+tests/ZeroBar.Core.Tests/AppLauncherTests.cs — pruebas de T17b: clase de destino, nombre por defecto, JSON tolerante, agregar/quitar/mover, máximo 12, separar comando
 tests/ZeroBar.Core.Tests/Fixtures/ — respuestas reales recortadas de Open-Meteo (pronóstico en °C y °F, geocodificación de Córdoba), copiadas a la salida del test
 tests/ZeroBar.Core.Tests/VirtualDesktopTests.cs — pruebas de T15c (escritorios): blob de ids, actual, nombres por defecto, rueda, vecino al eliminar, coincidencia API-registro, solo lectura y registro del tipo
 tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices
