@@ -87,6 +87,7 @@ internal sealed class TasksView : WidgetView
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _model.Changed -= OnModelChanged;
+        EndDropPending();
         if (_model.RectProvider == (Func<long, PixelRect?>)ButtonRectFor) _model.RectProvider = null;
         if (_popup is not null) _popup.IsOpen = false;
         SetPopupHeld(false);
@@ -144,15 +145,30 @@ internal sealed class TasksView : WidgetView
         _visible = visible;
         _hidden = hidden;
 
+        // FLIP: un arrastre en curso se corta (el orden cambió bajo el mouse) y se anota dónde se ve cada botón ahora.
+        EndDropPending();
+        foreach (TaskButtonView v in _views.Values) v.AbortDrag();
+        var before = new Dictionary<string, double>(_views.Count, StringComparer.Ordinal);
+        int old = 0;
+        foreach (UIElement child in _row.Children)
+        {
+            if (child is TaskButtonView v) before[v.Button.Key] = old * TaskMetrics.Cell + v.Offset.X;
+            old++;
+        }
+
         var next = new Dictionary<string, TaskButtonView>(visible.Count, StringComparer.Ordinal);
         _row.Children.Clear();
+        int j = 0;
         foreach (TaskButton b in visible)
         {
-            if (!_views.TryGetValue(b.Key, out TaskButtonView? view))
-                view = new TaskButtonView(_model, Context, inPopup: false, afterClick: null);
-            view.Bind(b, _model.IconFor(b));
+            bool reused = _views.TryGetValue(b.Key, out TaskButtonView? view);
+            if (!reused) view = new TaskButtonView(_model, Context, inPopup: false, afterClick: null, owner: this);
+            view!.Bind(b, _model.IconFor(b));
+            Panel.SetZIndex(view, 0);
+            if (reused && before.TryGetValue(b.Key, out double was)) view.FlipFrom(was - j * TaskMetrics.Cell);
             next[b.Key] = view;
             _row.Children.Add(view);
+            j++;
         }
         _views = next;
 
@@ -166,6 +182,61 @@ internal sealed class TasksView : WidgetView
         {
             _popup.IsOpen = false;
         }
+    }
+
+    // ---- Reordenar arrastrando ----
+
+    // Respaldo si el modelo no llega a reconstruir tras soltar (el movimiento no cambió nada): todo vuelve a su lugar.
+    private static readonly TimeSpan DropFallback = TimeSpan.FromSeconds(1);
+    private System.Windows.Threading.DispatcherTimer? _dropTimer;
+
+    /// <summary>Se soltó un botón y se espera la reconstrucción del modelo: no se arrastra otro hasta entonces.</summary>
+    public bool DropPending { get; private set; }
+
+    /// <summary>Corre los botones entre <paramref name="origin"/> y <paramref name="target"/> una celda para abrir el hueco; el resto vuelve a 0.</summary>
+    public void PreviewShift(TaskButtonView dragged, int origin, int target)
+    {
+        int i = 0;
+        foreach (UIElement child in _row.Children)
+        {
+            if (child is TaskButtonView view && !ReferenceEquals(view, dragged))
+                view.ShiftTo(PinList.DragShift(origin, target, i) * TaskMetrics.Cell);
+            i++;
+        }
+    }
+
+    /// <summary>Todos los botones (menos <paramref name="except"/>) vuelven a su lugar.</summary>
+    public void ResetShifts(TaskButtonView? except)
+    {
+        foreach (UIElement child in _row.Children)
+            if (child is TaskButtonView view && !ReferenceEquals(view, except)) view.ShiftTo(0);
+    }
+
+    public void BeginDropPending()
+    {
+        DropPending = true;
+        _dropTimer ??= CreateDropTimer();
+        _dropTimer.Interval = DropFallback;
+        _dropTimer.Stop();
+        _dropTimer.Start();
+    }
+
+    private System.Windows.Threading.DispatcherTimer CreateDropTimer()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer();
+        timer.Tick += (_, _) =>
+        {
+            if (!DropPending) { timer.Stop(); return; }
+            EndDropPending();
+            ResetShifts(null); // nunca llegó la reconstrucción: el soltado no cambió nada
+        };
+        return timer;
+    }
+
+    private void EndDropPending()
+    {
+        DropPending = false;
+        _dropTimer?.Stop();
     }
 
     // ---- Desborde ----
@@ -316,9 +387,13 @@ internal sealed class TaskButtonView : Border
     private bool _pressed, _dragging, _middlePressed, _menuHeld;
     private double _startX;
     private string? _stripeKey;
+    private readonly TasksView? _owner; // la fila que coordina quién se corre al arrastrar (null en el popup)
+    private double _shiftTarget; // a dónde va el desplazamiento; NaN = lo mueve el arrastre directo
+    private int _lastTarget;
 
-    public TaskButtonView(TasksModel model, WidgetContext context, bool inPopup, Action? afterClick)
+    public TaskButtonView(TasksModel model, WidgetContext context, bool inPopup, Action? afterClick, TasksView? owner = null)
     {
+        _owner = owner;
         _model = model;
         _services = context.Services;
         _inPopup = inPopup;
@@ -414,7 +489,7 @@ internal sealed class TaskButtonView : Border
     {
         get
         {
-            if (_inPopup || Parent is not Panel row) return false;
+            if (_inPopup || Parent is not Panel row || _owner?.DropPending == true) return false;
             int index = row.Children.IndexOf(this);
             IReadOnlyList<TaskButton> all = _model.Buttons;
             return index >= 0 && index < all.Count && all[index].Key == _button.Key;
@@ -447,12 +522,64 @@ internal sealed class TaskButtonView : Border
             _dragging = true;
             _press.Suppressed = true; // al empezar a arrastrar el ícono vuelve a escala 1 al instante
             Panel.SetZIndex(this, 1);
+            Motion.Set(_drag, TranslateTransform.XProperty, _drag.X); // corta una animación en curso: de acá en más X va directo
+            _shiftTarget = double.NaN;
+            _lastTarget = row.Children.IndexOf(this);
         }
         // Fijada: dentro de la zona de las fijadas. Abierta: de la fila entera hasta el último botón visible (no sobre el de desborde).
-        double slot = row.Children.IndexOf(this) * TaskMetrics.Cell;
-        int lastIndex = _button.IsPinned ? PinnedCount() - 1 : VisibleCount(row) - 1;
+        int origin = row.Children.IndexOf(this);
+        double slot = origin * TaskMetrics.Cell;
+        int pinned = PinnedCount();
+        int visibleOpen = VisibleCount(row) - pinned;
+        int lastIndex = _button.IsPinned ? pinned - 1 : VisibleCount(row) - 1;
         double max = lastIndex * TaskMetrics.Cell;
         _drag.X = Math.Clamp(dx, -slot, Math.Max(-slot, max - slot));
+
+        // Los botones del medio abren el hueco donde va a caer este (solo cuando cambia el destino).
+        int target = PinList.DragSlot(_button.IsPinned, slot + TaskMetrics.Cell / 2 + _drag.X, TaskMetrics.Cell, pinned, visibleOpen);
+        if (target != _lastTarget)
+        {
+            _lastTarget = target;
+            _owner?.PreviewShift(this, origin, target);
+        }
+    }
+
+    // ---- Desplazamiento animado (arrastre, hueco y FLIP comparten la misma transformación) ----
+
+    internal TranslateTransform Offset => _drag;
+
+    /// <summary>Anima el desplazamiento a <paramref name="to"/>; no reinicia nada si ya va para ahí.</summary>
+    internal void ShiftTo(double to)
+    {
+        if (_shiftTarget == to) return;
+        _shiftTarget = to;
+        Motion.Animate(_drag, TranslateTransform.XProperty, to, Motion.ReleaseMs, Motion.EaseOut, done: () =>
+        {
+            if (to == 0 && !_dragging && _owner?.DropPending != true) Panel.SetZIndex(this, 0);
+        });
+    }
+
+    /// <summary>Tras una reconstrucción: parte de <paramref name="offset"/> (donde se veía) y vuelve a 0, para que el cambio de lugar no salte.</summary>
+    internal void FlipFrom(double offset)
+    {
+        _shiftTarget = 0;
+        if (Math.Abs(offset) <= 0.5)
+        {
+            Motion.Set(_drag, TranslateTransform.XProperty, 0);
+            return;
+        }
+        Motion.Set(_drag, TranslateTransform.XProperty, offset);
+        Motion.Animate(_drag, TranslateTransform.XProperty, 0, Motion.ReleaseMs, Motion.EaseOut);
+    }
+
+    /// <summary>Corta el arrastre en curso (la fila cambió de orden) y suelta el mouse.</summary>
+    internal void AbortDrag()
+    {
+        if (!_dragging) return;
+        CancelDrag();
+        _pressed = false;
+        _press.SetDown(false);
+        ReleaseMouseCapture();
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -466,24 +593,13 @@ internal sealed class TaskButtonView : Border
         int visibleOpen = Parent is Panel row2 ? VisibleCount(row2) - PinnedCount() : 0;
         double center = slotIndex * TaskMetrics.Cell + TaskMetrics.Cell / 2 + _drag.X;
         bool inside = new Rect(RenderSize).Contains(e.GetPosition(this));
+        _dragging = false; // antes de soltar el mouse: OnLostMouseCapture no debe cancelar un soltado válido
         ReleaseMouseCapture();
-        CancelDrag();
         e.Handled = true;
 
         if (wasDragging)
         {
-            int pinned = PinnedCount();
-            if (_button.IsPinned)
-            {
-                int target = PinList.DragTarget(center, TaskMetrics.Cell, pinned);
-                if (target != _button.PinIndex) _model.MovePin(_button.PinIndex, target);
-            }
-            else
-            {
-                var (toPinned, index) = PinList.OpenDragTarget(center, TaskMetrics.Cell, pinned, visibleOpen);
-                if (toPinned) _model.PinAt(_button, index);
-                else if (index != slotIndex - pinned) _model.MoveOpen(slotIndex - pinned, index);
-            }
+            CompleteDrop(slotIndex, center, visibleOpen);
         }
         else if (inside)
         {
@@ -520,14 +636,51 @@ internal sealed class TaskButtonView : Border
         _pressed = false;
         _press.SetDown(false);
         _middlePressed = false;
-        CancelDrag();
+        if (_dragging) CancelDrag();
     }
 
+    // Soltó un arrastre: el botón se desliza al lugar destino (sin volver al origen) y recién después se le pide el cambio al modelo.
+    private void CompleteDrop(int origin, double center, int visibleOpen)
+    {
+        int pinned = PinnedCount();
+        int target = PinList.DragSlot(_button.IsPinned, center, TaskMetrics.Cell, pinned, visibleOpen);
+        Action? commit = null;
+        if (_button.IsPinned)
+        {
+            if (target != _button.PinIndex) commit = () => _model.MovePin(_button.PinIndex, target);
+        }
+        else
+        {
+            var (toPinned, index) = PinList.OpenDragTarget(center, TaskMetrics.Cell, pinned, visibleOpen);
+            TaskButton button = _button;
+            if (toPinned)
+            {
+                if (TaskActions.LaunchTarget(button) is not null) commit = () => _model.PinAt(button, index);
+            }
+            else if (target != origin)
+            {
+                commit = () => _model.MoveOpen(origin - pinned, index);
+            }
+        }
+
+        if (commit is null)
+        {
+            target = origin; // sin cambio: todo vuelve a su lugar
+        }
+        _lastTarget = target;
+        _owner?.PreviewShift(this, origin, target);
+        ShiftTo((target - origin) * TaskMetrics.Cell);
+        if (commit is null) return;
+        _owner?.BeginDropPending(); // antes del modelo: la reconstrucción lo da por cumplido
+        commit();
+    }
+
+    // Se cortó el arrastre (perdió el mouse, cambió el botón): todo vuelve a su lugar con animación.
     private void CancelDrag()
     {
         _dragging = false;
-        _drag.X = 0;
-        Panel.SetZIndex(this, 0);
+        _owner?.ResetShifts(this);
+        ShiftTo(0);
     }
 
     private int PinnedCount() => _model.Buttons.Count(b => b.IsPinned);

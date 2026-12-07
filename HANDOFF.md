@@ -83,7 +83,15 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### ESTADO AL CIERRE DEL 2026-12-06 (leer esto primero)
+### 2026-12-07: animación al reordenar tareas (pedido 3), SIN commit, esperando prueba en vivo del usuario
+- Worker medium. `Core/Tasks/PinList.DragSlot` (lugar final, mismo criterio que al soltar) y `DragShift` (-1/0/+1 por vecino), tests en
+  `TasksTests.cs`. `TasksView`: al arrastrar, los botones entre origen y destino se corren una celda (150 ms EaseOut, solo cuando cambia
+  el destino); al soltar, el botón se desliza al hueco y recién ahí se llama al modelo (`DropPending` + respaldo de 1 s one-shot si no
+  llega la reconstrucción); `Rebuild` hace FLIP (anota la X visual de cada vista y anima de ahí a 0, también al abrir/cerrar apps).
+  Una reconstrucción durante un arrastre lo corta. 809 tests, Release sin warnings, publish en `artifacts/publish` (ZeroBar cerrada:
+  la lanza el usuario). Si el usuario lo aprueba: commit "Tareas: animación al reordenar". **Siguiente:** vista previa de ventanas (DWM).
+
+### ESTADO AL CIERRE DEL 2026-12-06
 - Sesión cerrada normalmente: árbol limpio, nada en curso. Todo commiteado en local (sin remoto en GitHub todavía; no pushear).
 - Hechos y commiteados hoy: T13a bienvenida, T13b README/LICENSE, T13c métricas + trim (e07f20e), fix publish WinForms (1905f55,
   sin él no hay tareas ni bandeja en el exe publicado), T14a botón Zero con ZeroStart cerrado (4862251), tecla Win anclada al botón

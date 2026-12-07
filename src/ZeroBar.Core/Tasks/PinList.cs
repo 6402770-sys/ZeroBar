@@ -100,6 +100,25 @@ public static class PinList
         return (false, (int)Math.Clamp(rel, 0, openCount - 1));
     }
 
+    /// <summary>
+    /// Lugar final (índice en la fila) del botón arrastrado, con el mismo criterio que al soltar: fijada → <see cref="DragTarget"/>;
+    /// abierta → la posición entre las fijadas si cae en su zona, o después de ellas.
+    /// </summary>
+    public static int DragSlot(bool isPinned, double center, double cellWidth, int pinnedCount, int visibleOpen)
+    {
+        if (isPinned) return DragTarget(center, cellWidth, pinnedCount);
+        var (toPinned, index) = OpenDragTarget(center, cellWidth, pinnedCount, visibleOpen);
+        return toPinned ? index : Math.Max(0, pinnedCount) + index;
+    }
+
+    /// <summary>Cuántas celdas (-1, 0 o +1) se corre el botón no arrastrado de <paramref name="index"/> al llevar uno de <paramref name="origin"/> a <paramref name="target"/>.</summary>
+    public static int DragShift(int origin, int target, int index)
+    {
+        if (origin < target && index > origin && index <= target) return -1;
+        if (target < origin && index >= target && index < origin) return 1;
+        return 0;
+    }
+
     /// <summary>Mueve la clave <paramref name="from"/> a la posición <paramref name="to"/> del orden de abiertas (lista nueva).</summary>
     public static IReadOnlyList<string> MoveOpen(IReadOnlyList<string> keys, int from, int to)
     {

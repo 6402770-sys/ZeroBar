@@ -316,6 +316,44 @@ public class TasksTests
     public void Open_drag_target_pins_inside_the_pinned_zone_and_reorders_outside(double x, int pinned, int open, bool toPinned, int index) =>
         PinList.OpenDragTarget(x, 40, pinned, open).Should().Be((toPinned, index));
 
+    [Theory]
+    [InlineData(true, 10, 0)]
+    [InlineData(true, 500, 2)] // fijada: no sale de las fijadas
+    [InlineData(false, 45, 1)] // abierta que cae entre las fijadas: se fija ahí
+    [InlineData(false, 119, 3)] // borde derecho de la última fijada: queda justo después
+    [InlineData(false, 125, 3)]
+    [InlineData(false, 165, 4)]
+    [InlineData(false, 500, 4)] // tope: el último botón visible
+    public void Drag_slot_is_the_final_row_index(bool pinned, double center, int expected) =>
+        PinList.DragSlot(pinned, center, 40, 3, 2).Should().Be(expected);
+
+    [Fact]
+    public void Drag_slot_without_pins_is_the_open_index() => PinList.DragSlot(false, 70, 40, 0, 3).Should().Be(1);
+
+    [Theory]
+    [InlineData(1, 3, 0, 0)]
+    [InlineData(1, 3, 1, 0)] // el arrastrado mismo
+    [InlineData(1, 3, 2, -1)]
+    [InlineData(1, 3, 3, -1)]
+    [InlineData(1, 3, 4, 0)]
+    [InlineData(3, 1, 0, 0)]
+    [InlineData(3, 1, 1, 1)]
+    [InlineData(3, 1, 2, 1)]
+    [InlineData(3, 1, 3, 0)]
+    [InlineData(2, 2, 1, 0)]
+    [InlineData(2, 2, 3, 0)]
+    public void Drag_shift_moves_only_the_buttons_between_origin_and_target(int origin, int target, int index, int expected) =>
+        PinList.DragShift(origin, target, index).Should().Be(expected);
+
+    [Fact]
+    public void Dragging_an_open_app_into_the_pins_shifts_the_ones_it_passes()
+    {
+        // 3 fijadas + 2 abiertas; la abierta del lugar 4 se suelta en la mitad izquierda de la segunda fijada.
+        int target = PinList.DragSlot(false, 45, 40, 3, 2);
+        target.Should().Be(1);
+        Enumerable.Range(0, 5).Select(i => i == 4 ? 0 : PinList.DragShift(4, target, i)).Should().Equal(0, 1, 1, 1, 0);
+    }
+
     [Fact]
     public void Open_drag_target_ignores_invalid_input()
     {
