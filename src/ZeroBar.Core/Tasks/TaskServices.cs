@@ -52,6 +52,22 @@ public static class TaskMetrics
 {
     public const double Cell = 40, Overflow = 32, Icon = 24;
 
+    private static readonly int[] StandardIconSizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+
+    /// <summary>
+    /// Lado (px físicos) a pedirle al shell para el ícono de una fijada: el tamaño estándar de ícono que cubre el doble del que se muestra
+    /// (24 px a 100 % → 48, reducción 2:1 limpia). Pedir justo 24 hace que el shell achique el de 32 con mala calidad en los .ico sin imagen de 24 (Discord y
+    /// muchos más); el más grande lo achica WPF en alta calidad, igual que el ícono de una ventana.
+    /// </summary>
+    public static int IconRequestPx(double scale)
+    {
+        double shown = Icon * (double.IsFinite(scale) && scale > 1 ? scale : 1);
+        double wanted = shown * 2;
+        foreach (int s in StandardIconSizes)
+            if (s >= wanted - 0.01) return s;
+        return StandardIconSizes[^1];
+    }
+
     /// <summary>Medida para <see cref="ZoneLayout.FitTasks(TasksMeasure, double)"/>. Sin etiquetas: "normal" = íconos solos.</summary>
     public static TasksMeasure Measure(int count) => new(count, Math.Max(0, count) * Cell, Cell, Overflow);
 

@@ -377,6 +377,18 @@ public class TasksTests
 
     // ---- TaskMetrics ----
 
+    [Theory]
+    [InlineData(1.0, 48)]
+    [InlineData(0.5, 48)]
+    [InlineData(double.NaN, 48)]
+    [InlineData(1.25, 64)]
+    [InlineData(1.5, 96)]
+    [InlineData(2.0, 96)]
+    [InlineData(3.0, 256)]
+    [InlineData(20.0, 256)]
+    public void IconRequestPx_asks_for_a_standard_size_above_the_shown_one(double scale, int expected) =>
+        Assert.Equal(expected, TaskMetrics.IconRequestPx(scale));
+
     [Fact]
     public void Measure_uses_40_px_cells_and_a_32_px_overflow_button()
     {

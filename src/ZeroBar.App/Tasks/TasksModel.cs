@@ -125,7 +125,7 @@ public sealed class TasksModel : IDisposable
                 ? r with { App = p } : ResolvedPin.Unresolved(p)).ToList();
             ScheduleRecompute();
 
-            int size = Math.Max(1, (int)Math.Round(TaskMetrics.Icon * Math.Max(1, _dpiScale())));
+            int size = TaskMetrics.IconRequestPx(_dpiScale());
             foreach (PinnedApp pin in pins)
             {
                 string id = PinList.IdentityOf(pin);

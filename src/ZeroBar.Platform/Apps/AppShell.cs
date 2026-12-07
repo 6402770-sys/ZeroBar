@@ -149,7 +149,8 @@ public sealed class AppShell : IAppShell, IDisposable
         {
             if (item->QueryInterface(out factory).Failed || factory is null) return null;
             factory->GetImage(new SIZE { cx = size, cy = size }, SIIGBF.SIIGBF_ICONONLY | SIIGBF.SIIGBF_BIGGERSIZEOK, &hbm);
-            return hbm.IsNull ? null : ReadPixels(hbm);
+            // El shell devuelve alfa directo (medido: color > alfa en los bordes); WPF lo dibuja como Pbgra32, así que se premultiplica.
+            return hbm.IsNull ? null : Premultiply(ReadPixels(hbm));
         }
         catch (System.Runtime.InteropServices.COMException) { return null; }
         finally
@@ -157,6 +158,22 @@ public sealed class AppShell : IAppShell, IDisposable
             if (!hbm.IsNull) PInvoke.DeleteObject(hbm);
             if (factory is not null) factory->Release();
         }
+    }
+
+    /// <summary>Pasa de alfa directo a premultiplicado (en el mismo arreglo).</summary>
+    internal static IconPixels? Premultiply(IconPixels? pixels)
+    {
+        if (pixels is null) return null;
+        byte[] px = pixels.Bgra;
+        for (int i = 0; i + 3 < px.Length; i += 4)
+        {
+            int a = px[i + 3];
+            if (a == 255) continue;
+            px[i] = (byte)(px[i] * a / 255);
+            px[i + 1] = (byte)(px[i + 1] * a / 255);
+            px[i + 2] = (byte)(px[i + 2] * a / 255);
+        }
+        return pixels;
     }
 
     internal static unsafe IconPixels? ReadPixels(HBITMAP hbm, bool forceOpaque = true)
