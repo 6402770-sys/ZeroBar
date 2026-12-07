@@ -56,6 +56,12 @@ public sealed class WidgetServices
     /// <summary>Clima (T15d): pide a Open-Meteo solo mientras alguna vista del clima está cargada y la barra visible; sin timers si no.</summary>
     public required WeatherService Weather { get; init; }
 
+    /// <summary>Pomodoro (T15d2): un servicio por proceso con el temporizador; late solo corriendo, así reconstruir las vistas no lo reinicia.</summary>
+    public required PomodoroService Pomodoro { get; init; }
+
+    /// <summary>Notas y pendientes (T15d2b): documento único del proceso, cargado al primer uso y guardado en segundo plano.</summary>
+    public required NotesStore Notes { get; init; }
+
     /// <summary>Escribe opciones del widget con ese id en un solo cambio de configuración (valor nulo = quitar la clave). Reconstruye las vistas del widget.</summary>
     public required Action<string, IReadOnlyList<(string Key, string? Value)>> SetWidgetSettings { get; init; }
 

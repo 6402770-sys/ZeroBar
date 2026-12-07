@@ -83,7 +83,21 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (16) — LEER ESTO: "Por hora" + aviso de búsqueda aprobados por el usuario y commiteados ("T15d1b: Clima por hora").
+### 2026-12-07 (18) — LEER ESTO: T15d2 aprobado por el usuario y commiteado ("T15d2: widgets Pomodoro y Notas y pendientes").
+Siguiente: T15d3 No molestar (factibilidad primero: no hay API pública para alternarlo; investigar con un worker heavy antes de prometer) → T15e.
+
+### 2026-12-07 (17): T15d2 (Pomodoro + Notas y pendientes) — historia, ver (18).
+Dos workers medium en serie + revisión. Pomodoro (`pomodoro`): `PomodoroStatus.cs` (estado puro), `PomodoroService` (un DispatcherTimer
+solo corriendo: 1 s alineado con vista activa, disparo único al final si no), vista con destello de acento + `SystemSounds.Asterisk`,
+panel con fase/sesión/tiempo/MeterBar/Iniciar-Pausar-Reanudar/Reiniciar/Saltar, opciones focus/short/long/sessions/sound. Glifo de celda
+E916; el del catálogo es E823 porque E916 ya era el del Reloj en el catálogo (test de glifos únicos).
+Notas (`notes`): `NotesStatus.cs` (documento puro, JSON tolerante, `TryRead`), `NotesStore` (escrituras en serie, flush al soltar),
+panel con pestañas Pendientes/Notas; `FlatTextBox.WithHint` (aviso medido, también lo usa WeatherPanel) y `CreateMultiline`; `FlatCheckBox`
+sin texto no agrega etiqueta. El orquestador agregó: notes.json ilegible → copia `.bak-fecha` antes de seguir vacío; si no se puede copiar,
+no se guarda en la sesión. 1144 tests, 0 warnings. A mirar en vivo: foco tras tildar, aviso de la caja multilínea, destello del Pomodoro.
+Al aprobar: commit "T15d2: widgets Pomodoro y Notas y pendientes" → d3 No molestar (factibilidad primero) → T15e.
+
+### 2026-12-07 (16): "Por hora" + aviso de búsqueda aprobados por el usuario y commiteados ("T15d1b: Clima por hora").
 Siguiente: T15d2 Pomodoro + Notas y pendientes (diseño decidido en la (12)) → d3 No molestar (factibilidad) → T15e.
 
 ### 2026-12-07 (15): "Por hora" + arreglo del aviso de búsqueda (historia; ver (16)). Aviso "Buscar ciudad…" alineado con el texto (relleno + borde + 2 px internos). Por hora (worker medium):

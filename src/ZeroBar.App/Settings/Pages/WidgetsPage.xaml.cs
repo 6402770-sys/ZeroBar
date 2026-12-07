@@ -394,6 +394,19 @@ public partial class WidgetsPage : Page
                     L.T("Ancho máximo", "Maximum width"), id, WidgetOptions.WidthKey, WidgetOptions.TitleWidthValue(WidgetOptions.TitleWidth(widget)),
                     [.. WindowTitleText.Widths.Select(w => (WidgetOptions.TitleWidthValue(w), $"{w} px"))]));
                 break;
+            case WidgetTypes.Pomodoro:
+            {
+                PomodoroDurations d = WidgetOptions.PomodoroDurationsOf(widget);
+                SettingsHost.Children.Add(PomodoroChoice(L.T("Enfoque", "Focus"), id, WidgetOptions.FocusKey, d.FocusMin, PomodoroOptions.FocusChoices, "min"));
+                SettingsHost.Children.Add(PomodoroChoice(L.T("Descanso corto", "Short break"), id, WidgetOptions.ShortKey, d.ShortMin, PomodoroOptions.ShortChoices, "min"));
+                SettingsHost.Children.Add(PomodoroChoice(L.T("Descanso largo", "Long break"), id, WidgetOptions.LongKey, d.LongMin, PomodoroOptions.LongChoices, "min"));
+                SettingsHost.Children.Add(PomodoroChoice(L.T("Sesiones antes del descanso largo", "Sessions before the long break"), id, WidgetOptions.SessionsKey, d.SessionsBeforeLong, PomodoroOptions.SessionChoices, ""));
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Sonido al terminar", "Sound when finished"), id, WidgetOptions.SoundKey, WidgetOptions.SoundValue(WidgetOptions.PomodoroSound(widget)),
+                    (WidgetOptions.SoundValue(true), L.T("Sí", "On")),
+                    (WidgetOptions.SoundValue(false), L.T("No", "Off"))));
+                break;
+            }
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
                 break;
@@ -513,6 +526,10 @@ public partial class WidgetsPage : Page
             results.Children.Clear();
         };
     }
+
+    private SettingCard PomodoroChoice(string title, string id, string key, int current, IReadOnlyList<int> choices, string unit) =>
+        ChoiceCard(title, id, key, PomodoroOptions.Value(current),
+            [.. choices.Select(c => (PomodoroOptions.Value(c), unit.Length == 0 ? $"{c}" : $"{c} {unit}"))]);
 
     private SettingCard ChoiceCard(string title, string id, string key, string current, params (string Value, string Text)[] choices)
     {

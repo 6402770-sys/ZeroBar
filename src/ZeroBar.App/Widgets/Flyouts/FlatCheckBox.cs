@@ -49,7 +49,7 @@ internal sealed class FlatCheckBox : Border
         label.Margin = new Thickness(8, 0, 0, 0);
         var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 8, 4) };
         content.Children.Add(box);
-        content.Children.Add(label);
+        if (text.Length > 0) content.Children.Add(label); // sin texto: solo la caja (el dueño pone su propio texto, p. ej. de varias líneas)
         Child = content;
 
         Motion.AttachPress(this, PressStyle.Row, paintBackground: false);

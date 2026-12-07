@@ -14,6 +14,9 @@ public static class AppPaths
     /// <summary>Último pronóstico bueno del widget Clima (T15d), para mostrar algo al instante tras reiniciar.</summary>
     public static string WeatherFile { get; } = Path.Combine(Root, "weather.json");
 
+    /// <summary>Notas y pendientes del widget Notas (T15d2b).</summary>
+    public static string NotesFile { get; } = Path.Combine(Root, "notes.json");
+
     public static string LogFile { get; } = Path.Combine(Root, "zerobar.log");
 
     /// <summary>Carpeta común a ZeroBar y ZeroStart (<c>%LOCALAPPDATA%\Zero</c>).</summary>

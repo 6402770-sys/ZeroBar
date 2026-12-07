@@ -36,7 +36,6 @@ internal sealed class WeatherPanel : FlyoutContent
 
     // Búsqueda (solo existen mientras se escribe).
     private TextBox? _box;
-    private TextBlock? _hint;
     private TextBlock? _status;
     private StackPanel? _results;
     private DispatcherTimer? _timer;
@@ -156,25 +155,7 @@ internal sealed class WeatherPanel : FlyoutContent
 
         TextBox box = _box = FlatTextBox.Create();
         box.MaxLength = 80;
-        TextBlock hint = _hint = Gray(L.T("Buscar ciudad…", "Search city…"), 13);
-        // El aviso va donde el TextBox pone el cursor. Ese punto no es solo relleno + borde: lo corre el ScrollViewer interno (y el estilo que le
-        // toque), así que se mide con GetRectFromCharacterIndex(0) una vez hecho el diseño y cada vez que cambia el tamaño. Hasta entonces, la estimación.
-        hint.Margin = new Thickness(box.Padding.Left + box.BorderThickness.Left + 2, 0, 8, 0);
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.IsHitTestVisible = false;
-        void AlignHint()
-        {
-            if (!box.IsLoaded) return;
-            Rect caret = box.GetRectFromCharacterIndex(0);
-            if (caret.IsEmpty || !double.IsFinite(caret.X)) return;
-            if (Math.Abs(hint.Margin.Left - caret.X) > 0.1) hint.Margin = new Thickness(caret.X, 0, 8, 0);
-        }
-        box.Loaded += (_, _) => box.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, AlignHint);
-        box.SizeChanged += (_, _) => AlignHint();
-        var field = new Grid();
-        field.Children.Add(box);
-        field.Children.Add(_hint);
-        _body.Children.Add(field);
+        _body.Children.Add(FlatTextBox.WithHint(box, L.T("Buscar ciudad…", "Search city…")));
         box.TextChanged += (_, _) => OnTextChanged();
 
         _status = Gray("", 12);
@@ -205,7 +186,6 @@ internal sealed class WeatherPanel : FlyoutContent
     {
         if (_box is not { } box) return;
         string text = box.Text;
-        if (_hint is not null) _hint.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         CancelSearch();
         _found = [];
         _results?.Children.Clear();
@@ -254,7 +234,6 @@ internal sealed class WeatherPanel : FlyoutContent
         CancelSearch();
         _timer = null;
         _box = null;
-        _hint = null;
         _status = null;
         _results = null;
         _found = [];

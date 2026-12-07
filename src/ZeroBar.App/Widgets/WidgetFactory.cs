@@ -33,6 +33,8 @@ public static class WidgetFactory
         WidgetTypes.RecycleBin => new RecycleBinView(instance, context),
         WidgetTypes.Desktops => new VirtualDesktopsView(instance, context),
         WidgetTypes.Weather => new WeatherView(instance, context),
+        WidgetTypes.Pomodoro => new PomodoroView(instance, context),
+        WidgetTypes.Notes => new NotesView(instance, context),
         _ => null,
     };
 }

@@ -76,6 +76,26 @@ public static class WidgetOptions
         _ => "both",
     };
 
+    // ---- Pomodoro: duraciones y sonido ----
+
+    public const string FocusKey = "focus", ShortKey = "short", LongKey = "long", SessionsKey = "sessions", SoundKey = "sound";
+
+    /// <summary>Pomodoro: duraciones del ciclo. Cada valor ausente o fuera de las opciones da su default (25/5/15/4).</summary>
+    public static PomodoroDurations PomodoroDurationsOf(WidgetInstance instance)
+    {
+        var d = new PomodoroDurations();
+        return new PomodoroDurations(
+            PomodoroOptions.Parse(Read(instance, FocusKey), PomodoroOptions.FocusChoices, d.FocusMin),
+            PomodoroOptions.Parse(Read(instance, ShortKey), PomodoroOptions.ShortChoices, d.ShortMin),
+            PomodoroOptions.Parse(Read(instance, LongKey), PomodoroOptions.LongChoices, d.LongMin),
+            PomodoroOptions.Parse(Read(instance, SessionsKey), PomodoroOptions.SessionChoices, d.SessionsBeforeLong));
+    }
+
+    /// <summary>Pomodoro: ¿suena al terminar una fase? Default sí.</summary>
+    public static bool PomodoroSound(WidgetInstance instance) => Read(instance, SoundKey) is not "off";
+
+    public static string SoundValue(bool on) => on ? "on" : "off";
+
     // ---- Clima: ciudad y unidades ----
 
     public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";
