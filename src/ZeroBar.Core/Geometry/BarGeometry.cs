@@ -50,7 +50,8 @@ public sealed record BarGeometryInput(PixelRect Monitor, double Scale, Appearanc
 public sealed record BarSurface(BarZone? Zone, PixelRect Rect, int Radius);
 
 /// <summary>
-/// Parte de la región de la ventana (hit-test): la superficie 1 px hacia afuera con radio + 1, recortada a la ventana.
+/// Parte de la región de la ventana (hit-test): la superficie 2 px hacia afuera con radio + 2, recortada a la ventana (con 1 px la
+/// escalera de <c>CreateRoundRectRgn</c>, que redondea hacia adentro abajo y a la derecha, mordía el antialiasing de la curva).
 /// Para <c>CreateRoundRectRgn</c> el ancho/alto de la elipse es <c>2 * Radius</c>; Radius 0 = rect simple.
 /// </summary>
 public sealed record HitRegion(PixelRect Rect, int Radius);
@@ -116,7 +117,7 @@ public static class BarGeometry
         {
             hit.Add(m.Mode == BarMode.Docked
                 ? new HitRegion(s.Rect.Intersect(bounds), 0)
-                : new HitRegion(s.Rect.Inflate(1).Intersect(bounds), s.Radius > 0 ? s.Radius + 1 : 0));
+                : new HitRegion(s.Rect.Inflate(2).Intersect(bounds), s.Radius > 0 ? s.Radius + 2 : 0));
         }
 
         return new BarLayout(window, reserved, surfaces, hit, slots);

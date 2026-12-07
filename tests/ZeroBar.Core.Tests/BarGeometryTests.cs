@@ -83,7 +83,7 @@ public class BarGeometryTests
         for (int i = 0; i < layout.Surfaces.Count; i++)
         {
             var s = layout.Surfaces[i];
-            layout.HitRegions[i].Should().Be(new HitRegion(s.Rect.Inflate(1), s.Radius + 1));
+            layout.HitRegions[i].Should().Be(new HitRegion(s.Rect.Inflate(2), s.Radius + 2));
         }
     }
 

@@ -339,6 +339,8 @@ public sealed class BackdropCompositor : IDisposable
         private readonly WUC.CompositionColorBrush _stroke;
         private readonly WUC.CompositionSpriteShape _outline;
         private readonly WUC.ExpressionAnimation _sizeBinding;
+        private readonly WUC.RectangleClip _clip;
+        private readonly WUC.ExpressionAnimation _clipRight, _clipBottom;
 
         public Surface(BackdropCompositor owner, PixelRect rect, int radius)
         {
@@ -365,7 +367,18 @@ public sealed class BackdropCompositor : IDisposable
             _sizeBinding = c.CreateExpressionAnimation("container.Size");
             _sizeBinding.SetReferenceParameter("container", Container);
             _geometry.StartAnimation("Size", _sizeBinding);
-            Container.Clip = c.CreateGeometricClip(_geometry);
+            // Clip rectangular con radios (con antialiasing): el geométrico no suaviza y la curva se veía serruchada.
+            _clip = c.CreateRectangleClip();
+            _clip.Right = rect.Width;
+            _clip.Bottom = rect.Height;
+            _clipRight = c.CreateExpressionAnimation("container.Size.X");
+            _clipRight.SetReferenceParameter("container", Container);
+            _clipBottom = c.CreateExpressionAnimation("container.Size.Y");
+            _clipBottom.SetReferenceParameter("container", Container);
+            _clip.StartAnimation("Right", _clipRight);
+            _clip.StartAnimation("Bottom", _clipBottom);
+            SetClipRadius(radius);
+            Container.Clip = _clip;
 
             _stroke = c.CreateColorBrush(ToColor(style.Outline));
             _outline = c.CreateSpriteShape(_geometry);
@@ -380,7 +393,20 @@ public sealed class BackdropCompositor : IDisposable
             ApplyStyle(style);
         }
 
-        public void SetRadius(int radius) => _geometry.CornerRadius = new Vector2(radius, radius);
+        public void SetRadius(int radius)
+        {
+            _geometry.CornerRadius = new Vector2(radius, radius);
+            SetClipRadius(radius);
+        }
+
+        private void SetClipRadius(int radius)
+        {
+            var r = new Vector2(radius, radius);
+            _clip.TopLeftRadius = r;
+            _clip.TopRightRadius = r;
+            _clip.BottomLeftRadius = r;
+            _clip.BottomRightRadius = r;
+        }
 
         public void ApplyStyle(BackdropStyle style)
         {
@@ -395,6 +421,8 @@ public sealed class BackdropCompositor : IDisposable
             try
             {
                 _geometry.StopAnimation("Size");
+                _clip.StopAnimation("Right");
+                _clip.StopAnimation("Bottom");
                 Container.Children.RemoveAll();
                 Container.Dispose();
             }
