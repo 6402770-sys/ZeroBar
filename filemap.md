@@ -52,6 +52,10 @@ src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y despu
 src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar) y menú de clic derecho de un botón; PinFor y LaunchTarget
 src/ZeroBar.Core/Tasks/PinList.cs — operaciones puras sobre las fijadas (normalizar, agregar, quitar, mover, destino del arrastre)
 src/ZeroBar.Core/Tasks/TaskServices.cs — interfaces ITaskWindows e IAppShell y TaskMetrics (celdas de 40, desborde de 32, reparto visibles/escondidos)
+src/ZeroBar.Core/Tasks/JumpListFile.cs — recorre un .customDestinations-ms (encabezado, categorías personalizada/conocida/tareas, entradas CLSID + blob, marca 0xBABFFBAB) y mide un ShellLink (MS-SHLLINK)
+src/ZeroBar.Core/Tasks/JumpListAppId.cs — hash CRC-64 del AUMID = nombre del archivo de CustomDestinations, AUMID implícito de un exe (carpetas conocidas → GUID), AUMID de un acceso directo del Inicio (FromShortcuts) y AUMID candidatos de un botón
+src/ZeroBar.Core/Tasks/JumpList.cs — modelos de la jump list (JumpListItem/Category/JumpList), interfaz IJumpLists y JumpListMenu (filas del menú: encabezados, entradas, separadores)
+src/ZeroBar.Core/Tasks/PackageAssets.cs — imágenes de apps empaquetadas: familia del AUMID, ms-appx/ms-appdata/file → ruta y variante con calificadores (scale, targetsize, tema, contraste) más cercana
 src/ZeroBar.Core/Tray/TrayModels.cs — bandeja pura: NotifyIconSetting, TrayMetrics, TrayFilter (GUID de volumen/red/energía), TrayPaths (rutas con carpetas conocidas) y PromotedIcons (emparejar por GUID o ruta)
 src/ZeroBar.Core/Tray/TrayPlacement.cs — reparto de la bandeja por arrastre (puro): clave de ícono, Split barra/desplegable (Shown/Hidden de settings + registro), MoveToBar, MoveToFlyout (con orden del desplegable), DropIndex, FlyoutGap e InsertIndex
 src/ZeroBar.Platform/ — código nativo: CsWin32 y ManagedShell
@@ -75,8 +79,10 @@ src/ZeroBar.Platform/Shell/PipeInfo.cs — PID del servidor de un pipe
 src/ZeroBar.Platform/Apps/AppShell.cs — IAppShell con el shell de Windows: fijadas de User Pinned/TaskBar, resolver .lnk, íconos, nombre de una app por su AUMID y lanzar apps (todo COM en un hilo STA)
 src/ZeroBar.Platform/Apps/StaWorker.cs — hilo STA con cola que termina solo tras 30 s ocioso (copiado de ZeroStart)
 src/ZeroBar.Platform/Apps/ShellStrings.cs — textos de IShellItem2 (copiado de ZeroStart)
-src/ZeroBar.Platform/Apps/TaskWindowSource.cs — ITaskWindows sobre ManagedShell Tasks.GroupedWindows, por eventos; íconos de ventana y rect del botón para minimizar
+src/ZeroBar.Platform/Apps/TaskWindowSource.cs — ITaskWindows sobre ManagedShell Tasks.GroupedWindows, por eventos; íconos de ventana, rect del botón para minimizar y nombre del Inicio de las apps empaquetadas
 src/ZeroBar.Platform/Apps/TaskEnder.cs — "Finalizar tarea": mata el proceso dueño de cada ventana (CoreWindow para apps de la Store; nunca Explorador, ApplicationFrameHost ni ZeroBar)
+src/ZeroBar.Platform/Apps/JumpListReader.cs — IJumpLists: resuelve el AUMID (paquete del proceso, índice de accesos directos del Inicio), lee CustomDestinations con caché por fecha (IPersistStream.Load de cada link, título/separador de IPropertyStore, ícono 16 px) y ejecuta entradas (ShellExecuteEx del IDList o activación de app empaquetada)
+src/ZeroBar.Platform/Apps/PackagedApps.cs — AUMID de la app empaquetada dueña de una ventana (GetApplicationUserModelId) y carpeta de instalación de un paquete
 src/ZeroBar.Platform/Tray/TraySource.cs — TrayItem y TraySource sobre ManagedShell NotificationArea.TrayIcons (íconos en vivo, Placement y reenvío de mouse down/up/enter/leave/move)
 src/ZeroBar.Platform/Tray/NotifyIconSettingsWatcher.cs — lee y vigila HKCU\Control Panel\NotifyIconSettings (RegNotifyChangeKeyValue + RegisterWaitForSingleObject, sin polling)
 src/ZeroBar.Platform/Tray/KnownFolders.cs — carpetas conocidas por GUID (SHGetKnownFolderPath) con caché
@@ -174,6 +180,7 @@ src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
 tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore (Apply/Flush), ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
 tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
+tests/ZeroBar.Core.Tests/JumpListTests.cs — pruebas de jump lists con bytes armados a mano: ShellLinkSize, Parse, hash/AUMID candidatos, PackageAssets y filas del menú
 tests/ZeroBar.Core.Tests/TrayTests.cs — pruebas de la bandeja: normalización de rutas, emparejamiento por GUID y por ruta, filtro de GUID del sistema, medidas, claves, Split, mover, hueco de soltado y TraySettings
 tests/ZeroBar.Core.Tests/StartAnchorTests.cs — pruebas de StartAnchor
 tests/ZeroBar.Core.Tests/StatusTests.cs — pruebas de T9: demora del reloj, glifos por rango (volumen, red, batería), tooltips es/en e igualdad de instantáneas

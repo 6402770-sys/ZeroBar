@@ -87,14 +87,14 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Hechos y commiteados hoy: T13a bienvenida, T13b README/LICENSE, T13c métricas + trim (e07f20e), fix publish WinForms (1905f55,
   sin él no hay tareas ni bandeja en el exe publicado), T14a botón Zero con ZeroStart cerrado (4862251), tecla Win anclada al botón
   (ZeroBar eeb3c9f + ZeroStart 9113a3e, sin release), WhatsApp minimiza (0e4a9c3), menús Win+X y de apps con Finalizar tarea (7003733).
-- **SIN COMMIT (en curso, worker heavy): jump lists en el menú de apps.** `Core/Tasks/JumpList*.cs`, `Platform/Apps/JumpListReader.cs`,
+- **HECHO y probado en vivo (commit "Jump lists: …"): jump lists en el menú de apps.** `Core/Tasks/JumpList*.cs`, `Platform/Apps/JumpListReader.cs`,
   cambios en `AppShell`, `TasksModel`, `TasksView`, `App.xaml.cs`, `NativeMethods.txt`, tests `JumpListTests.cs`. Lee
   `CustomDestinations` (tareas + categorías personalizadas), AUMID por ventana → paquete del proceso → acceso directo del menú Inicio →
   derivado del exe. Probado en vivo: Helium, WhatsApp, Claude y Terminal muestran opciones (Discord/CapCut/IDM/Spotify/Fotos/Paint no
-  tienen jump list). Pendiente que el worker estaba haciendo: (a) íconos de entradas de apps empaquetadas salen genéricos → resolver
+  tienen jump list). Resuelto también: (a) íconos de entradas de apps empaquetadas salen genéricos → resolver
   `PKEY_AppUserModel_DestListLogoUri` (`ms-appx:///` = carpeta del paquete, `ms-appdata:///local/` = `Packages\<PFN>\LocalState`, con
   variantes de escala); (b) el ítem de abrir otra instancia de Terminal dice "Windows Terminal Host" → usar el DisplayName del
-  paquete. Al retomar: `git status`, build + tests (761), publish, que el usuario pruebe y commitear "Jump lists: …".
+  paquete. 789 tests. Riesgo anotado: ventanas empaquetadas se agrupan por ruta del exe, no por AUMID (una fijada y su ventana podrían verse como dos botones; verificar).
 - Para probar en vivo: el orquestador puede cerrar y republicar (`artifacts\publish\ZeroBar.App.exe --quit`, esperar que no quede el
   proceso, `dotnet publish src/ZeroBar.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/publish`),
   pero lo LANZA EL USUARIO (`Start-Process "...\artifacts\publish\ZeroBar.App.exe"`): lanzado desde las herramientas de Claude corre
@@ -256,3 +256,11 @@ no reportó problemas).
   Claude y Terminal (antes no: no ponen AUMID en la ventana) además de Helium. Discord (com.squirrel.Discord.Discord), CapCut
   (Bytedance.CapCut), IDM, Spotify (solo categoría conocida vacía), Fotos y Paint NO tienen ni .customDestinations-ms ni
   .automaticDestinations-ms: no hay nada que mostrar (Windows tampoco). 761 tests.
+  **Segunda corrección (íconos y nombre, sin probar en vivo):** las entradas de apps empaquetadas traen su imagen en
+  `PKEY_AppUserModel_DestListLogoUri` (pid 29); Core `Tasks/PackageAssets` la resuelve (`ms-appx:///` → carpeta del paquete por
+  `Platform/Apps/PackagedApps.InstallPath`, `ms-appdata:///local|roaming|temp/` → `%LOCALAPPDATA%\Packages\<familia>\*State`, variante
+  más cercana por scale/targetsize y por tema: oscuro = theme-dark/contrast-black) y App la decodifica a 16 px congelada
+  (`TasksModel.IconFor(JumpListItem)`); sin imagen, el ícono de la app. Terminal: `ms-appx:///ProfileIcons/{guid}.png` → `.scale-100`;
+  WhatsApp: fotos en LocalState\ContactPictures y NewChat/NewCall `.scale-200`. `IJumpLists.ReadAsync` recibe `darkTheme`
+  (`ThemeService.IsDark`). Nombre: `TaskWindowSource` usa el nombre del Inicio (`IAppShell.ResolveAppNameAsync`, nuevo en la interfaz)
+  para ventanas sin AUMID de apps empaquetadas ("Terminal" en vez de "Windows Terminal Host"). 789 tests.

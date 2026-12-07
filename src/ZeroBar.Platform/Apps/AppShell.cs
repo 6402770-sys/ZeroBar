@@ -127,15 +127,26 @@ public sealed class AppShell : IAppShell, IDisposable
         finally { if (item is not null) item->Release(); }
     }
 
-    // Origen: ZeroStart/src/ZeroStart.Platform/Shell/IconService.cs (Render/SavePng; acá devuelve los píxeles en vez de un PNG)
     private static unsafe IconPixels? RenderIcon(string parsingName, int size)
     {
         IShellItem* item = null;
+        try
+        {
+            if (PInvoke.SHCreateItemFromParsingName(parsingName, null, out item).Failed || item is null) return null;
+            return RenderIcon(item, size);
+        }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+        finally { if (item is not null) item->Release(); }
+    }
+
+    // Origen: ZeroStart/src/ZeroStart.Platform/Shell/IconService.cs (Render/SavePng; acá devuelve los píxeles en vez de un PNG)
+    /// <summary>Ícono de un ítem del shell, en píxeles (BGRA premultiplicado), cerca de <paramref name="size"/> de lado. Hilo STA.</summary>
+    internal static unsafe IconPixels? RenderIcon(IShellItem* item, int size)
+    {
         IShellItemImageFactory* factory = null;
         HBITMAP hbm = default;
         try
         {
-            if (PInvoke.SHCreateItemFromParsingName(parsingName, null, out item).Failed || item is null) return null;
             if (item->QueryInterface(out factory).Failed || factory is null) return null;
             factory->GetImage(new SIZE { cx = size, cy = size }, SIIGBF.SIIGBF_ICONONLY | SIIGBF.SIIGBF_BIGGERSIZEOK, &hbm);
             return hbm.IsNull ? null : ReadPixels(hbm);
@@ -145,11 +156,10 @@ public sealed class AppShell : IAppShell, IDisposable
         {
             if (!hbm.IsNull) PInvoke.DeleteObject(hbm);
             if (factory is not null) factory->Release();
-            if (item is not null) item->Release();
         }
     }
 
-    private static unsafe IconPixels? ReadPixels(HBITMAP hbm)
+    internal static unsafe IconPixels? ReadPixels(HBITMAP hbm, bool forceOpaque = true)
     {
         BITMAP bm;
         if (PInvoke.GetObject(hbm, sizeof(BITMAP), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return null;
@@ -172,10 +182,10 @@ public sealed class AppShell : IAppShell, IDisposable
         }
         finally { PInvoke.ReleaseDC(HWND.Null, dc); }
 
-        // Si el bitmap no trae canal alfa (todo cero), se lo hace opaco.
+        // Si el bitmap no trae canal alfa (todo cero), se lo hace opaco (salvo que quien llama use la máscara de un ícono).
         bool anyAlpha = false;
         for (int i = 3; i < pixels.Length; i += 4) if (pixels[i] != 0) { anyAlpha = true; break; }
-        if (!anyAlpha) for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+        if (!anyAlpha && forceOpaque) for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
         return new IconPixels(w, h, pixels);
     }
 

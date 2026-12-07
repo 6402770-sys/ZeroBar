@@ -22,6 +22,8 @@ public sealed class TasksModel : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly SettingsStore _settings;
     private readonly IAppShell _shell;
+    private readonly IJumpLists? _jumpLists;
+    private readonly Func<bool> _isDark;
     private readonly Func<double> _dpiScale;
     private readonly Dictionary<string, ResolvedPin> _resolvedCache = [];
     private readonly Dictionary<string, ImageSource> _icons = [];
@@ -34,8 +36,13 @@ public sealed class TasksModel : IDisposable
     private bool _disposed;
 
     /// <param name="dpiScale">Escala de la ventana de la barra (los íconos de las fijadas se piden a 24 × escala).</param>
-    public TasksModel(Dispatcher dispatcher, SettingsStore settings, IAppShell shell, Func<double> dpiScale)
+    /// <param name="jumpLists">Jump lists para el menú de los botones; sin ella el menú no las muestra.</param>
+    /// <param name="isDark">Si el tema es oscuro (elige las variantes de tema de las imágenes de la jump list).</param>
+    public TasksModel(Dispatcher dispatcher, SettingsStore settings, IAppShell shell, Func<double> dpiScale, IJumpLists? jumpLists = null,
+        Func<bool>? isDark = null)
     {
+        _jumpLists = jumpLists;
+        _isDark = isDark ?? (() => true);
         _dispatcher = dispatcher;
         _settings = settings;
         _shell = shell;
@@ -63,7 +70,7 @@ public sealed class TasksModel : IDisposable
         _source = null;
         old?.Dispose();
 
-        var source = new TaskWindowSource(tasks) { ButtonRect = handle => RectProvider?.Invoke(handle) };
+        var source = new TaskWindowSource(tasks) { ButtonRect = handle => RectProvider?.Invoke(handle), ResolveAppName = _shell.ResolveAppNameAsync };
         source.Changed += ScheduleRecompute;
         _source = source;
         ScheduleRecompute();
@@ -169,6 +176,91 @@ public sealed class TasksModel : IDisposable
             foreach (TaskWindow w in button.Windows)
                 if (source.IconOf(w.Handle) is { } fromWindow) return fromWindow;
         return null;
+    }
+
+    // ---- Jump lists ----
+
+    /// <summary>Lado de los íconos de la jump list en el menú (en píxeles lógicos).</summary>
+    public const int JumpListIconSize = 16;
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IconPixels, ImageSource> _jumpIcons = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<JumpListItem, ImageSource> _jumpImages = [];
+    private readonly HashSet<string> _badImages = new(StringComparer.OrdinalIgnoreCase); // no se reintentan ni se vuelven a loguear
+
+    /// <summary>
+    /// La jump list de la app del botón (tareas y categorías personalizadas). Si el archivo no cambió desde la última lectura, la tarea
+    /// ya viene completada. Nunca falla: cualquier error = <see cref="JumpList.Empty"/>.
+    /// </summary>
+    public Task<JumpList> JumpListFor(TaskButton button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        if (_jumpLists is null || _disposed) return Task.FromResult(JumpList.Empty);
+        try
+        {
+            int size = Math.Max(1, (int)Math.Round(JumpListIconSize * Math.Max(1, _dpiScale())));
+            return _jumpLists.ReadAsync(button, size, _isDark());
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"tareas: no se pudo leer la jump list de '{button.Name}'", ex);
+            return Task.FromResult(JumpList.Empty);
+        }
+    }
+
+    /// <summary>
+    /// El ícono de una entrada de la jump list (se arma una vez por entrada leída): su imagen propia (PNG/JPG de una app empaquetada,
+    /// decodificada a 16 px por la escala y congelada) o el ícono del link; null si no tiene ninguno.
+    /// </summary>
+    public ImageSource? IconFor(JumpListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.IconPath.Length > 0 && !_badImages.Contains(item.IconPath))
+        {
+            if (_jumpImages.TryGetValue(item, out ImageSource? image)) return image;
+            if (DecodeImage(item.IconPath) is { } decoded)
+            {
+                _jumpImages.AddOrUpdate(item, decoded);
+                return decoded;
+            }
+        }
+        if (item.Icon is not { } pixels) return null;
+        if (_jumpIcons.TryGetValue(pixels, out ImageSource? cached)) return cached;
+        if (ToBitmap(pixels) is not { } bitmap) return null;
+        _jumpIcons.AddOrUpdate(pixels, bitmap);
+        return bitmap;
+    }
+
+    // PNG/JPG a 16 px × escala (el lado más largo), leído entero al cargar (no deja el archivo abierto) y congelado. Null si falla.
+    private BitmapSource? DecodeImage(string path)
+    {
+        try
+        {
+            int size = Math.Max(1, (int)Math.Round(JumpListIconSize * Math.Max(1, _dpiScale())));
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(path, UriKind.Absolute);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            image.DecodePixelWidth = size; // la altura sigue la proporción; el Image del menú encaja en 16×16
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException
+                                       or UriFormatException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            _badImages.Add(path);
+            Log.Warn($"tareas: no se pudo leer la imagen {System.IO.Path.GetFileName(path)} de la jump list", ex);
+            return null;
+        }
+    }
+
+    /// <summary>Ejecuta una entrada de la jump list (sin esperar; los errores se loguean).</summary>
+    public void Launch(JumpListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        try { _jumpLists?.Launch(item); }
+        catch (Exception ex) { Log.Error($"tareas: falló la entrada '{item.Title}' de la jump list", ex); }
     }
 
     // ---- Acciones ----

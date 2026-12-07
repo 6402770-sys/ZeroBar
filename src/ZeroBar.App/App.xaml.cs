@@ -32,6 +32,7 @@ public partial class App : Application
     private BarController? _bar;
     private ThemeService? _theme;
     private AppShell? _appShell;
+    private JumpListReader? _jumpLists;
     private TasksModel? _tasks;
     private TrayModel? _tray;
     private AudioEndpointWatcher? _audio;
@@ -74,7 +75,8 @@ public partial class App : Application
         _window.SystemColorsChanged += () => Dispatcher.BeginInvoke(new Action(_theme.OnSystemColorsChanged));
         // Widget de tareas: las ventanas abiertas llegan cuando ManagedShell arranca (dentro de ShellHost.Start); las fijadas, tras el primer render.
         _appShell = new AppShell();
-        _tasks = new TasksModel(Dispatcher, _settings, _appShell, () => _window is { } w ? VisualTreeHelper.GetDpi(w).DpiScaleX : 1.0);
+        _jumpLists = new JumpListReader(); // jump lists del menú de tareas: se leen al abrir el menú (sin vigilancia de archivos)
+        _tasks = new TasksModel(Dispatcher, _settings, _appShell, () => _window is { } w ? VisualTreeHelper.GetDpi(w).DpiScaleX : 1.0, _jumpLists, () => _theme?.IsDark ?? true);
         // Widget de bandeja: los íconos llegan cuando ManagedShell arranca (NotificationArea); el reparto, de lo que el usuario arrastró
         // (settings.json) y, para lo que nunca arrastró, de lo promovido en el registro de Windows.
         _tray = new TrayModel(Dispatcher, _settings);
@@ -285,6 +287,7 @@ public partial class App : Application
             ("soltar la batería", () => _power?.Dispose()),
             ("soltar la multimedia", () => _media?.Dispose()), // antes del shell de apps: puede estar resolviendo un nombre
             ("soltar el shell de apps", () => _appShell?.Dispose()),
+            ("soltar las jump lists", () => _jumpLists?.Dispose()),
             ("restaurar", () => _host?.RestoreAll(deleteState: true, reason)),
             ("cerrar la ventana de fondo", () => _bar?.CloseBackdrop()), // antes que la barra: es su dueña
             ("cerrar la ventana", () => _window?.CloseForShutdown()),

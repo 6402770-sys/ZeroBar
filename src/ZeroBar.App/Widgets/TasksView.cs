@@ -538,20 +538,62 @@ internal sealed class TaskButtonView : Border
     {
         base.OnMouseRightButtonUp(e);
         e.Handled = true; // el widget maneja su menú: que no suba al del área vacía
-        try { ShowMenu(); }
-        catch (Exception ex) { Log.Error("tareas: no se pudo abrir el menú", ex); }
+        OpenMenu();
     }
 
-    private void ShowMenu()
+    /// <summary>Lo más que se espera a la jump list antes de abrir el menú sin ella (la lectura sigue y queda en caché).</summary>
+    private static readonly TimeSpan JumpListWait = TimeSpan.FromMilliseconds(150);
+
+    private bool _menuPending;
+
+    // La jump list casi siempre sale de la caché (tarea ya completada); si hay que leerla, se espera hasta 150 ms.
+    private async void OpenMenu()
     {
-        TaskButton button = _button;
+        if (_menuPending) return;
+        _menuPending = true;
+        try
+        {
+            TaskButton button = _button;
+            Task<JumpList> pending = _model.JumpListFor(button);
+            if (!pending.IsCompleted) await Task.WhenAny(pending, Task.Delay(JumpListWait));
+            JumpList jumpList = pending.IsCompletedSuccessfully ? pending.Result : JumpList.Empty;
+            if (!IsLoaded) return;
+            ShowMenu(button, jumpList);
+        }
+        catch (Exception ex) { Log.Error("tareas: no se pudo abrir el menú", ex); }
+        finally { _menuPending = false; }
+    }
+
+    private void ShowMenu(TaskButton button, JumpList jumpList)
+    {
         IReadOnlyList<TaskMenuItem> items = TaskActions.MenuFor(button);
-        if (items.Count == 0) return;
+        IReadOnlyList<JumpListRow> rows = JumpListMenu.Rows(jumpList);
+        if (items.Count == 0 && rows.Count == 0) return;
 
         // FontFamily/FontSize explícitos: no heredar nada de la barra.
         var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14, PlacementTarget = this, Placement = PlacementMode.MousePoint };
         menu.Opened += (_, _) => SetMenuHeld(true);
         menu.Closed += (_, _) => SetMenuHeld(false);
+        // Como Windows 11: arriba la jump list (encabezado por categoría, entradas y separadores de la app) y una línea.
+        foreach (JumpListRow row in rows)
+        {
+            switch (row.Kind)
+            {
+                case JumpListRowKind.Header:
+                    // Deshabilitado = no se puede clickear ni enfocar con el teclado; el estilo es el de un ítem deshabilitado.
+                    menu.Items.Add(new MenuItem { Header = CategoryHeader(row.Category), IsEnabled = false });
+                    break;
+                case JumpListRowKind.Separator:
+                    menu.Items.Add(new Separator());
+                    break;
+                case JumpListRowKind.Item when row.Item is { } jumpItem:
+                    var entry = new MenuItem { Header = jumpItem.Title.Replace("_", "__"), Icon = JumpListIcon(jumpItem, button) };
+                    entry.Click += (_, _) => _model.Launch(jumpItem);
+                    menu.Items.Add(entry);
+                    break;
+            }
+        }
+        if (rows.Count > 0 && items.Count > 0) menu.Items.Add(new Separator());
         for (int i = 0; i < items.Count; i++)
         {
             TaskMenuItem item = items[i];
@@ -590,6 +632,20 @@ internal sealed class TaskButtonView : Border
         if (glyph is not null) return new TextBlock { Text = glyph, FontFamily = new FontFamily(IconFont), FontSize = 16 };
         if (item != TaskMenuItem.OpenApp || _model.IconFor(button) is not { } source) return null;
         var image = new Image { Source = source, Width = 16, Height = 16, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
+    }
+
+    private static string CategoryHeader(JumpListCategory category) =>
+        category.Kind == JumpListFileCategoryKind.Tasks || category.Name.Length == 0
+            ? L.T("Tareas", "Tasks")
+            : category.Name.Replace("_", "__");
+
+    // El de la entrada; si no tiene (o su imagen no se encontró), el de la app, no uno genérico.
+    private Image? JumpListIcon(JumpListItem item, TaskButton button)
+    {
+        if ((_model.IconFor(item) ?? _model.IconFor(button)) is not { } source) return null;
+        var image = new Image { Source = source, Width = TasksModel.JumpListIconSize, Height = TasksModel.JumpListIconSize, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         return image;
     }

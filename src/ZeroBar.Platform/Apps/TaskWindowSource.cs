@@ -21,6 +21,9 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
     private readonly Dictionary<ApplicationWindow, ApplicationWindow.GetButtonRectEventHandler> _watched = [];
     private readonly Dictionary<long, ApplicationWindow> _byHandle = [];
     private readonly Dictionary<long, long> _lastActivated = [];
+    private readonly Dictionary<long, string> _packageAumids = []; // ventana sin AUMID propio → AUMID de su app empaquetada ("" = no es)
+    private readonly Dictionary<string, string> _packagedNames = new(StringComparer.OrdinalIgnoreCase); // AUMID → nombre ("" = pendiente o sin nombre)
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private long _activations;
     private bool _disposed;
 
@@ -33,6 +36,12 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
     }
 
     public event Action? Changed;
+
+    /// <summary>
+    /// Nombre visible de una app por su AUMID (el del Inicio, <c>shell:AppsFolder</c>); null si no se sabe. Con esto, una app de escritorio
+    /// empaquetada (Terminal, WhatsApp) se llama como en el Inicio y no como la descripción de su exe ("Windows Terminal Host").
+    /// </summary>
+    public Func<string, Task<string?>>? ResolveAppName { get; set; }
 
     /// <summary>Rect del botón de una ventana en píxeles físicos de pantalla (null si no se ve); lo usa Windows al minimizar.</summary>
     public Func<long, PixelRect?>? ButtonRect { get; set; }
@@ -108,8 +117,38 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
             CanMinimize = HasMinimizeBox(h),
             IsFlashing = w.State == ApplicationWindow.WindowState.Flashing,
             LastActivated = _lastActivated.GetValueOrDefault(h),
-            AppName = w.WinFileDescription ?? "",
+            AppName = PackagedName(w) ?? w.WinFileDescription ?? "",
         };
+    }
+
+    // Nombre de la app empaquetada de una ventana sin AUMID propio: el AUMID del proceso se lee una vez por ventana y el nombre una vez
+    // por app, en segundo plano (al llegar, otro Changed). Null mientras no se sepa o si la ventana no es de una app empaquetada.
+    private string? PackagedName(ApplicationWindow w)
+    {
+        if (w.IsUWP || !string.IsNullOrEmpty(w.AppUserModelID) || ResolveAppName is not { } resolve) return null;
+        long h = w.Handle;
+        if (!_packageAumids.TryGetValue(h, out string? aumid)) _packageAumids[h] = aumid = PackagedApps.AppUserModelIdOf(h);
+        if (aumid.Length == 0) return null;
+        if (_packagedNames.TryGetValue(aumid, out string? name)) return name.Length > 0 ? name : null;
+        _packagedNames[aumid] = "";
+        _ = ResolveNameAsync(resolve, aumid);
+        return null;
+    }
+
+    private async Task ResolveNameAsync(Func<string, Task<string?>> resolve, string aumid)
+    {
+        string? name = null;
+        try { name = await resolve(aumid).ConfigureAwait(false); }
+        catch (Exception ex) { Log.Warn($"tareas: no se pudo leer el nombre de {aumid}", ex); }
+        if (string.IsNullOrWhiteSpace(name)) return;
+        void Apply()
+        {
+            if (_disposed) return;
+            _packagedNames[aumid] = name;
+            Changed?.Invoke();
+        }
+        if (_ui is { } ui) ui.Post(_ => Apply(), null);
+        else Apply();
     }
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -148,6 +187,8 @@ public sealed class TaskWindowSource : ITaskWindows, IDisposable
 
         foreach (long h in _lastActivated.Keys.ToArray())
             if (!_byHandle.ContainsKey(h)) _lastActivated.Remove(h);
+        foreach (long h in _packageAumids.Keys.ToArray())
+            if (!_byHandle.ContainsKey(h)) _packageAumids.Remove(h);
     }
 
     private void Unwatch(ApplicationWindow w, ApplicationWindow.GetButtonRectEventHandler handler)
