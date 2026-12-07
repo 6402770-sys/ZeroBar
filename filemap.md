@@ -9,6 +9,7 @@ docs/SPEC.md — especificación del MVP (objetivos, arquitectura, bordes dinám
 docs/PLAN.md — tareas, tiers, estado y decisiones
 docs/SPIKE-managedshell.md — resultado del spike T2a (ManagedShell en Win11 26300)
 docs/SPIKE-render.md — resultado del spike T2b (técnica de render de las superficies de la barra)
+docs/SPIKE-donotdisturb.md — resultado del spike T15d3 ("No molestar": leer, avisos y alternar en Win11 26300)
 .gitignore — el de ZeroStart + dist/ y spikes/**/bin|obj
 ZeroBar.sln — solución (Core, Platform, App, Core.Tests)
 Directory.Build.props — propiedades comunes (Nullable, warnings como errores en Release, Version)
@@ -110,6 +111,9 @@ src/ZeroBar.Platform/Status/RecycleBinWatcher.cs — Papelera (T15c): SHQueryRec
 src/ZeroBar.Platform/Status/WeatherService.cs — Clima (T15d1): WeatherHttp (un HttpClient, 10 s, User-Agent "ZeroBar", búsqueda de ciudades y pronóstico) y WeatherService (estado en el hilo de UI, Timer de un disparo solo con dueños activos, retroceso, caché atómico en weather.json)
 src/ZeroBar.Platform/Status/VirtualDesktopWatcher.cs — Escritorios virtuales (T15c): estado del registro (VirtualDesktopIDs, CurrentVirtualDesktop, Desktops\{guid}\Name; SessionInfo de respaldo) con RegNotifyChangeKeyValue + espera del pool solo con oyentes; prueba la API interna y queda en solo lectura si falla (reintento con el próximo cambio si fue pasajero); SwitchTo/Step/Create/Remove/Rename
 src/ZeroBar.Platform/Status/VirtualDesktopManager.cs — API interna IVirtualDesktopManagerInternal (excepción de P/Invoke, ver CLAUDE.md): tabla VirtualDesktopComLayout de IID/posiciones por build, prueba con verificación contra el registro, llamadas por la tabla virtual en un hilo STA propio con plazo de 3 s y reintento tras reiniciarse el Explorador
+src/ZeroBar.Platform/Status/ComThread.cs — hilo STA con cola y plazo por llamada (RunAsync; omite mientras la anterior sigue colgada), compartido por VirtualDesktopManager y QuietHours
+src/ZeroBar.Platform/Status/QuietHours.cs — IQuietHoursSettings (COM no documentado, 4.ª excepción a "solo CsWin32"): leer/poner el perfil de No molestar por la tabla virtual (posiciones 3 y 4) en un ComThread, con la prueba de lectura
+src/ZeroBar.Platform/Status/DoNotDisturbWatcher.cs — No molestar (T15d3): modo efectivo por ToastNotificationManager.NotificationMode + NotificationModeChanged (solo con oyentes), perfil elegido por QuietHours (ByRule), ToggleAsync con confirmación por el evento en 2 s y degradación a solo lectura
 src/ZeroBar.Platform/Apps/WindowIcons.cs — ícono pequeño de una ventana ajena (WM_GETICON con tope de espera, ícono de la clase), decodificado al tamaño final y congelado (T15c)
 src/ZeroBar.Platform/Status/KeyboardLayouts.cs — distribuciones instaladas (GetKeyboardLayoutList), idioma nativo por LANGID y nombre de la distribución del registro (Layout Display Name con SHLoadIndirectString)
 src/ZeroBar.Platform/Memory/WorkingSet.cs — recorte del working set (SetProcessWorkingSetSizeEx -1,-1) por CsWin32 (T13c)
@@ -136,6 +140,7 @@ src/ZeroBar.Core/Status/RecycleBinStatus.cs — RecycleBinSnapshot y RecycleBinT
 src/ZeroBar.Core/Status/WeatherStatus.cs — Clima (T15d1): modelos, WeatherApi (URLs y parseo de Open-Meteo con JsonDocument), WeatherCache (respuesta cruda + ciudad/unidades/hora), WeatherRefreshPolicy (30 min, retroceso 1-30 min, vejez), WeatherSearch (mínimo 3 letras, espera 400 ms), WeatherCodes (WMO a descripción bilingüe y glifo), WeatherHourly (qué 8 horas de a 3 h muestra la tira; hora local de la ciudad) y WeatherText
 src/ZeroBar.Core/Status/PomodoroStatus.cs — Pomodoro (T15d2): PomodoroState (transiciones puras con now: Start/Pause/Resume/Reset/Skip/Tick, retardo del timer alineado al segundo), PomodoroDurations, PomodoroOptions (opciones elegibles) y PomodoroText (reloj mm:ss, fases, sesión, tooltip)
 src/ZeroBar.Core/Status/NotesStatus.cs — Notas y pendientes (T15d2b): NoteItem/TodoItem, NotesDocument (operaciones puras con límites 500/4000 caracteres y 200 por lista, orden de la vista), NotesFile (notes.json, lectura tolerante) y NotesText (tooltip, pestañas, fecha de nota)
+src/ZeroBar.Core/Status/DoNotDisturbStatus.cs — No molestar (T15d3): DoNotDisturbState, DoNotDisturbText (glifos E708/EA8F, tooltip bilingüe, ClickAction Toggle/OpenSettings, Resolve con ByRule) y QuietHoursProfiles (ids de perfil y validación de la prueba)
 src/ZeroBar.Core/Status/VirtualDesktopStatus.cs — VirtualDesktopSnapshot/Entry/RegistryState, VirtualDesktopRules (blob de ids, actual, coincidencia API-registro, solo lectura, rueda, vecino al eliminar) y VirtualDesktopText (T15c)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
@@ -178,6 +183,7 @@ src/ZeroBar.App/Widgets/PomodoroService.cs — Pomodoro (T15d2): un servicio por
 src/ZeroBar.App/Widgets/PomodoroView.cs — Pomodoro en la barra (T15d2): glifo E916 y "24:59" (cifras tabulares, gris en descansos, atenuado en pausa), destello de acento de 3 pulsos al terminar una fase, tooltip; el clic abre PomodoroPanel
 src/ZeroBar.App/Widgets/NotesStore.cs — Notas (T15d2b): un almacén por proceso (hilo de UI), lee notes.json al primer uso, evento Changed y guardado en segundo plano serializado (gana el último; al soltarlo escribe lo pendiente); sin timers
 src/ZeroBar.App/Widgets/NotesView.cs — Notas en la barra (T15d2b): glifo E70B y cantidad de pendientes solo si hay, tooltip; el clic abre NotesPanel
+src/ZeroBar.App/Widgets/DoNotDisturbView.cs — No molestar en la barra (T15d3): solo glifo (campana / luna en acento / campana atenuada), sin panel; clic = alternar o abrir ms-settings:notifications, ignora clics mientras alterna
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
@@ -260,6 +266,7 @@ tests/ZeroBar.Core.Tests/WindowAndRecycleBinTests.cs — pruebas de T15c: Foregr
 tests/ZeroBar.Core.Tests/WeatherTests.cs — pruebas del Clima (T15d1): parseo de las respuestas guardadas, códigos WMO (descripción y glifo día/noche), formatos, pronóstico por hora (parseo, caché vieja sin hourly, Pick, etiquetas), tooltip, decisiones de refresco y retroceso, caché, opciones y registro
 tests/ZeroBar.Core.Tests/PomodoroTests.cs — pruebas del Pomodoro (T15d2): ciclo y numeración de sesiones, pausa/reanudar, reiniciar, saltar, tick, cambio de duraciones, retardo del timer, reloj, textos, opciones y registro
 tests/ZeroBar.Core.Tests/NotesTests.cs — pruebas de Notas (T15d2b): operaciones y límites del documento, orden, notes.json (ida y vuelta, lectura tolerante), textos y registro
+tests/ZeroBar.Core.Tests/DoNotDisturbTests.cs — pruebas de No molestar (T15d3): glifo, atenuado, acción del clic, tooltips, Resolve/ByRule, validación de ids de perfil y registro
 tests/ZeroBar.Core.Tests/Fixtures/ — respuestas reales recortadas de Open-Meteo (pronóstico en °C y °F, geocodificación de Córdoba), copiadas a la salida del test
 tests/ZeroBar.Core.Tests/VirtualDesktopTests.cs — pruebas de T15c (escritorios): blob de ids, actual, nombres por defecto, rueda, vecino al eliminar, coincidencia API-registro, solo lectura y registro del tipo
 tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices

@@ -35,6 +35,7 @@ public static class WidgetFactory
         WidgetTypes.Weather => new WeatherView(instance, context),
         WidgetTypes.Pomodoro => new PomodoroView(instance, context),
         WidgetTypes.Notes => new NotesView(instance, context),
+        WidgetTypes.DoNotDisturb => new DoNotDisturbView(instance, context),
         _ => null,
     };
 }

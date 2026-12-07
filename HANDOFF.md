@@ -83,7 +83,19 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (18) — LEER ESTO: T15d2 aprobado por el usuario y commiteado ("T15d2: widgets Pomodoro y Notas y pendientes").
+### 2026-12-07 (20) — LEER ESTO: T15d3 aprobado por el usuario y commiteado ("T15d3: widget No molestar"). T15d completo.
+Siguiente: T15e (Configuración → Widgets: arrastrar del catálogo a cualquier zona, en la posición donde se suelta; PLAN §T15e).
+
+### 2026-12-07 (19): T15d3 No molestar (historia, ver (20)).
+Spike (heavy) en `docs/SPIKE-donotdisturb.md`: estado y aviso por WinRT público (`ToastNotificationManager.GetDefault().NotificationMode` +
+`NotificationModeChanged`); alternar por `IQuietHoursSettings` (COM interno, 4ª excepción en CLAUDE.md, `Platform/Status/QuietHours.cs`);
+WNF y CloudStore no sirven para escribir; FocusSessionManager pide token LAF. Implementación (careful): `DoNotDisturbStatus.cs` (Core),
+`DoNotDisturbWatcher` (oyentes contados; confirma el cambio con el evento en 2 s o pasa a solo lectura), `ComThread.cs` (hilo STA con
+plazo sacado de VirtualDesktopManager, sin cambio de conducta), `DoNotDisturbView` (solo glifo: campana EA8F / luna E708 en acento; clic
+alterna; regla automática, falla o no disponible → `ms-settings:notifications`). 1152 tests, 0 warnings. Sin probar en vivo: las llamadas
+COM desde STA (el spike usó MTA), reglas automáticas. Al aprobar: commit "T15d3: widget No molestar" → T15e (arrastrar del catálogo).
+
+### 2026-12-07 (18): T15d2 aprobado por el usuario y commiteado ("T15d2: widgets Pomodoro y Notas y pendientes").
 Siguiente: T15d3 No molestar (factibilidad primero: no hay API pública para alternarlo; investigar con un worker heavy antes de prometer) → T15e.
 
 ### 2026-12-07 (17): T15d2 (Pomodoro + Notas y pendientes) — historia, ver (18).

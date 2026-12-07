@@ -202,6 +202,7 @@ public static class BarPreviewLayout
         WidgetTypes.Weather => new(60, PreviewMarkerKind.Block),
         WidgetTypes.Pomodoro => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Notes => new(36, PreviewMarkerKind.Icon),
+        WidgetTypes.DoNotDisturb => new(36, PreviewMarkerKind.Icon),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),
         WidgetTypes.Stats => new(56, PreviewMarkerKind.Block),
         WidgetTypes.Disk or WidgetTypes.Gpu => new(56, PreviewMarkerKind.Block),

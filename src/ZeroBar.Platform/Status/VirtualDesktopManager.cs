@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Com;
@@ -73,7 +72,6 @@ internal sealed class VirtualDesktopManager : IDisposable
     private readonly int _build;
     private readonly Func<VirtualDesktopRegistryState> _registry;
     private ComThread? _thread;
-    private int _hung;
 
     // Solo del hilo STA.
     private unsafe void* _shell, _manager;
@@ -169,32 +167,8 @@ internal sealed class VirtualDesktopManager : IDisposable
         return true;
     }, false, false);
 
-    private async Task<T> RunAsync<T>(string what, Func<T> work, T timedOut, T failed)
-    {
-        if (Volatile.Read(ref _hung) != 0)
-        {
-            Log.Warn($"escritorios: {what}: se omite, el Explorador sigue sin responder a la llamada anterior");
-            return timedOut;
-        }
-        ComThread thread = _thread ??= new ComThread(ReleaseAll);
-        Task<T> task = thread.Run(work);
-        try
-        {
-            return await task.WaitAsync(CallTimeout).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            Interlocked.Exchange(ref _hung, 1);
-            _ = task.ContinueWith(_ => Volatile.Write(ref _hung, 0), TaskScheduler.Default);
-            Log.Warn($"escritorios: {what}: el Explorador no respondió en {CallTimeout.TotalSeconds:0} s");
-            return timedOut;
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"escritorios: falló {what}", ex);
-            return failed;
-        }
-    }
+    private Task<T> RunAsync<T>(string what, Func<T> work, T timedOut, T failed) =>
+        (_thread ??= new ComThread("ZeroBar.VirtualDesktops", "escritorios", "el Explorador", ReleaseAll)).RunAsync(what, work, timedOut, failed, CallTimeout);
 
     // ---- Prueba (hilo STA) ----
 
@@ -367,50 +341,5 @@ internal sealed class VirtualDesktopManager : IDisposable
     private sealed class ComCallException : Exception
     {
         public ComCallException(int hr, string what) : base($"{what} devolvió 0x{hr:X8}") => HResult = hr;
-    }
-
-    /// <summary>Hilo STA con una cola: corre los trabajos de a uno; al completar la cola suelta los objetos COM y termina.</summary>
-    private sealed class ComThread
-    {
-        private readonly BlockingCollection<Action> _queue = [];
-
-        public ComThread(Action onExit)
-        {
-            var thread = new Thread(() => Loop(onExit)) { IsBackground = true, Name = "ZeroBar.VirtualDesktops" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-        }
-
-        public Task<T> Run<T>(Func<T> work)
-        {
-            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            try
-            {
-                _queue.Add(() =>
-                {
-                    try { tcs.TrySetResult(work()); }
-                    catch (Exception ex) { tcs.TrySetException(ex); }
-                });
-            }
-            catch (InvalidOperationException) { tcs.TrySetException(new ObjectDisposedException(nameof(VirtualDesktopManager))); }
-            return tcs.Task;
-        }
-
-        public void Complete() => _queue.CompleteAdding();
-
-        private void Loop(Action onExit)
-        {
-            bool com = PInvoke.CoInitializeEx(COINIT.COINIT_APARTMENTTHREADED | COINIT.COINIT_DISABLE_OLE1DDE).Succeeded;
-            try
-            {
-                foreach (Action work in _queue.GetConsumingEnumerable()) work();
-            }
-            catch (Exception ex) { Log.Error("escritorios: error en el hilo COM", ex); }
-            finally
-            {
-                try { onExit(); } catch (Exception ex) { Log.Warn("escritorios: no se pudo soltar la API interna", ex); }
-                if (com) PInvoke.CoUninitialize();
-            }
-        }
     }
 }

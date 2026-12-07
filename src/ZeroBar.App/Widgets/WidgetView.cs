@@ -62,6 +62,9 @@ public sealed class WidgetServices
     /// <summary>Notas y pendientes (T15d2b): documento único del proceso, cargado al primer uso y guardado en segundo plano.</summary>
     public required NotesStore Notes { get; init; }
 
+    /// <summary>"No molestar" (T15d3): modo efectivo por WinRT y perfil por la API interna; vigila solo mientras alguna vista está cargada.</summary>
+    public required DoNotDisturbWatcher DoNotDisturb { get; init; }
+
     /// <summary>Escribe opciones del widget con ese id en un solo cambio de configuración (valor nulo = quitar la clave). Reconstruye las vistas del widget.</summary>
     public required Action<string, IReadOnlyList<(string Key, string? Value)>> SetWidgetSettings { get; init; }
 
