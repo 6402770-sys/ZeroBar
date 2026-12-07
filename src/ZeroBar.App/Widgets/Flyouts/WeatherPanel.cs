@@ -14,7 +14,9 @@ namespace ZeroBar.App.Widgets.Flyouts;
 /// <summary>
 /// Panel del Clima (T15d). Modo pronóstico: ciudad (clicable: vuelve a buscar) y "Actualizado 14:05"; el tiempo actual en grande (glifo,
 /// temperatura, descripción) con la línea gris de sensación, humedad y viento; siete filas de día (nombre, glifo, probabilidad de lluvia desde
-/// 20 %, mínima y máxima en columnas fijas) y el pie de atribución a Open-Meteo. Modo búsqueda (sin ciudad o tras tocar el nombre): caja de
+/// 20 %, mínima y máxima en columnas fijas) y el pie de atribución a Open-Meteo. Entre la línea gris y los días va la tira "Por hora" (8 horas de a 3 h: hora, glifo, temperatura y lluvia desde 20 %) del día elegido: hoy
+/// desde la hora actual; tocar un día la cambia a ese día y tocar de nuevo el día elegido vuelve a hoy (la selección se reinicia al abrir).
+/// Modo búsqueda (sin ciudad o tras tocar el nombre): caja de
 /// texto que busca mientras se escribe (desde 3 letras, con espera de <see cref="WeatherSearch.Debounce"/>) y hasta 5 resultados; elegir uno
 /// llama a <c>pick</c>. Esc en la búsqueda vuelve al pronóstico si ya hay ciudad. Al abrirse pide un dato nuevo si el que hay tiene más de
 /// 10 minutos; mientras está abierto se repinta con cada cambio del servicio (solo en modo pronóstico).
@@ -30,6 +32,7 @@ internal sealed class WeatherPanel : FlyoutContent
     private readonly StackPanel _body = new();
     private FlyoutHost? _host;
     private bool _subscribed, _open, _searchMode;
+    private DateOnly? _selectedDay; // null = hoy
 
     // Búsqueda (solo existen mientras se escribe).
     private TextBox? _box;
@@ -63,6 +66,7 @@ internal sealed class WeatherPanel : FlyoutContent
     {
         _open = true;
         _searchMode = _city is null; // se abre siempre en el pronóstico si ya hay ciudad
+        _selectedDay = null;
         if (!_subscribed && _city is not null)
         {
             _subscribed = true;
@@ -123,7 +127,7 @@ internal sealed class WeatherPanel : FlyoutContent
     }
 
     /// <summary>Un elemento con el hover y apretado de las filas (radio 4), para los resultados y el nombre de la ciudad.</summary>
-    private static Border HoverRow(UIElement content, double height, Thickness padding, Action onClick)
+    private static Border HoverRow(UIElement content, double height, Thickness padding, Action onClick, Func<bool>? restHover = null)
     {
         var row = new Border
         {
@@ -135,7 +139,8 @@ internal sealed class WeatherPanel : FlyoutContent
             Child = content,
             UseLayoutRounding = true,
         };
-        Motion.AttachPress(row, PressStyle.Row);
+        PressVisual press = Motion.AttachPress(row, PressStyle.Row, restHover: restHover);
+        if (restHover is not null) press.Refresh(); // el fondo de reposo (fila elegida) se pinta desde el principio
         Cells.OnClick(row, onClick);
         return row;
     }
@@ -151,10 +156,21 @@ internal sealed class WeatherPanel : FlyoutContent
 
         TextBox box = _box = FlatTextBox.Create();
         box.MaxLength = 80;
-        _hint = Gray(L.T("Buscar ciudad…", "Search city…"), 13);
-        _hint.Margin = new Thickness(9, 0, 8, 0);
-        _hint.VerticalAlignment = VerticalAlignment.Center;
-        _hint.IsHitTestVisible = false;
+        TextBlock hint = _hint = Gray(L.T("Buscar ciudad…", "Search city…"), 13);
+        // El aviso va donde el TextBox pone el cursor. Ese punto no es solo relleno + borde: lo corre el ScrollViewer interno (y el estilo que le
+        // toque), así que se mide con GetRectFromCharacterIndex(0) una vez hecho el diseño y cada vez que cambia el tamaño. Hasta entonces, la estimación.
+        hint.Margin = new Thickness(box.Padding.Left + box.BorderThickness.Left + 2, 0, 8, 0);
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        hint.IsHitTestVisible = false;
+        void AlignHint()
+        {
+            if (!box.IsLoaded) return;
+            Rect caret = box.GetRectFromCharacterIndex(0);
+            if (caret.IsEmpty || !double.IsFinite(caret.X)) return;
+            if (Math.Abs(hint.Margin.Left - caret.X) > 0.1) hint.Margin = new Thickness(caret.X, 0, 8, 0);
+        }
+        box.Loaded += (_, _) => box.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, AlignHint);
+        box.SizeChanged += (_, _) => AlignHint();
         var field = new Grid();
         field.Children.Add(box);
         field.Children.Add(_hint);
@@ -352,15 +368,64 @@ internal sealed class WeatherPanel : FlyoutContent
         detail.Margin = new Thickness(0, 6, 0, 0);
         _body.Children.Add(detail);
 
+        // Por hora del día elegido (si la selección ya no está en los datos, hoy).
+        List<WeatherDay> shown = data.Days.Take(7).ToList();
+        DateOnly selected = _selectedDay is { } chosen && chosen != data.Today && shown.Any(d => d.Date == chosen) ? chosen : data.Today;
+        if (data.Hours.Count > 0) AddHourly(data, selected, lang);
+
         // Siete días.
         var days = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        foreach (WeatherDay day in data.Days.Take(7)) days.Children.Add(CreateRow(day, data.Today, lang));
+        foreach (WeatherDay day in shown)
+        {
+            DateOnly date = day.Date;
+            bool isSelected = date == selected;
+            days.Children.Add(HoverRow(CreateRow(day, data.Today, lang), RowHeight, new Thickness(8, 0, 8, 0), () => SelectDay(date, selected), () => isSelected));
+        }
         _body.Children.Add(days);
+    }
+
+    /// <summary>Elegir un día muestra sus horas; volver a tocar el día elegido (que no es hoy) vuelve a hoy.</summary>
+    private void SelectDay(DateOnly date, DateOnly current)
+    {
+        _selectedDay = date == current ? null : date;
+        if (!_searchMode) Render(_weather.Current);
+    }
+
+    /// <summary>La sección "Por hora": rótulo y ocho columnas iguales (hora, glifo, temperatura, lluvia).</summary>
+    private void AddHourly(WeatherForecast data, DateOnly day, Lang lang)
+    {
+        bool isToday = day <= data.Today;
+        IReadOnlyList<WeatherHour> hours = WeatherHourly.Pick(data, day, WeatherHourly.CityNow(data, DateTimeOffset.UtcNow));
+        string title = L.T("Por hora", "Hourly") + (isToday ? "" : " · " + WeatherText.DayLabel(day, data.Today, lang));
+        TextBlock label = Gray(title, 12);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        _body.Children.Add(new Border { Height = 24, Margin = new Thickness(0, 10, 0, 0), Child = label });
+
+        var strip = new Grid(); // alto del contenido (hora + glifo + temperatura + lluvia ≈ 68 px): uno fijo recortaba la lluvia
+        for (int i = 0; i < WeatherHourly.Slots; i++) strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int i = 0; i < hours.Count; i++)
+        {
+            WeatherHour hour = hours[i];
+            var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            column.Children.Add(Gray(isToday && i == 0 ? WeatherText.NowLabel(lang) : WeatherText.HourLabel(hour.Time, lang), 11, TextAlignment.Center));
+            TextBlock glyph = Cells.Symbol(WeatherCodes.Glyph(hour.Code, hour.IsDay), 14);
+            glyph.Margin = new Thickness(0, 2, 0, 2);
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            column.Children.Add(glyph);
+            column.Children.Add(Cells.Label(WeatherText.Temp(hour.Temperature), 12, TextAlignment.Center));
+            // Sin lluvia queda vacío pero con alto: las columnas siguen alineadas.
+            TextBlock rain = Gray(WeatherText.Precipitation(hour, lang), 11, TextAlignment.Center);
+            rain.MinHeight = 14;
+            column.Children.Add(rain);
+            Grid.SetColumn(column, i);
+            strip.Children.Add(column);
+        }
+        _body.Children.Add(strip);
     }
 
     private static UIElement CreateRow(WeatherDay day, DateOnly today, Lang lang)
     {
-        var grid = new Grid { Height = RowHeight, Margin = new Thickness(8, 0, 8, 0) };
+        var grid = new Grid { Height = RowHeight };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GlyphColumn) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PrecipColumn) });

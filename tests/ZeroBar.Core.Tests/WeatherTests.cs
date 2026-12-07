@@ -45,6 +45,68 @@ public class WeatherParsingTests
     }
 
     [Fact]
+    public void Real_forecasts_carry_hourly_data_and_the_utc_offset()
+    {
+        foreach ((string file, WeatherUnits units, double noon) in new[] { ("open-meteo-forecast-metric.json", WeatherUnits.Metric, 30.3), ("open-meteo-forecast-imperial.json", WeatherUnits.Imperial, 86.5) })
+        {
+            WeatherForecast f = Parse(file, units);
+            f.UtcOffset.Should().Be(TimeSpan.FromHours(-3));
+            f.Hours.Should().HaveCount(168);
+            f.Hours[0].Time.Should().Be(new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Unspecified));
+            f.Hours[12].Should().Be(new WeatherHour(new DateTime(2026, 12, 7, 12, 0, 0), noon, 0, 0, true));
+            f.Hours[20].IsDay.Should().BeFalse();
+            f.Hours[^1].Time.Should().Be(new DateTime(2026, 12, 13, 23, 0, 0));
+        }
+    }
+
+    [Fact]
+    public void Missing_or_invalid_hourly_still_parses_with_no_hours()
+    {
+        string raw = Fixture("open-meteo-forecast-metric.json");
+        using var doc = System.Text.Json.JsonDocument.Parse(raw);
+        string withoutHourly = "{" + string.Join(",", doc.RootElement.EnumerateObject().Where(p => p.Name is not ("hourly" or "hourly_units" or "utc_offset_seconds")).Select(p => $"\"{p.Name}\":{p.Value.GetRawText()}")) + "}";
+        WeatherApi.TryParseForecast(withoutHourly, Ba, WeatherUnits.Metric, Fetched, out WeatherForecast? old).Should().BeTrue();
+        old!.Hours.Should().BeEmpty();
+        old.UtcOffset.Should().Be(TimeSpan.Zero);
+        old.Days.Should().HaveCount(7);
+
+        // Una caché vieja (sin hourly) se sigue leyendo.
+        using var ms = new MemoryStream();
+        WeatherCache.Write(ms, Ba, WeatherUnits.Metric, Fetched, withoutHourly);
+        WeatherCache.Read(ms.ToArray(), Ba, WeatherUnits.Metric)!.Hours.Should().BeEmpty();
+
+        foreach (string hourly in new[] { "\"hourly\":5", "\"hourly\":{\"time\":\"x\"}", "\"hourly\":[]" })
+        {
+            string json = withoutHourly[..^1] + "," + hourly + "}";
+            WeatherApi.TryParseForecast(json, Ba, WeatherUnits.Metric, Fetched, out WeatherForecast? f).Should().BeTrue(hourly);
+            f!.Hours.Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public void Hours_without_time_or_temperature_are_skipped_and_missing_extras_get_defaults()
+    {
+        string raw = Fixture("open-meteo-forecast-metric.json");
+        string json = raw[..raw.IndexOf(",\"hourly_units\"", StringComparison.Ordinal)]
+            + ",\"hourly\":{\"time\":[\"2026-12-07T00:00\",\"bad\",\"2026-12-07T02:00\",\"2026-12-07T03:00\"],\"temperature_2m\":[20.5,21,null,22],\"weather_code\":[3,3,3],\"precipitation_probability\":[null,0,0,55.4]}}";
+        WeatherApi.TryParseForecast(json, Ba, WeatherUnits.Metric, Fetched, out WeatherForecast? f).Should().BeTrue();
+        f!.Hours.Should().Equal(
+            new WeatherHour(new DateTime(2026, 12, 7, 0, 0, 0), 20.5, 3, null, true),
+            new WeatherHour(new DateTime(2026, 12, 7, 3, 0, 0), 22, 0, 55, true));
+    }
+
+    [Fact]
+    public void Hours_are_capped_at_sixteen_days()
+    {
+        var times = Enumerable.Range(0, 20 * 24).Select(i => $"\"{new DateTime(2026, 12, 7).AddHours(i):yyyy-MM-dd'T'HH:mm}\"");
+        var temps = Enumerable.Range(0, 20 * 24).Select(_ => "10");
+        string raw = Fixture("open-meteo-forecast-metric.json");
+        string json = raw[..raw.IndexOf(",\"hourly_units\"", StringComparison.Ordinal)] + $",\"hourly\":{{\"time\":[{string.Join(",", times)}],\"temperature_2m\":[{string.Join(",", temps)}]}}}}";
+        WeatherApi.TryParseForecast(json, Ba, WeatherUnits.Metric, Fetched, out WeatherForecast? f).Should().BeTrue();
+        f!.Hours.Should().HaveCount(16 * 24);
+    }
+
+    [Fact]
     public void Garbage_or_incomplete_responses_do_not_parse()
     {
         foreach (string json in new[] { "", "not json", "[]", "{}", """{"current":{},"daily":{}}""",
@@ -116,7 +178,7 @@ public class WeatherParsingTests
     {
         WeatherApi.ForecastUrl(Ba, WeatherUnits.Metric).Should().Be(
             "https://api.open-meteo.com/v1/forecast?latitude=-34.6131&longitude=-58.3772&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"
-            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7");
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m,weather_code,precipitation_probability,is_day&timezone=auto&forecast_days=7");
         WeatherApi.ForecastUrl(Ba, WeatherUnits.Imperial).Should().EndWith("&temperature_unit=fahrenheit&wind_speed_unit=mph");
         WeatherApi.GeocodingUrl(" Córdoba ", Lang.Es).Should().Be("https://geocoding-api.open-meteo.com/v1/search?name=C%C3%B3rdoba&count=5&language=es&format=json");
         WeatherApi.GeocodingUrl("Buenos Aires", Lang.En).Should().Be("https://geocoding-api.open-meteo.com/v1/search?name=Buenos%20Aires&count=5&language=en&format=json");
@@ -148,7 +210,7 @@ public class WeatherTextTests
     private static WeatherForecast Forecast(double temp = 22.6, double apparent = 25.2, int code = 2, bool isDay = true, WeatherUnits units = WeatherUnits.Metric, DateTimeOffset? fetched = null) =>
         new(new WeatherLocation("Buenos Aires", -34.6, -58.4, "tz"), units, fetched ?? new DateTimeOffset(2026, 12, 7, 17, 5, 0, TimeSpan.Zero), new DateOnly(2026, 12, 7),
             new WeatherCurrent(temp, apparent, 60, code, 12.4, isDay),
-            [new WeatherDay(new DateOnly(2026, 12, 7), 2, 27.5, 18.4, 40)]);
+            [new WeatherDay(new DateOnly(2026, 12, 7), 2, 27.5, 18.4, 40)], [], TimeSpan.Zero);
 
     [Fact]
     public void Codes_map_to_descriptions_in_both_languages()
@@ -274,6 +336,83 @@ public class WeatherTextTests
     }
 }
 
+public class WeatherHourlyTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 7);
+
+    private static WeatherForecast Forecast(IEnumerable<DateTime> times, TimeSpan? offset = null) =>
+        new(new WeatherLocation("x", 0, 0, ""), WeatherUnits.Metric, DateTimeOffset.UtcNow, Today, new WeatherCurrent(1, 1, 1, 0, 1, true), [],
+            times.Select(t => new WeatherHour(t, t.Hour, 0, null, true)).ToList(), offset ?? TimeSpan.Zero);
+
+    private static IEnumerable<DateTime> Range(DateTime from, int hours) => Enumerable.Range(0, hours).Select(i => from.AddHours(i));
+
+    private static string[] Times(IReadOnlyList<WeatherHour> hours) => hours.Select(h => h.Time.ToString("dd HH")).ToArray();
+
+    [Fact]
+    public void Today_starts_at_the_current_hour_and_steps_three_hours()
+    {
+        WeatherForecast f = Forecast(Range(new DateTime(2026, 12, 7), 24 * 3));
+        WeatherHourly.Pick(f, Today, new DateTime(2026, 12, 7, 13, 45, 0)).Select(h => h.Time.Hour).Should().Equal(13, 16, 19, 22, 1, 4, 7, 10);
+        Times(WeatherHourly.Pick(f, Today, new DateTime(2026, 12, 7, 13, 45, 0))).Should().Equal("07 13", "07 16", "07 19", "07 22", "08 01", "08 04", "08 07", "08 10");
+        WeatherHourly.Pick(f, Today, new DateTime(2026, 12, 7, 0, 5, 0)).First().Time.Hour.Should().Be(0);
+    }
+
+    [Fact]
+    public void Other_days_show_midnight_to_nine_pm()
+    {
+        WeatherForecast f = Forecast(Range(new DateTime(2026, 12, 7), 24 * 3));
+        WeatherHourly.Pick(f, Today.AddDays(1), new DateTime(2026, 12, 7, 13, 0, 0)).Select(h => h.Time).Should().Equal(
+            Enumerable.Range(0, 8).Select(i => new DateTime(2026, 12, 8, i * 3, 0, 0)));
+    }
+
+    [Fact]
+    public void Only_hours_that_exist_are_returned()
+    {
+        // Hoy a las 22 solo queda lo que haya en los datos (sin día siguiente): 22.
+        WeatherForecast f = Forecast(Range(new DateTime(2026, 12, 7), 24));
+        Times(WeatherHourly.Pick(f, Today, new DateTime(2026, 12, 7, 22, 30, 0))).Should().Equal("07 22");
+        // Con huecos en el medio se saltean.
+        WeatherForecast gaps = Forecast(Range(new DateTime(2026, 12, 8), 24).Where(t => t.Hour is not (6 or 12)));
+        WeatherHourly.Pick(gaps, Today.AddDays(1), new DateTime(2026, 12, 7, 9, 0, 0)).Select(h => h.Time.Hour).Should().Equal(0, 3, 9, 15, 18, 21);
+        // Día sin datos y pronóstico sin horas.
+        WeatherHourly.Pick(f, Today.AddDays(3), new DateTime(2026, 12, 7, 9, 0, 0)).Should().BeEmpty();
+        WeatherHourly.Pick(Forecast([]), Today, new DateTime(2026, 12, 7, 9, 0, 0)).Should().BeEmpty();
+        // Ahora pasó el último dato: nada.
+        WeatherHourly.Pick(f, Today, new DateTime(2026, 12, 8, 1, 0, 0)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void An_earlier_day_than_today_behaves_like_today()
+    {
+        WeatherForecast f = Forecast(Range(new DateTime(2026, 12, 7), 48));
+        WeatherHourly.Pick(f, Today.AddDays(-1), new DateTime(2026, 12, 7, 5, 0, 0)).First().Time.Hour.Should().Be(5);
+    }
+
+    [Fact]
+    public void City_now_applies_the_utc_offset()
+    {
+        WeatherForecast f = Forecast([], TimeSpan.FromHours(-3));
+        DateTime now = WeatherHourly.CityNow(f, new DateTimeOffset(2026, 12, 7, 2, 30, 0, TimeSpan.Zero));
+        now.Should().Be(new DateTime(2026, 12, 6, 23, 30, 0));
+        now.Kind.Should().Be(DateTimeKind.Unspecified);
+        WeatherHourly.CityNow(f, new DateTimeOffset(2026, 12, 7, 5, 0, 0, TimeSpan.FromHours(2))).Should().Be(new DateTime(2026, 12, 7, 0, 0, 0));
+    }
+
+    [Fact]
+    public void Hour_labels_are_24h_in_spanish_and_am_pm_in_english()
+    {
+        WeatherText.HourLabel(new DateTime(2026, 12, 7, 15, 0, 0), Lang.Es).Should().Be("15");
+        WeatherText.HourLabel(new DateTime(2026, 12, 7, 3, 0, 0), Lang.Es).Should().Be("03");
+        WeatherText.HourLabel(new DateTime(2026, 12, 7, 15, 0, 0), Lang.En).Should().Be("3 PM");
+        WeatherText.HourLabel(new DateTime(2026, 12, 7, 0, 0, 0), Lang.En).Should().Be("12 AM");
+        WeatherText.HourLabel(new DateTime(2026, 12, 7, 12, 0, 0), Lang.En).Should().Be("12 PM");
+        WeatherText.NowLabel(Lang.Es).Should().Be("Ahora");
+        WeatherText.NowLabel(Lang.En).Should().Be("Now");
+        WeatherText.Precipitation(new WeatherHour(new DateTime(2026, 12, 7, 3, 0, 0), 1, 1, 19, true), Lang.Es).Should().BeEmpty();
+        WeatherText.Precipitation(new WeatherHour(new DateTime(2026, 12, 7, 3, 0, 0), 1, 1, 30, true), Lang.En).Should().Be("30%");
+    }
+}
+
 public class WeatherRefreshPolicyTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
@@ -315,7 +454,7 @@ public class WeatherRefreshPolicyTests
     public void Age_is_shown_after_a_failure_or_when_clearly_old()
     {
         var f = new WeatherForecast(new WeatherLocation("x", 0, 0, ""), WeatherUnits.Metric, Now.AddMinutes(-5), new DateOnly(2026, 12, 7),
-            new WeatherCurrent(1, 1, 1, 0, 1, true), []);
+            new WeatherCurrent(1, 1, 1, 0, 1, true), [], [], TimeSpan.Zero);
         WeatherRefreshPolicy.ShowAge(new WeatherState(f, WeatherError.None), Now).Should().BeFalse();
         WeatherRefreshPolicy.ShowAge(new WeatherState(f, WeatherError.Offline), Now).Should().BeTrue();
         WeatherRefreshPolicy.ShowAge(new WeatherState(f with { FetchedAt = Now.AddMinutes(-44) }, WeatherError.None), Now).Should().BeFalse();

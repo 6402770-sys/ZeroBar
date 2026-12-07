@@ -83,7 +83,18 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (14) — LEER ESTO: T15d1 + búsqueda de ciudad en el panel (estilo YASB), sin commit, publicado, esperando prueba.
+### 2026-12-07 (16) — LEER ESTO: "Por hora" + aviso de búsqueda aprobados por el usuario y commiteados ("T15d1b: Clima por hora").
+Siguiente: T15d2 Pomodoro + Notas y pendientes (diseño decidido en la (12)) → d3 No molestar (factibilidad) → T15e.
+
+### 2026-12-07 (15): "Por hora" + arreglo del aviso de búsqueda (historia; ver (16)). Aviso "Buscar ciudad…" alineado con el texto (relleno + borde + 2 px internos). Por hora (worker medium):
+Open-Meteo `hourly` opcional (cachés viejos siguen sirviendo), `WeatherHour`, `UtcOffset`, `WeatherHourly.Pick` (8 horas de a 3 h: hoy desde
+"Ahora", otro día 00-21), tira de 8 columnas entre la línea gris y los días; tocar un día muestra sus horas (fila resaltada), tocarlo de
+nuevo vuelve a hoy; al abrir, hoy. El orquestador sacó el alto fijo de la tira (64 px recortaba la lluvia). 1077 tests, 0 warnings.
+Aviso de búsqueda: el +2 px NO alcanzó (el usuario lo vio igual: cursor entre la "B" y la "u"). Ahora se mide en vivo con
+`box.GetRectFromCharacterIndex(0)` (al cargar y al cambiar de tamaño) y el aviso va a esa X. Publicado, falta que el usuario lo confirme.
+Al aprobar: commit "T15d1b: Clima por hora" → T15d2 (diseño en la (12)).
+
+### 2026-12-07 (14): T15d1 + búsqueda de ciudad en el panel (estilo YASB) — commiteado en 193db10.
 El usuario pidió hacerlo como YASB. YASB tiene dos widgets: "Weather" (weatherapi.com, pide API key, ubicación como texto en la config;
 descartado) y "Open-Meteo" (sin clave; la ciudad se busca DENTRO del panel: ≥3 letras, lista de coincidencias, clic; clic en el nombre
 vuelve a buscar; además gráfico por hora y clic en un día cambia ese gráfico — NO hecho, ofrecido como siguiente paso).

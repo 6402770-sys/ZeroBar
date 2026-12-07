@@ -36,9 +36,15 @@ public sealed record WeatherCurrent(double Temperature, double Apparent, int Hum
 
 public sealed record WeatherDay(DateOnly Date, int Code, double Max, double Min, int? PrecipitationProbability);
 
+/// <summary>Una hora del pronóstico por hora. <see cref="Time"/> es la hora local de la ciudad (Kind sin especificar).</summary>
+public sealed record WeatherHour(DateTime Time, double Temperature, int Code, int? PrecipitationProbability, bool IsDay);
+
 /// <param name="Today">La fecha local de la ciudad en el momento de la lectura (la de <c>current.time</c>).</param>
 /// <param name="FetchedAt">Cuándo se pidió (UTC); lo que decide si el dato está viejo.</param>
-public sealed record WeatherForecast(WeatherLocation Location, WeatherUnits Units, DateTimeOffset FetchedAt, DateOnly Today, WeatherCurrent Current, IReadOnlyList<WeatherDay> Days);
+/// <param name="Hours">El pronóstico por hora (hora local de la ciudad); vacío si la respuesta no lo traía (cachés viejos).</param>
+/// <param name="UtcOffset">Diferencia de la ciudad con UTC (<c>utc_offset_seconds</c>); con ella se sabe qué hora es allá.</param>
+public sealed record WeatherForecast(WeatherLocation Location, WeatherUnits Units, DateTimeOffset FetchedAt, DateOnly Today, WeatherCurrent Current, IReadOnlyList<WeatherDay> Days,
+    IReadOnlyList<WeatherHour> Hours, TimeSpan UtcOffset);
 
 public enum WeatherError { None, Offline, Service }
 
@@ -60,6 +66,7 @@ public static class WeatherApi
         sb.Append(location.Latitude.ToString("0.####", c)).Append("&longitude=").Append(location.Longitude.ToString("0.####", c));
         sb.Append("&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day");
         sb.Append("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+        sb.Append("&hourly=temperature_2m,weather_code,precipitation_probability,is_day");
         sb.Append("&timezone=auto&forecast_days=7");
         if (units == WeatherUnits.Imperial) sb.Append("&temperature_unit=fahrenheit&wind_speed_unit=mph");
         return sb.ToString();
@@ -103,13 +110,33 @@ public static class WeatherApi
                 }
             }
             if (days.Count == 0) return false;
-            forecast = new WeatherForecast(location, units, fetchedAt.ToUniversalTime(), DateOnly.FromDateTime(currentTime), current, days);
+            double offsetSeconds = Number(root, "utc_offset_seconds") ?? 0;
+            TimeSpan offset = Math.Abs(offsetSeconds) <= 18 * 3600 ? TimeSpan.FromSeconds(Math.Round(offsetSeconds)) : TimeSpan.Zero;
+            forecast = new WeatherForecast(location, units, fetchedAt.ToUniversalTime(), DateOnly.FromDateTime(currentTime), current, days, ParseHours(root), offset);
             return true;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             return false;
         }
+    }
+
+    /// <summary>El pronóstico por hora, opcional: sin <c>hourly</c> (o ilegible) da una lista vacía; las horas sin fecha o sin temperatura se saltean (hasta 16 días).</summary>
+    private static List<WeatherHour> ParseHours(JsonElement root)
+    {
+        var hours = new List<WeatherHour>();
+        if (!root.TryGetProperty("hourly", out JsonElement hourly) || hourly.ValueKind != JsonValueKind.Object
+            || !hourly.TryGetProperty("time", out JsonElement times) || times.ValueKind != JsonValueKind.Array) return hours;
+        int count = Math.Min(times.GetArrayLength(), 16 * 24);
+        for (int i = 0; i < count; i++)
+        {
+            if (times[i].ValueKind != JsonValueKind.String
+                || !DateTime.TryParseExact(times[i].GetString(), "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime time)) continue;
+            if (At(hourly, "temperature_2m", i) is not { } temp) continue;
+            int? precip = At(hourly, "precipitation_probability", i) is { } p ? (int)Math.Clamp(Math.Round(p), 0, 100) : null;
+            hours.Add(new WeatherHour(time, temp, (int)(At(hourly, "weather_code", i) ?? 0), precip, (At(hourly, "is_day", i) ?? 1) != 0));
+        }
+        return hours;
     }
 
     /// <summary>Resultados del buscador (hasta 5). Una respuesta sin <c>results</c> (nada encontrado) o ilegible da una lista vacía; las entradas sin nombre o coordenadas válidas se saltean.</summary>
@@ -147,6 +174,43 @@ public static class WeatherApi
 
     private static string? Text(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String && v.GetString()?.Trim() is { Length: > 0 } s ? s : null;
+}
+
+/// <summary>Qué horas muestra la tira "Por hora" del panel (puro).</summary>
+public static class WeatherHourly
+{
+    public const int Slots = 8, StepHours = 3;
+
+    /// <summary>La hora local de la ciudad ahora (sin zona: Kind sin especificar), a partir de UTC y la diferencia del pronóstico.</summary>
+    public static DateTime CityNow(WeatherForecast forecast, DateTimeOffset utcNow) =>
+        DateTime.SpecifyKind(utcNow.UtcDateTime + forecast.UtcOffset, DateTimeKind.Unspecified);
+
+    /// <summary>
+    /// Hasta 8 horas separadas de a 3 h. Hoy (o antes): desde la primera hora que no pasó (puede seguir en el día siguiente); otro día:
+    /// 00, 03... 21. Solo salen las horas que existen en los datos.
+    /// </summary>
+    public static IReadOnlyList<WeatherHour> Pick(WeatherForecast forecast, DateOnly day, DateTime cityNow)
+    {
+        var result = new List<WeatherHour>();
+        if (forecast.Hours.Count == 0) return result;
+        DateTime start;
+        if (day <= forecast.Today)
+        {
+            DateTime floor = new(cityNow.Year, cityNow.Month, cityNow.Day, cityNow.Hour, 0, 0, DateTimeKind.Unspecified);
+            DateTime? first = null;
+            foreach (WeatherHour h in forecast.Hours)
+                if (h.Time >= floor && (first is null || h.Time < first)) first = h.Time;
+            if (first is null) return result;
+            start = first.Value;
+        }
+        else start = day.ToDateTime(TimeOnly.MinValue);
+
+        var byTime = new Dictionary<DateTime, WeatherHour>();
+        foreach (WeatherHour h in forecast.Hours) byTime.TryAdd(h.Time, h);
+        for (int i = 0; i < Slots; i++)
+            if (byTime.TryGetValue(start.AddHours(i * StepHours), out WeatherHour? hour)) result.Add(hour);
+        return result;
+    }
 }
 
 /// <summary>Validación de la ciudad (sin depender de WidgetOptions).</summary>
@@ -367,6 +431,16 @@ public static class WeatherText
         string name = Culture(lang).DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek).TrimEnd('.');
         return name.Length == 0 ? name : char.ToUpper(name[0], Culture(lang)) + name[1..];
     }
+
+    /// <summary>La hora de la tira: "15" en español, "3 PM" en inglés.</summary>
+    public static string HourLabel(DateTime time, Lang lang) =>
+        lang == Lang.En ? time.ToString("h tt", CultureInfo.InvariantCulture) : time.ToString("HH", CultureInfo.InvariantCulture);
+
+    /// <summary>"Ahora" / "Now": la primera hora de la tira de hoy.</summary>
+    public static string NowLabel(Lang lang) => lang == Lang.En ? "Now" : "Ahora";
+
+    /// <summary>La probabilidad de la hora (20 % o más), como la de un día; si no, vacío.</summary>
+    public static string Precipitation(WeatherHour hour, Lang lang) => hour.PrecipitationProbability is >= 20 and { } p ? Percent(p, lang) : "";
 
     /// <summary>La probabilidad de precipitación solo si es de 20 % o más ("40 %"); si no, vacío.</summary>
     public static string Precipitation(WeatherDay day, Lang lang) => day.PrecipitationProbability is >= 20 and { } p ? Percent(p, lang) : "";
