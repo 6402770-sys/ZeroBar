@@ -83,11 +83,13 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### ESTADO AL 2026-12-06 ~21:00 (leer esto primero; la sesión cortó por límite)
+### ESTADO AL CIERRE DEL 2026-12-06 (leer esto primero)
+- Sesión cerrada normalmente: árbol limpio, nada en curso. Todo commiteado en local (sin remoto en GitHub todavía; no pushear).
 - Hechos y commiteados hoy: T13a bienvenida, T13b README/LICENSE, T13c métricas + trim (e07f20e), fix publish WinForms (1905f55,
   sin él no hay tareas ni bandeja en el exe publicado), T14a botón Zero con ZeroStart cerrado (4862251), tecla Win anclada al botón
-  (ZeroBar eeb3c9f + ZeroStart 9113a3e, sin release), WhatsApp minimiza (0e4a9c3), menús Win+X y de apps con Finalizar tarea (7003733).
-- **HECHO y probado en vivo (commit "Jump lists: …"): jump lists en el menú de apps.** `Core/Tasks/JumpList*.cs`, `Platform/Apps/JumpListReader.cs`,
+  (ZeroBar eeb3c9f + ZeroStart 9113a3e, sin release), WhatsApp minimiza (0e4a9c3), menús Win+X y de apps con Finalizar tarea (7003733),
+  jump lists (85dec39).
+- **HECHO y probado en vivo (commit 85dec39): jump lists en el menú de apps.** `Core/Tasks/JumpList*.cs`, `Platform/Apps/JumpListReader.cs`,
   cambios en `AppShell`, `TasksModel`, `TasksView`, `App.xaml.cs`, `NativeMethods.txt`, tests `JumpListTests.cs`. Lee
   `CustomDestinations` (tareas + categorías personalizadas), AUMID por ventana → paquete del proceso → acceso directo del menú Inicio →
   derivado del exe. Probado en vivo: Helium, WhatsApp, Claude y Terminal muestran opciones (Discord/CapCut/IDM/Spotify/Fotos/Paint no
@@ -101,11 +103,16 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   con `%LOCALAPPDATA%` virtualizado. No usar `Assembly.Location` (rompe el publish single-file). Al medir, pausar la música.
 - ZeroStart corre desde `..\ZeroStart\src\ZeroStart.App\bin\Release\...\ZeroStart.App.exe --background` (la 1.1.0 instalada no tiene la
   tecla Win anclada): falta release 1.1.1 (solo si el usuario la pide) y volver a la instalada.
-- Siguiente después de jump lists (orden acordado con el usuario: bugs → menús → resto): 3. animación al reordenar tareas; vista previa
-  de ventanas al pasar el mouse; recientes/frecuentes (AutomaticDestinations) si alguna app los usa; T14b instalador; notificaciones
-  (factibilidad primero); investigar arranque 479 ms. Recortes: esperar a que vuelva a pasar con el diagnóstico.
+- **Próximos pasos, en orden** (acordado con el usuario: bugs → menús → resto): 1) animación al reordenar tareas (pedido 3);
+  2) vista previa de ventanas al pasar el mouse (miniaturas DWM); 3) T14b instalador (Inno Setup por usuario como ZeroStart, página
+  para el ajuste del botón Zero, zip portable + .sha256, README "Instalación"); 4) widget de notificaciones (factibilidad de
+  `UserNotificationListener` sin paquete primero, luego diseño); 5) investigar arranque 479 ms. Menores: verificar agrupación por AUMID
+  de apps empaquetadas (fijada vs. ventana), recientes/frecuentes (AutomaticDestinations) si alguna app los usa, multi-monitor/DPI,
+  capturas para el README. ZeroStart 1.1.1 solo si el usuario la pide.
+- Recortes (pedido 5): esperar a que vuelva a pasar. Si pasa: en resmon "Analizar cadena de espera" sobre el proceso colgado, leer
+  `zerobar.log` (cuelgues del hilo de UI, ráfagas de orden Z, pantalla completa) y probar con TranslucentTB/RoundedTB cerrados.
 
-### Pedidos del usuario tras probar el publish (2026-12-06; 1, 2 y 4 hechos, 1 en curso: ver ESTADO arriba)
+### Pedidos del usuario tras probar el publish (2026-12-06; 1, 2 y 4 hechos; 3, 5 y 6 pendientes)
 1. Menú contextual de tareas como Windows 11 (captura del usuario): jump list de la app (p. ej. "Nueva ventana de incógnito"), nombre de
    la app, fijar/desfijar, **Finalizar tarea**, cerrar ventana. Hoy `TasksView.cs:576` tiene Abrir, Abrir nueva ventana, Fijar/Desfijar,
    Cerrar ventana, Cerrar todas. Leer jump lists de otras apps = investigar (CustomDestinations/AutomaticDestinations).
