@@ -83,7 +83,29 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### Pedidos del usuario tras probar el publish (2026-12-06, sin empezar; prioridad a definir con él)
+### ESTADO AL 2026-12-06 ~21:00 (leer esto primero; la sesión cortó por límite)
+- Hechos y commiteados hoy: T13a bienvenida, T13b README/LICENSE, T13c métricas + trim (e07f20e), fix publish WinForms (1905f55,
+  sin él no hay tareas ni bandeja en el exe publicado), T14a botón Zero con ZeroStart cerrado (4862251), tecla Win anclada al botón
+  (ZeroBar eeb3c9f + ZeroStart 9113a3e, sin release), WhatsApp minimiza (0e4a9c3), menús Win+X y de apps con Finalizar tarea (7003733).
+- **SIN COMMIT (en curso, worker heavy): jump lists en el menú de apps.** `Core/Tasks/JumpList*.cs`, `Platform/Apps/JumpListReader.cs`,
+  cambios en `AppShell`, `TasksModel`, `TasksView`, `App.xaml.cs`, `NativeMethods.txt`, tests `JumpListTests.cs`. Lee
+  `CustomDestinations` (tareas + categorías personalizadas), AUMID por ventana → paquete del proceso → acceso directo del menú Inicio →
+  derivado del exe. Probado en vivo: Helium, WhatsApp, Claude y Terminal muestran opciones (Discord/CapCut/IDM/Spotify/Fotos/Paint no
+  tienen jump list). Pendiente que el worker estaba haciendo: (a) íconos de entradas de apps empaquetadas salen genéricos → resolver
+  `PKEY_AppUserModel_DestListLogoUri` (`ms-appx:///` = carpeta del paquete, `ms-appdata:///local/` = `Packages\<PFN>\LocalState`, con
+  variantes de escala); (b) el ítem de abrir otra instancia de Terminal dice "Windows Terminal Host" → usar el DisplayName del
+  paquete. Al retomar: `git status`, build + tests (761), publish, que el usuario pruebe y commitear "Jump lists: …".
+- Para probar en vivo: el orquestador puede cerrar y republicar (`artifacts\publish\ZeroBar.App.exe --quit`, esperar que no quede el
+  proceso, `dotnet publish src/ZeroBar.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/publish`),
+  pero lo LANZA EL USUARIO (`Start-Process "...\artifacts\publish\ZeroBar.App.exe"`): lanzado desde las herramientas de Claude corre
+  con `%LOCALAPPDATA%` virtualizado. No usar `Assembly.Location` (rompe el publish single-file). Al medir, pausar la música.
+- ZeroStart corre desde `..\ZeroStart\src\ZeroStart.App\bin\Release\...\ZeroStart.App.exe --background` (la 1.1.0 instalada no tiene la
+  tecla Win anclada): falta release 1.1.1 (solo si el usuario la pide) y volver a la instalada.
+- Siguiente después de jump lists (orden acordado con el usuario: bugs → menús → resto): 3. animación al reordenar tareas; vista previa
+  de ventanas al pasar el mouse; recientes/frecuentes (AutomaticDestinations) si alguna app los usa; T14b instalador; notificaciones
+  (factibilidad primero); investigar arranque 479 ms. Recortes: esperar a que vuelva a pasar con el diagnóstico.
+
+### Pedidos del usuario tras probar el publish (2026-12-06; 1, 2 y 4 hechos, 1 en curso: ver ESTADO arriba)
 1. Menú contextual de tareas como Windows 11 (captura del usuario): jump list de la app (p. ej. "Nueva ventana de incógnito"), nombre de
    la app, fijar/desfijar, **Finalizar tarea**, cerrar ventana. Hoy `TasksView.cs:576` tiene Abrir, Abrir nueva ventana, Fijar/Desfijar,
    Cerrar ventana, Cerrar todas. Leer jump lists de otras apps = investigar (CustomDestinations/AutomaticDestinations).
@@ -211,3 +233,26 @@ no reportó problemas).
   suspender por `Platform/Shell/PowerActions`). Menú de tareas como Windows 11: `TaskMenuItem` = OpenApp (nombre + ícono de la app), Pin/Unpin,
   EndTask (`TaskActions.CanEndTask`, `Platform/Apps/TaskEnder`: kill sin árbol, CoreWindow para apps de la Store), CloseWindow/CloseAll.
   Siguiente paso: que el usuario pruebe ambos menús (íconos Segoe Fluent dentro del estilo Wpf.Ui) y commitear.
+- Jump lists en el menú de tareas (2026-12-06, worker; SIN commit ni prueba en vivo; 751 tests, build sin warnings, publish single-file OK):
+  solo las listas personalizadas (`%APPDATA%\Microsoft\Windows\Recent\CustomDestinations\<hash>.customDestinations-ms`: tareas y
+  categorías propias). Core `Tasks/JumpListFile` (formato: versión 2, categorías 0 = personalizada con nombre / 1 = conocida / 2 = tareas,
+  entradas CLSID + blob de IPersistStream medido como ShellLink MS-SHLLINK, marca 0xBABFFBAB por categoría), `Tasks/JumpListAppId` (hash =
+  CRC-64 reflejado poly 0x92C64265D32139A4, init ~0, sin XOR final, sobre el AUMID en mayúsculas UTF-16LE, hex sin ceros a la izquierda;
+  AUMID implícito = ruta del exe con System/SysWOW64/Windows/Program Files/(x86) cambiadas por su GUID), `Tasks/JumpList` (modelos, `IJumpLists`,
+  `JumpListMenu.Rows`: personalizadas primero, tareas al final). Platform `Apps/JumpListReader` (STA propio, caché ruta + fecha, título de
+  PKEY_Title o PKEY_AppUserModel_DestListProvidedTitle para apps empaquetadas, `@...` con SHLoadIndirectString, ícono de IconLocation con
+  SHDefExtractIcon o del IDList; ejecutar = ShellExecuteEx del IDList + args + carpeta + "runas" si SLDF_RUNAS_USER, o
+  IApplicationActivationManager con el ActivationContext para apps empaquetadas). App: `TasksModel.JumpListFor/IconFor/Launch`,
+  `TaskButtonView.OpenMenu` espera la lectura hasta 150 ms (si no, abre sin jump list; queda en caché). Encabezado = MenuItem deshabilitado.
+  Verificado leyendo los 22 archivos reales (Helium, Edge, Steam con separador, PowerShell "Ejecutar como administrador", Store, WhatsApp,
+  Calculadora, Terminal, Claude, VS Code, Spotify) y lanzando un link propio hacia un probe.exe (args y carpeta llegan bien).
+  Pendiente: prueba en vivo del usuario; recientes/frecuentes (`AutomaticDestinations`, compound file OLE + DestList) como siguiente paso;
+  apps que ponen el AUMID solo al proceso (no a la ventana) quedan con el implícito y pueden no encontrarse.
+  **Corrección tras la prueba del usuario** ("faltan las de las otras apps"): el AUMID ahora sale de `JumpListAppId.Candidates`
+  (explícito de fijada/ventana → app empaquetada del proceso con `GetApplicationUserModelId` → acceso directo del Inicio que lanza el exe,
+  exacto o lanzador de Squirrel en una carpeta superior, `FromShortcuts` → implícito) y se usa el primero que tenga archivo. Índice del
+  Inicio (destino → AUMID, ~250-310 ms) en segundo plano en su propio STA al primer uso, sin bloquear el menú; se rearma si cambia la
+  fecha de las carpetas raíz o si un exe no aparece y el índice tiene más de 1 min. Diagnóstico (2026-12-06): ahora ven opciones WhatsApp,
+  Claude y Terminal (antes no: no ponen AUMID en la ventana) además de Helium. Discord (com.squirrel.Discord.Discord), CapCut
+  (Bytedance.CapCut), IDM, Spotify (solo categoría conocida vacía), Fotos y Paint NO tienen ni .customDestinations-ms ni
+  .automaticDestinations-ms: no hay nada que mostrar (Windows tampoco). 761 tests.
