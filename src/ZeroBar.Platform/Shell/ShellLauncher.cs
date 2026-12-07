@@ -42,8 +42,27 @@ public static class ShellLauncher
     /// <summary>Opciones de energía (pie del panel de Plan de energía).</summary>
     public const string PowerSettingsUri = "ms-settings:powersleep";
 
+    /// <summary>La Papelera en el Explorador (botón Abrir de su panel).</summary>
+    public const string RecycleBinUri = "shell:RecycleBinFolder";
+
     /// <summary>Idioma y región (pie del panel de Idioma).</summary>
     public const string LanguageSettingsUri = "ms-settings:regionlanguage";
+
+    /// <summary>La Vista de tareas (escritorios virtuales en solo lectura): el Explorador con su CLSID.</summary>
+    public const string TaskViewArgument = "shell:::{3080F90E-D7AD-11D9-BD98-0000947B0257}";
+
+    /// <summary>Abre la Vista de tareas (<c>explorer.exe shell:::{3080F90E-...}</c>). Si falla lo registra y sigue.</summary>
+    public static void OpenTaskView()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", TaskViewArgument) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("no se pudo abrir la Vista de tareas", ex);
+        }
+    }
 
     /// <summary>Abre <paramref name="uri"/> con el shell. Si falla lo registra y sigue (un clic que no hace nada es mejor que una excepción en la barra).</summary>
     public static void OpenUri(string uri)

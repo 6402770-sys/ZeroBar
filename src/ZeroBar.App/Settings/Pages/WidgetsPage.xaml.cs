@@ -388,6 +388,11 @@ public partial class WidgetsPage : Page
                 SettingsHost.Children.Add(ChoiceCard(L.T("Unidad", "Drive"), id, WidgetOptions.DriveKey, current, [.. choices]));
                 break;
             }
+            case WidgetTypes.WinTitle:
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Ancho máximo", "Maximum width"), id, WidgetOptions.WidthKey, WidgetOptions.TitleWidthValue(WidgetOptions.TitleWidth(widget)),
+                    [.. WindowTitleText.Widths.Select(w => (WidgetOptions.TitleWidthValue(w), $"{w} px"))]));
+                break;
             default:
             {
                 var none = new TextBlock { Text = L.T("Este widget no tiene ajustes.", "This widget has no settings."), Style = (Style)FindResource("Secondary") };

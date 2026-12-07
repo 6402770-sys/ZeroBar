@@ -348,8 +348,19 @@ public sealed class ShellHost
             if (any == _fullScreenActive) return;
             _fullScreenActive = any;
             long started = Environment.TickCount64;
-            if (any) NativeWindow.SendToBottom(_hwnd);
-            else NativeWindow.SetTopmost(_hwnd);
+            // Con Acrílico/Mica la barra tiene dueña (BackdropWindow, topmost en WPF): se mueven las dos, la dueña primero. Si bajaba solo la
+            // barra, la de fondo quedaba arriba como una isla vacía (visto con Recortes, Win+Shift+S, 2026-12-07).
+            nint owner = NativeWindow.OwnerOf(_hwnd);
+            if (any)
+            {
+                if (owner != 0) NativeWindow.SendToBottom(owner);
+                NativeWindow.SendToBottom(_hwnd);
+            }
+            else
+            {
+                if (owner != 0) NativeWindow.SetTopmost(owner);
+                NativeWindow.SetTopmost(_hwnd);
+            }
             long elapsed = Environment.TickCount64 - started;
             Log.Info((any ? "pantalla completa: la barra queda debajo" : "pantalla completa terminó: la barra vuelve arriba") + $" ({elapsed} ms)");
         }

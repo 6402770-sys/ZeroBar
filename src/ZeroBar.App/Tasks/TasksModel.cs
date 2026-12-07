@@ -167,6 +167,9 @@ public sealed class TasksModel : IDisposable
         return bitmap;
     }
 
+    /// <summary>El ícono que ManagedShell sacó de una ventana de la barra de tareas por su handle (null si no es una o todavía no llegó). Lo usa Título de ventana cuando la ventana no da su ícono.</summary>
+    public ImageSource? IconOfWindow(long handle) => _source?.IconOf(handle);
+
     /// <summary>El ícono del botón: el de su fijada; si no, el que ManagedShell sacó de su primera ventana con ícono. Null si no hay.</summary>
     public ImageSource? IconFor(TaskButton button)
     {

@@ -1,4 +1,4 @@
-﻿# HANDOFF
+# HANDOFF
 
 Leer esto primero. Se actualiza al cerrar cada tarea.
 
@@ -83,7 +83,31 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (7): T15b2 HECHO sin commit (Bluetooth, Plan de energía, Idioma; 969 tests, Release 0 warnings; sin prueba en vivo)
+### 2026-12-07 (11): T15c2 HECHO sin commit (Escritorios virtuales, `desktops`; 1033 tests, Release 0 warnings, publish sin IL warnings;
+compila junto con los cambios del orquestador de la (10)). Estado por registro (`VirtualDesktopIDs`/`CurrentVirtualDesktop`/`Desktops\{guid}\Name`,
+RegNotifyChangeKeyValue solo con oyentes); acciones por `IVirtualDesktopManagerInternal` (tabla de IID/posiciones por build en
+`Platform/Status/VirtualDesktopManager.cs`, hilo STA propio, plazo 3 s, solo lectura si la prueba falla). Verificado en 26300 con dos arneses
+descartables (crear, cambiar ida y vuelta, renombrar y restaurar, rueda, eliminar; estado del usuario restaurado). OJO: las herramientas de Claude
+no reciben los avisos de RegNotifyChangeKeyValue sobre claves que escribe el Explorador (registro virtualizado); desde la terminal del usuario sí.
+Sin probar en vivo dentro de ZeroBar: foco de la caja del panel de renombrar y el menú de clic derecho.
+### 2026-12-07 (11): T15c2 Escritorios virtuales HECHO (worker heavy): registro (estado) + `IVirtualDesktopManagerInternal` por tabla
+de build en `Platform/Status/VirtualDesktopManager.cs` (26300 verificado: crear/cambiar/renombrar/eliminar; si la prueba falla → solo
+lectura y clic abre Vista de tareas). Todo compilado junto: 1033 tests, Release sin warnings, publish hecho, ZeroBar cerrada. Esperando
+prueba del usuario de: Escritorios, ancho del título y Recortes. Al aprobar: un commit "T15c" (incluye arreglo de Recortes) → T15d.
+
+### 2026-12-07 (10): T15c1 aprobado por el usuario (sin commit aún, junto con T15c2). Cambios del orquestador sin compilar todavía
+(esperando al worker de T15c2 que compila en el mismo árbol): Título de ventana con ancho según el texto (escalones de 16 px, tope =
+opción "Ancho máximo"; RequestRender solo al cambiar de escalón). Bug Recortes (Win+Shift+S dejaba una isla vacía): `UpdateFullScreen`
+movía solo la barra; ahora mueve también a su dueña (BackdropWindow) primero (`NativeWindow.OwnerOf`). Hipótesis sin log que la confirme:
+si vuelve a pasar, pedir `Get-Content $env:LOCALAPPDATA\ZeroBar\zerobar.log -Tail 300 | Select-String "pantalla completa|orden Z"`.
+
+### 2026-12-07 (9): T15c1 HECHO sin commit (993 tests, publish hecho, esperando prueba): `wintitle`/`wincontrols`/`recyclebin`,
+Platform `Status/ForegroundWindowWatcher` (WinEvents, ignora propias/shell/tool), `Status/RecycleBinWatcher` (SHChangeNotifyRegister con
+SHCNE_ALLEVENTS: la papelera avisa por SHCNE_EXTENDED_EVENT; ráfagas → una relectura a 500 ms), `Apps/WindowIcons`. Sin probar en vivo:
+"Vaciar" (diálogo de Windows) y clic del título → traer ventana. T15c2 Escritorios virtuales en curso (worker heavy) sobre el mismo árbol.
+Las secciones de abajo son historia (la (7) de T15b2 ya está commiteada en abbcbff).
+
+### 2026-12-07 (7b): T15b2 HECHO sin commit (Bluetooth, Plan de energía, Idioma; 969 tests, Release 0 warnings; sin prueba en vivo)
 - Tipos `bluetooth`, `powerplan`, `language` registrados de punta a punta (ZoneLayout, WidgetCatalog, BarPreview, WidgetFactory, `WidgetServices`
   Bluetooth/PowerPlan/Language, BarController, App.xaml.cs con 3 pasos "soltar …"). Sin opciones. Commit conjunto "T15b" (T15b1 + T15b2) pendiente de prueba.
 - Fuentes de eventos: Bluetooth = 2 `DeviceWatcher` (emparejados clásico + LE, `Aep.IsConnected`) + `Radio.StateChanged`; Plan = `PowerSettingRegisterNotification`
@@ -91,6 +115,10 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   NO llega en esta PC: se probó) + `Refresh` al pasar el mouse por la celda. Los tres arrancan solo con un oyente (`StatusWatcher`).
 - Esta PC: sin adaptador Bluetooth (celda atenuada "Sin Bluetooth"); 3 planes; 3 distribuciones (ESP/ENG). Idioma: HKL = LANGID idioma (baja) | KLID de la distribución (alta).
 - Pendiente de prueba en vivo: Bluetooth con un adaptador real; Win+Space/Alt+Shift (celda de Idioma se corrige al pasar el mouse o cambiar de ventana).
+
+### 2026-12-07 (7): T15b aprobado y commiteado (abbcbff). T15e anotado en PLAN (arrastrar widgets del catálogo a cualquier zona,
+pedido del usuario para el final). En curso: T15c1 (Título, Controles de ventana, Papelera; worker medium). Después: T15c2 Escritorios
+virtuales (heavy), T15d, T15e.
 
 ### 2026-12-07 (6): arreglos del día todos commiteados (menú 385358e). T15b partido en dos workers secuenciales:
 T15b1 Micrófono + Brillo (en curso, worker medium) → T15b2 Bluetooth + Plan de energía + Idioma.

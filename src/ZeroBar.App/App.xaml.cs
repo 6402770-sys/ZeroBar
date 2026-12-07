@@ -41,6 +41,9 @@ public partial class App : Application
     private BluetoothWatcher? _bluetooth;
     private PowerPlanWatcher? _powerPlan;
     private InputLanguageWatcher? _language;
+    private ForegroundWindowWatcher? _foreground;
+    private RecycleBinWatcher? _recycleBin;
+    private VirtualDesktopWatcher? _desktops;
     private NetworkStatusWatcher? _network;
     private WifiService? _wifi;
     private PowerStatusWatcher? _power;
@@ -93,6 +96,9 @@ public partial class App : Application
         _bluetooth = new BluetoothWatcher(post); // Bluetooth, plan de energía e idioma (T15b): por eventos, solo con el widget o su panel escuchando
         _powerPlan = new PowerPlanWatcher(post);
         _language = new InputLanguageWatcher(post);
+        _foreground = new ForegroundWindowWatcher(post); // Título y Controles de ventana (T15c): ganchos WinEvent solo con algún widget cargado
+        _recycleBin = new RecycleBinWatcher(post); // Papelera (T15c): aviso del shell solo con el widget o su panel escuchando
+        _desktops = new VirtualDesktopWatcher(post); // Escritorios virtuales (T15c): registro vigilado y API interna solo con el widget cargado
         _network = new NetworkStatusWatcher(post);
         _power = new PowerStatusWatcher(post);
         _wifi = new WifiService();
@@ -104,7 +110,7 @@ public partial class App : Application
             if (shell.NotificationArea is { } area) _tray?.Attach(area);
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _network, _power, _wifi, _media,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _foreground, _recycleBin, _desktops, _network, _power, _wifi, _media,
             openSettings: () => OpenSettings(SettingsPage.General),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
         // Recorte de memoria 30 s después de la última interacción (SPEC §Presupuesto); también tras el arranque y al cerrar ventanas propias.
@@ -297,6 +303,9 @@ public partial class App : Application
             ("soltar Bluetooth", () => _bluetooth?.Dispose()),
             ("soltar el plan de energía", () => _powerPlan?.Dispose()),
             ("soltar el idioma", () => _language?.Dispose()),
+            ("soltar la ventana activa", () => _foreground?.Dispose()),
+            ("soltar la Papelera", () => _recycleBin?.Dispose()),
+            ("soltar los escritorios virtuales", () => _desktops?.Dispose()),
             ("soltar la red", () => _network?.Dispose()),
             ("soltar el Wi-Fi", () => _wifi?.Dispose()),
             ("soltar la batería", () => _power?.Dispose()),

@@ -33,7 +33,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T14 | Instalador Inno Setup | light | T13 | pendiente |
 | T15a | Widgets: Disco, GPU, Tráfico de red | medium | T11 | hecho |
 | T15b | Widgets: Micrófono, Brillo, Bluetooth, Plan de energía, Idioma | medium | T15a | hecho |
-| T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | pendiente |
+| T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | hecho |
 | T15d | Widgets: Clima, Pomodoro, Notas y pendientes, No molestar | medium | T15a | pendiente |
 | T15e | Configuración → Widgets: arrastrar del catálogo a cualquier zona (además del clic) | medium | T15d | pendiente |
 

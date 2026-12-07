@@ -41,6 +41,18 @@ public sealed class WidgetServices
 
     public required InputLanguageWatcher Language { get; init; }
 
+    /// <summary>Título y Controles de ventana (T15c): la última ventana de aplicación en primer plano; ganchos WinEvent solo mientras algún widget la escucha.</summary>
+    public required ForegroundWindowWatcher Foreground { get; init; }
+
+    /// <summary>Papelera (T15c): consulta fuera del hilo de UI y aviso del shell solo mientras el widget o su panel escuchan.</summary>
+    public required RecycleBinWatcher RecycleBin { get; init; }
+
+    /// <summary>Escritorios virtuales (T15c): estado del registro y acciones por la API interna (solo lectura si no anda), solo mientras el widget escucha.</summary>
+    public required VirtualDesktopWatcher Desktops { get; init; }
+
+    /// <summary>Handle de la ventana de la barra (propietaria de los cuadros del sistema, p. ej. la confirmación de vaciar la Papelera).</summary>
+    public required Func<nint> BarHandle { get; init; }
+
     public required NetworkStatusWatcher Network { get; init; }
 
     public required PowerStatusWatcher Power { get; init; }

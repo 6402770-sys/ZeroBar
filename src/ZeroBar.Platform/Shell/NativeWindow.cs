@@ -37,6 +37,9 @@ public static class NativeWindow
         PInvoke.SetWindowPos(h, HWND.HWND_BOTTOM, 0, 0, 0, 0, NoMoveSizeActivate);
     }
 
+    /// <summary>La dueña de la ventana (<c>GetWindow(GW_OWNER)</c>); 0 si no tiene.</summary>
+    public static nint OwnerOf(nint hwnd) => PInvoke.GetWindow(new HWND(hwnd), GET_WINDOW_CMD.GW_OWNER);
+
     /// <summary>La ventana inmediatamente encima en el orden Z (<c>GetWindow(GW_HWNDPREV)</c>); 0 si es la primera.</summary>
     public static nint WindowAbove(nint hwnd) => PInvoke.GetWindow(new HWND(hwnd), GET_WINDOW_CMD.GW_HWNDPREV);
 

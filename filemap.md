@@ -33,7 +33,7 @@ src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, a
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
 src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes por contenido), compresión de tasks (FitTasks)
-src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums
+src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums y width (T15c)
 src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit, get-start-anchor y su respuesta anchor/none)
 src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
@@ -105,6 +105,11 @@ src/ZeroBar.Platform/Status/DdcMonitors.cs — DdcMonitors (EnumDisplayMonitors 
 src/ZeroBar.Platform/Status/BluetoothWatcher.cs — Bluetooth (T15b2): StatusWatcher con 2 DeviceWatcher (emparejados clásicos y LE, Aep.IsConnected) y Radio.StateChanged por WinRT; SetRadioAsync y ReloadRadioAsync
 src/ZeroBar.Platform/Status/PowerPlanWatcher.cs — plan de energía (T15b2): powrprof por CsWin32 (PowerEnumerate/ReadFriendlyName/GetActiveScheme/SetActiveScheme) y aviso con PowerSettingRegisterNotification (callback)
 src/ZeroBar.Platform/Status/InputLanguageWatcher.cs — idioma de entrada (T15b2): HKL del hilo de la ventana en primer plano; WinEvent EVENT_SYSTEM_FOREGROUND + ventana de solo mensajes con RegisterShellHookWindow (HSHELL_LANGUAGE); Request = WM_INPUTLANGCHANGEREQUEST
+src/ZeroBar.Platform/Status/ForegroundWindowWatcher.cs — última ventana de aplicación en primer plano (T15c): StatusWatcher con SetWinEventHook FOREGROUND (global) y NAMECHANGE/LOCATIONCHANGE/DESTROY de la ventana objetivo (por proceso, filtrados por hwnd y OBJID_WINDOW), todos SKIPOWNPROCESS; Activate y PostSysCommand
+src/ZeroBar.Platform/Status/RecycleBinWatcher.cs — Papelera (T15c): SHQueryRecycleBin en el pool, aviso SHChangeNotifyRegister (CSIDL_BITBUCKET, todos los eventos) en ventana de solo mensajes, coalescido 500 ms con un Timer de un disparo; EmptyWithConfirmation (SHEmptyRecycleBin en un hilo STA)
+src/ZeroBar.Platform/Status/VirtualDesktopWatcher.cs — Escritorios virtuales (T15c): estado del registro (VirtualDesktopIDs, CurrentVirtualDesktop, Desktops\{guid}\Name; SessionInfo de respaldo) con RegNotifyChangeKeyValue + espera del pool solo con oyentes; prueba la API interna y queda en solo lectura si falla (reintento con el próximo cambio si fue pasajero); SwitchTo/Step/Create/Remove/Rename
+src/ZeroBar.Platform/Status/VirtualDesktopManager.cs — API interna IVirtualDesktopManagerInternal (excepción de P/Invoke, ver CLAUDE.md): tabla VirtualDesktopComLayout de IID/posiciones por build, prueba con verificación contra el registro, llamadas por la tabla virtual en un hilo STA propio con plazo de 3 s y reintento tras reiniciarse el Explorador
+src/ZeroBar.Platform/Apps/WindowIcons.cs — ícono pequeño de una ventana ajena (WM_GETICON con tope de espera, ícono de la clase), decodificado al tamaño final y congelado (T15c)
 src/ZeroBar.Platform/Status/KeyboardLayouts.cs — distribuciones instaladas (GetKeyboardLayoutList), idioma nativo por LANGID y nombre de la distribución del registro (Layout Display Name con SHLoadIndirectString)
 src/ZeroBar.Platform/Memory/WorkingSet.cs — recorte del working set (SetProcessWorkingSetSizeEx -1,-1) por CsWin32 (T13c)
 src/ZeroBar.Core/Status/ClockText.cs — reloj puro: demora al próximo minuto (+20 ms), textos regionales y muestras para medir el ancho
@@ -125,6 +130,9 @@ src/ZeroBar.Core/Status/BrightnessStatus.cs — BrightnessSnapshot/BrightnessMon
 src/ZeroBar.Core/Status/BluetoothStatus.cs — PairedDevice/BluetoothSnapshot (igualdad por contenido) y BluetoothText (T15b2): glifo E702, tooltip es/en, orden y unión clásico+LE por nombre
 src/ZeroBar.Core/Status/PowerPlanStatus.cs — PowerPlan/PowerPlanSnapshot y PowerPlanText (T15b2): glifo E945, texto de la celda, tooltip, orden
 src/ZeroBar.Core/Status/LanguageStatus.cs — InputLayout/LanguageSnapshot y LanguageText (T15b2): abreviatura de 3 letras sin diacríticos, etiqueta corta de la distribución, tooltip, agrupación por idioma
+src/ZeroBar.Core/Status/ForegroundWindowStatus.cs — ForegroundWindowSnapshot, ForegroundRules (decisión pura Track/Keep/Clear por clase, estilos y proceso), WindowTitleText y WindowControlsText (T15c)
+src/ZeroBar.Core/Status/RecycleBinStatus.cs — RecycleBinSnapshot y RecycleBinText (T15c): glifo E74D, tooltip, textos del panel, espera de 500 ms
+src/ZeroBar.Core/Status/VirtualDesktopStatus.cs — VirtualDesktopSnapshot/Entry/RegistryState, VirtualDesktopRules (blob de ids, actual, coincidencia API-registro, solo lectura, rueda, vecino al eliminar) y VirtualDesktopText (T15c)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
 src/ZeroBar.App/AppIcon.cs — ícono de la app (Assets/zerostart.ico) al tamaño pedido; lo usa la ventana de Configuración
@@ -157,6 +165,10 @@ src/ZeroBar.App/Widgets/BrightnessView.cs — Brillo en la barra (T15b): glifo E
 src/ZeroBar.App/Widgets/BluetoothView.cs — Bluetooth en la barra (T15b2): glifo E702 atenuado sin radio, tooltip con conectados, clic = BluetoothPanel
 src/ZeroBar.App/Widgets/PowerPlanView.cs — Plan de energía en la barra (T15b2): glifo + nombre del plan (12 px, elipsis a 120 px), clic = PowerPlanPanel
 src/ZeroBar.App/Widgets/LanguageView.cs — Idioma en la barra (T15b2): 3 letras y, con barra >= 44 y varias distribuciones, etiqueta gris de la distribución; clic = LanguagePanel
+src/ZeroBar.App/Widgets/WindowTitleView.cs — Título de ventana en la barra (T15c): ícono 16 px + título 12 px, ancho fijo por la opción width, clic = activar la ventana
+src/ZeroBar.App/Widgets/WindowControlsView.cs — Controles de ventana (T15c): minimizar/maximizar-restaurar/cerrar con WM_SYSCOMMAND, cerrar rojo #C42B1C al pasar el mouse, atenuados sin ventana o sin la caja de estilo
+src/ZeroBar.App/Widgets/RecycleBinView.cs — Papelera en la barra (T15c): glifo E74D atenuado si está vacía, tooltip con cantidad y tamaño
+src/ZeroBar.App/Widgets/VirtualDesktopsView.cs — Escritorios virtuales en la barra (T15c): píldoras 24×24 (actual con acento), "+" para crear, clic = cambiar, rueda = anterior/siguiente, menú Cambiar nombre/Eliminar; en solo lectura el clic abre la Vista de tareas
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
@@ -173,6 +185,8 @@ src/ZeroBar.App/Widgets/Flyouts/BrightnessPanel.cs — panel de Brillo (T15b): u
 src/ZeroBar.App/Widgets/Flyouts/BluetoothPanel.cs — panel de Bluetooth (T15b2): interruptor del radio, dispositivos emparejados (Conectado en gris, informativos), pie a ms-settings:bluetooth
 src/ZeroBar.App/Widgets/Flyouts/PowerPlanPanel.cs — panel de Plan de energía (T15b2): esquemas con marca en el activo, clic = activar sin cerrar, pie a ms-settings:powersleep
 src/ZeroBar.App/Widgets/Flyouts/LanguagePanel.cs — panel de Idioma (T15b2): distribuciones agrupadas por idioma con marca, clic = WM_INPUTLANGCHANGEREQUEST a la ventana de antes del panel, pie a ms-settings:regionlanguage
+src/ZeroBar.App/Widgets/Flyouts/RecycleBinPanel.cs — panel de la Papelera (T15c): cantidad y tamaño, Abrir (shell:RecycleBinFolder) y Vaciar (confirmación propia de Windows, la barra de propietaria), pie de almacenamiento
+src/ZeroBar.App/Widgets/Flyouts/DesktopRenamePanel.cs — panel chico para renombrar un escritorio virtual (T15c): caja de texto con foco, Guardar/Cancelar, Enter guarda
 src/ZeroBar.App/Widgets/Flyouts/WifiPanel.cs — panel de Wi-Fi (F3): interruptor del radio, tarjeta de la conexión actual, redes cercanas (fila que se expande con contraseña; Esc y foco resueltos adentro), estados sin permiso/sin adaptador/radio apagado, pie a Configuración
 src/ZeroBar.App/Widgets/Flyouts/MediaPanel.cs — panel de multimedia (T10a): portada 274×154, título, progreso con FlatSlider (Seek al soltar; tick de 1 s solo abierto y reproduciendo), controles, pie con la app y lista de fuentes desplegable, Espacio = play/pausa
 src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3): píldora 40×20, acento al encender, Clicked sin cambiar IsOn
@@ -229,6 +243,8 @@ tests/ZeroBar.Core.Tests/StatsTests.cs — pruebas de T10b: CpuUsage.FromTimes (
 tests/ZeroBar.Core.Tests/SystemWidgetsTests.cs — pruebas de T15a: ByteFormat, DiskText y la opción drive, GpuUsage/GpuText, TrafficMath/TrafficMeter/TrafficText
 tests/ZeroBar.Core.Tests/MicBrightnessTests.cs — pruebas de T15b: MicText (glifos, tooltips, rueda, medidor), BrightnessMath, BrightnessWriteGate (coalescencia), BrightnessText (nombres, orden, tooltip), BrightnessSnapshot y el registro de los dos tipos
 tests/ZeroBar.Core.Tests/BluetoothPowerLanguageTests.cs — pruebas de T15b2: BluetoothText, PowerPlanText, LanguageText (abreviaturas con diacríticos, etiquetas, tooltip, agrupación), igualdad de instantáneas y registro de los 3 tipos
+tests/ZeroBar.Core.Tests/WindowAndRecycleBinTests.cs — pruebas de T15c: ForegroundRules, WindowTitleText, WindowControlsText, RecycleBinText, opción width y registro de los tipos
+tests/ZeroBar.Core.Tests/VirtualDesktopTests.cs — pruebas de T15c (escritorios): blob de ids, actual, nombres por defecto, rueda, vecino al eliminar, coincidencia API-registro, solo lectura y registro del tipo
 tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices
 tests/ZeroBar.Core.Tests/WidgetOptionsTests.cs — pruebas de T11c: lectura de ajustes por widget con default, nombres y glifos del catálogo (las de MoveToSlot, SetWidgetSetting, IsPresent y SameWidgets están en ZoneLayoutTests)
 tests/ZeroBar.Core.Tests/Startup/StartupEntryTests.cs — pruebas de StartupEntry (comando, escribir/borrar/nada, mayúsculas, argumento de más)

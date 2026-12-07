@@ -28,6 +28,10 @@ public static class WidgetFactory
         WidgetTypes.Bluetooth => new BluetoothView(instance, context),
         WidgetTypes.PowerPlan => new PowerPlanView(instance, context),
         WidgetTypes.Language => new LanguageView(instance, context),
+        WidgetTypes.WinTitle => new WindowTitleView(instance, context),
+        WidgetTypes.WinControls => new WindowControlsView(instance, context),
+        WidgetTypes.RecycleBin => new RecycleBinView(instance, context),
+        WidgetTypes.Desktops => new VirtualDesktopsView(instance, context),
         _ => null,
     };
 }

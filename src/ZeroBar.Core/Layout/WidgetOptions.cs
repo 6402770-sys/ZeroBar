@@ -15,7 +15,7 @@ public enum StatsShowMode { Both, Cpu, Ram }
 /// </summary>
 public static class WidgetOptions
 {
-    public const string VisualizerKey = "visualizer", DateKey = "date", ShowKey = "show", DriveKey = "drive", SystemDriveValue = "system";
+    public const string VisualizerKey = "visualizer", DateKey = "date", ShowKey = "show", DriveKey = "drive", SystemDriveValue = "system", WidthKey = "width";
 
     // ---- Multimedia: visualizer ----
 
@@ -48,6 +48,16 @@ public static class WidgetOptions
 
     /// <summary>Valor guardado: la letra ("D:") o <c>system</c> para la unidad del sistema.</summary>
     public static string DriveValue(string? drive) => DiskText.NormalizeDrive(drive) ?? SystemDriveValue;
+
+    // ---- Título de ventana: ancho de la celda ----
+
+    /// <summary>Título de ventana: ancho fijo de la celda en px (160/240/320). Valor ausente, inválido o fuera de las opciones da 240.</summary>
+    public static int TitleWidth(WidgetInstance instance) =>
+        int.TryParse(Read(instance, WidthKey), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int w) && WindowTitleText.Widths.Contains(w)
+            ? w
+            : WindowTitleText.DefaultWidth;
+
+    public static string TitleWidthValue(int width) => (WindowTitleText.Widths.Contains(width) ? width : WindowTitleText.DefaultWidth).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     // ---- CPU y RAM: qué mostrar ----
 
