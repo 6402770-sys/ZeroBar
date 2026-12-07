@@ -6,9 +6,11 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using ZeroBar.App.Shell;
 using ZeroBar.App.Widgets;
+using ZeroBar.App.Widgets.Flyouts;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
+using ZeroBar.Core.Settings;
 using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App.Bar;
@@ -82,12 +84,37 @@ internal sealed class QuickLinksMenu(WidgetServices services, Action openSearch)
         new("Escritorio", "Desktop", Target: "explorer.exe", Args: ShowDesktop),
     ];
 
+    /// <summary>Hueco visible entre la isla del botón y el menú (el mismo que el de los paneles: <see cref="FlyoutHost.Gap"/>).</summary>
+    private const double Gap = FlyoutHost.Gap;
+
     private bool _held;
+
+    /// <summary>
+    /// Cuánto sobresale la isla del botón (<see cref="SurfaceView"/>, con relleno) más allá de la celda, del lado del menú. Medido con un
+    /// probe (2026-12-07): con <c>Placement</c> Top/Bottom el menú de Wpf.Ui se ubica por su borde visible (el margen de sombra de la
+    /// plantilla no corre nada), así que el offset es solo hueco + esto. No se mide el menú abierto: su borde se anima al abrir.
+    /// </summary>
+    private static double IslandOverhang(FrameworkElement target, bool above)
+    {
+        FrameworkElement? island = null;
+        for (DependencyObject? d = target; d is not null; d = System.Windows.Media.VisualTreeHelper.GetParent(d))
+            if (d is SurfaceView s) { island = s; break; }
+        if (island is null || PresentationSource.FromVisual(target) is null) return 0;
+        Rect cell = PopupChrome.ScreenRect(target), surface = PopupChrome.ScreenRect(island);
+        return Math.Max(0, above ? cell.Top - surface.Top : surface.Bottom - cell.Bottom);
+    }
 
     public void Show(FrameworkElement target)
     {
         // FontFamily/FontSize explícitos: no heredar nada de la barra.
-        var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14, PlacementTarget = target, Placement = PlacementMode.MousePoint };
+        var menu = new ContextMenu { FontFamily = Cells.TextFont, FontSize = 14, PlacementTarget = target };
+        // Anclado al botón (como el Win+X): arriba con la barra abajo, abajo con la barra arriba; borde izquierdo con borde izquierdo,
+        // a Gap px de la isla (no de la celda).
+        bool above = services.Edge() == BarEdge.Bottom;
+        double away = Gap + IslandOverhang(target, above);
+        menu.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
+        menu.HorizontalOffset = 0;
+        menu.VerticalOffset = above ? -away : away;
         menu.Opened += (_, _) => SetHeld(true);
         menu.Closed += (_, _) => SetHeld(false);
         foreach (Command c in Entries) menu.Items.Add(Item(c));
@@ -109,7 +136,10 @@ internal sealed class QuickLinksMenu(WidgetServices services, Action openSearch)
         if (c.IsSeparator) return new Separator();
         var item = new MenuItem { Header = L.T(c.Es!, c.En!) };
         if (c.How == Kind.Submenu)
+        {
             foreach (Command child in c.Children ?? []) item.Items.Add(Item(child));
+            SubmenuPlacement.Attach(item);
+        }
         else
             item.Click += (_, _) => Run(c);
         return item;
