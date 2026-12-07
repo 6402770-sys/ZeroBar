@@ -142,6 +142,9 @@ MEMORYSTATUSEX
 SetProcessWorkingSetSizeEx
 GetCurrentProcess
 SetSuspendState
+LockWorkStation
+GetPwrCapabilities
+SYSTEM_POWER_CAPABILITIES
 SHCreateMemStream
 IPersistStream
 IShellLinkW

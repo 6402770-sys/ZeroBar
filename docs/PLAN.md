@@ -36,6 +36,15 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | hecho |
 | T15d | Widgets: Clima, Pomodoro, Notas y pendientes, No molestar | medium | T15a | hecha |
 | T15e | Configuración → Widgets: arrastrar del catálogo a cualquier zona (además del clic) | medium | T15d | hecha |
+| T16 | Widgets existentes a la par de YASB (más datos y gráficos) | — | T15 | para después |
+| T17a | Widgets: Menú de apagado, Selector de ventanas | medium | T15 | hecha (sin prueba en vivo) |
+| T17b | Widget Aplicaciones (lanzadores + editor en Configuración) | medium | T17a | en curso |
+| T17c | Widget Centro de control (maqueta aprobada primero) | careful | T17a | pendiente |
+| T17d | Widget Notificaciones (factibilidad primero) | heavy → medium | T17a | pendiente |
+| T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | pendiente |
+| T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → medium | T17a | pendiente |
+| T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | pendiente |
+| T17h | Grouper (zonas anidadas: diseño + modelo + Configuración) | heavy | T17a–g | pendiente |
 
 ### T1 Scaffold (light)
 `ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y
@@ -126,6 +135,18 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   `%LOCALAPPDATA%\ZeroBar`), No molestar (estado y alternar; factibilidad primero).
 - **T15e** (pedido del usuario 2026-12-07, para después de T15d) En Configuración → Widgets, además del clic para agregar, arrastrar
   un widget del catálogo y soltarlo en cualquier zona de la barra (izquierda/centro/derecha), en la posición donde se suelta.
+- **T16** (pedido del usuario 2026-12-07: "por ahora dejémoslo como está, después vamos a hacer que hagan más como YASB"). Comparación
+  con la lista de widgets de YASB; lo que a los existentes les falta: Batería (voltaje, salud, ciclos), CPU/RAM (frecuencia, swap,
+  histograma), Tráfico (totales del día e históricos), GPU (gráfico en el panel), Red (IP, ocultar con cable), Reloj (zonas horarias,
+  alarmas), Bluetooth (alias de dispositivos), Título de ventana (reglas de reescritura), Pendientes (categorías); gráficos de CPU, RAM,
+  GPU y red pasando por el skill dataviz. No empezar hasta que el usuario lo pida.
+- **T17** (pedido del usuario 2026-12-07: "los de uso general" de la lista de YASB que faltan). Mismas reglas comunes que T15.
+  Decisiones del usuario: VS Code sí, agregando `Microsoft.Data.Sqlite` (la lista de recientes está en `state.vscdb`); Grouper al final
+  como tarea propia; Centro de control con maqueta aprobada antes de implementar. Fuera de T17 (dependen de otra app o servicio):
+  GlazeWM, Komorebi, WHKD, Cava, Libre Hardware Monitor, OBS, uso de Claude/Codex, Copilot, GitHub, glucosa. Cubiertos por ZeroStart
+  o por widgets existentes: Launchpad, Quick Launch, Home, Weather (WeatherAPI), Media Lite, Audio Visualizer, Taskbar, Systray.
+  Polling nuevo (Custom, Monitor de servidores, Actualizaciones, Fondos) solo con la vista cargada y la barra visible, con mínimos
+  en SPEC §Presupuesto al hacerlos.
 - **Partición real** (2026-12-07): T15b en dos workers (b1 Micrófono+Brillo, b2 Bluetooth+Plan+Idioma); T15c = c1 Título, Controles
   y Papelera (medium) + c2 Escritorios virtuales (heavy: API interna no documentada, degradar sin romper).
 

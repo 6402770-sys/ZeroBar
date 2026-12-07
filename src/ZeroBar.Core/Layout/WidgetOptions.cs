@@ -96,6 +96,11 @@ public static class WidgetOptions
 
     public static string SoundValue(bool on) => on ? "on" : "off";
 
+    // ---- Menú de apagado: confirmación ----
+
+    /// <summary>Menú de apagado: ¿pide confirmación (segundo clic) para cerrar sesión, reiniciar y apagar? Default sí.</summary>
+    public static bool PowerConfirm(WidgetInstance instance) => Read(instance, PowerMenuText.ConfirmKey) is not "off";
+
     // ---- Clima: ciudad y unidades ----
 
     public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";

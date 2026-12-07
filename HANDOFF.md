@@ -83,7 +83,19 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07 (22) — LEER ESTO: T15e aprobado por el usuario y commiteado. T15 (todos los widgets) completo. Próximo: ver PLAN.
+### 2026-12-07 (23) — LEER ESTO: T17 en curso (widgets de uso general de YASB; plan y decisiones en PLAN §T17).
+**Instrucción del usuario:** implementar TODO T17 seguido, sin parar a probar cada lote; él prueba en vivo al final. Por eso: cada lote
+revisado (build Release 0 warnings + tests) se commitea con "(sin prueba en vivo)" en el mensaje, para poder retomar si corta el límite;
+publish solo al final. Si la sesión se cortó: `git status` + `git log`, ver qué lote quedó a medias (tabla de PLAN) y seguir.
+Centro de control (T17c): maqueta APROBADA por el usuario. Panel 300 px: título "Centro de control" + batería (gris 12, derecha);
+grilla 2×2 de botones (Wi-Fi con nombre de red, Bluetooth con "N conectados", No molestar, Micrófono; activo = relleno de acento con texto
+on-accent, inactivo = relleno gris con estado gris); sliders de volumen y brillo (FlatSlider, glifo izq., valor der.); separador; fila de
+multimedia (carátula 36, título/artista·app, anterior/pausa/siguiente; oculta sin sesión); separador; "Plan: Equilibrado" con chevron
+(abre la lista de planes en el mismo panel); separador; "Configuración" gris con chevron (ms-settings:). Sin Luz nocturna ni Ahorro de
+batería (no hay API documentada). Reusar los servicios existentes (WifiService, BluetoothWatcher, DoNotDisturbWatcher, mic, audio,
+BrightnessService, MediaWatcher, PowerPlanWatcher, PowerStatusWatcher).
+
+### 2026-12-07 (22): T15e aprobado por el usuario y commiteado. T15 (todos los widgets) completo. Próximo: ver PLAN.
 
 ### 2026-12-07 (21): T15e (historia, ver (22)).
 `WidgetsPage.xaml.cs`: los botones del catálogo son origen de arrastre (umbral del sistema, se suelta la captura del botón para que no

@@ -422,6 +422,12 @@ public partial class WidgetsPage : Page
                     (WidgetOptions.SoundValue(false), L.T("No", "Off"))));
                 break;
             }
+            case WidgetTypes.PowerMenu:
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Pedir confirmación", "Ask for confirmation"), id, PowerMenuText.ConfirmKey, PowerMenuText.ConfirmValue(WidgetOptions.PowerConfirm(widget)),
+                    (PowerMenuText.ConfirmValue(true), L.T("Sí", "On")),
+                    (PowerMenuText.ConfirmValue(false), L.T("No", "Off"))));
+                break;
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
                 break;

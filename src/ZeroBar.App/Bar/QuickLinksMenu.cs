@@ -11,6 +11,7 @@ using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Ipc;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
+using ZeroBar.Core.Status;
 using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App.Bar;
@@ -32,17 +33,15 @@ internal sealed class QuickLinksMenu(WidgetServices services, Action openSearch)
         TerminalAdmin,
         /// <summary>Buscar: ZeroStart si está corriendo o instalado (<c>openSearch</c>); si no, abre <c>Target</c>.</summary>
         Search,
-        /// <summary>Un exe del sistema sin ventana (shutdown.exe).</summary>
-        Hidden,
-        /// <summary>Suspender (<see cref="PowerActions.Suspend"/>).</summary>
-        Suspend,
+        /// <summary>Una acción de energía (<see cref="PowerActions.Run"/>), la misma del widget "Menú de apagado".</summary>
+        Power,
         /// <summary>Submenú con los <c>Children</c>.</summary>
         Submenu,
     }
 
     /// <summary>Un ítem del menú: texto es/en y destino. <c>Es == null</c> es un separador.</summary>
     internal sealed record Command(string? Es, string? En, Kind How = Kind.Shell, string Target = "", string Args = "",
-        IReadOnlyList<Command>? Children = null)
+        IReadOnlyList<Command>? Children = null, PowerAction? Power = null)
     {
         public static readonly Command Separator = new(null, null);
         public bool IsSeparator => Es is null;
@@ -54,10 +53,10 @@ internal sealed class QuickLinksMenu(WidgetServices services, Action openSearch)
     /// <summary>Contenido del submenú "Apagar o cerrar sesión". Sin confirmación, como Windows.</summary>
     internal static readonly IReadOnlyList<Command> ShutdownEntries =
     [
-        new("Cerrar sesión", "Sign out", Kind.Hidden, "shutdown.exe", "/l"),
-        new("Suspender", "Sleep", Kind.Suspend),
-        new("Apagar", "Shut down", Kind.Hidden, "shutdown.exe", "/s /t 0"),
-        new("Reiniciar", "Restart", Kind.Hidden, "shutdown.exe", "/r /t 0"),
+        new("Cerrar sesión", "Sign out", Kind.Power, Power: PowerAction.SignOut),
+        new("Suspender", "Sleep", Kind.Power, Power: PowerAction.Sleep),
+        new("Apagar", "Shut down", Kind.Power, Power: PowerAction.Shutdown),
+        new("Reiniciar", "Restart", Kind.Power, Power: PowerAction.Restart),
     ];
 
     /// <summary>Los ítems del menú, en orden; las líneas de Windows son <see cref="Command.Separator"/>.</summary>
@@ -158,9 +157,8 @@ internal sealed class QuickLinksMenu(WidgetServices services, Action openSearch)
                     if (ZeroStartAvailable()) openSearch();
                     else Start(new ProcessStartInfo(c.Target) { UseShellExecute = true });
                     break;
-                case Kind.Hidden: Start(new ProcessStartInfo(c.Target, c.Args) { UseShellExecute = false, CreateNoWindow = true }); break;
-                case Kind.Suspend:
-                    if (!PowerActions.Suspend()) Log.Warn("zero: Windows rechazó suspender");
+                case Kind.Power:
+                    if (c.Power is { } power && !PowerActions.Run(power)) Log.Warn($"zero: Windows rechazó {power}");
                     break;
             }
         }

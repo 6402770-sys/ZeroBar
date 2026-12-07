@@ -36,6 +36,8 @@ public static class WidgetFactory
         WidgetTypes.Pomodoro => new PomodoroView(instance, context),
         WidgetTypes.Notes => new NotesView(instance, context),
         WidgetTypes.DoNotDisturb => new DoNotDisturbView(instance, context),
+        WidgetTypes.PowerMenu => new PowerMenuView(instance, context),
+        WidgetTypes.Switcher => new WindowSwitcherView(instance, context),
         _ => null,
     };
 }

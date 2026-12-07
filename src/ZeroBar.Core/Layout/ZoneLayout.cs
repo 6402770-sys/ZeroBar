@@ -7,10 +7,10 @@ namespace ZeroBar.Core.Layout;
 public static class WidgetTypes
 {
     public const string Start = "start", Tasks = "tasks", Tray = "tray", Clock = "clock", Volume = "volume",
-        Network = "network", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", PowerPlan = "powerplan", Language = "language", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", Spacer = "spacer", Separator = "separator";
+        Network = "network", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", PowerPlan = "powerplan", Language = "language", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", PowerMenu = "power", Switcher = "switcher", Spacer = "spacer", Separator = "separator";
 
     public static IReadOnlyList<string> All { get; } =
-        [Start, Tasks, Tray, Clock, Volume, Network, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, PowerPlan, Language, WinTitle, WinControls, RecycleBin, Desktops, Weather, Pomodoro, Notes, DoNotDisturb, Spacer, Separator];
+        [Start, Tasks, Tray, Clock, Volume, Network, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, PowerPlan, Language, WinTitle, WinControls, RecycleBin, Desktops, Weather, Pomodoro, Notes, DoNotDisturb, PowerMenu, Switcher, Spacer, Separator];
 
     public static bool IsKnown(string? type) => type is not null && All.Contains(type);
 

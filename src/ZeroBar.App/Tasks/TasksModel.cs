@@ -294,6 +294,12 @@ public sealed class TasksModel : IDisposable
         }
     }
 
+    /// <summary>Trae al frente la ventana por su handle (el mismo <c>Activate</c> del clic en un botón de tareas). Lo usa el selector de ventanas.</summary>
+    public void ActivateWindow(long handle) => _source?.Activate(handle);
+
+    /// <summary>Pide cerrar la ventana por su handle (el mismo <c>Close</c> de "Cerrar ventana" del menú de un botón). Lo usa el selector de ventanas.</summary>
+    public void CloseWindow(long handle) => _source?.Close(handle);
+
     public void Execute(TaskButton button, TaskMenuItem item)
     {
         ArgumentNullException.ThrowIfNull(button);
