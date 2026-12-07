@@ -23,7 +23,7 @@ public class ZoneLayoutTests
     {
         var z = new ZoneSettings
         {
-            Left = [new() { Id = "a", Type = "clock" }, new() { Id = "b", Type = "CLOCK" }, new() { Id = "c", Type = "weather" }],
+            Left = [new() { Id = "a", Type = "clock" }, new() { Id = "b", Type = "CLOCK" }, new() { Id = "c", Type = "hologram" }],
             Center = [new() { Id = "a", Type = "tasks" }, new() { Id = "", Type = "separator" }, new() { Id = "s", Type = "separator" }],
             Right = null!,
         };

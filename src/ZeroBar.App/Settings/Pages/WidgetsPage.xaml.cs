@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -393,6 +394,9 @@ public partial class WidgetsPage : Page
                     L.T("Ancho máximo", "Maximum width"), id, WidgetOptions.WidthKey, WidgetOptions.TitleWidthValue(WidgetOptions.TitleWidth(widget)),
                     [.. WindowTitleText.Widths.Select(w => (WidgetOptions.TitleWidthValue(w), $"{w} px"))]));
                 break;
+            case WidgetTypes.Weather:
+                BuildWeatherSettings(widget, id);
+                break;
             default:
             {
                 var none = new TextBlock { Text = L.T("Este widget no tiene ajustes.", "This widget has no settings."), Style = (Style)FindResource("Secondary") };
@@ -400,6 +404,114 @@ public partial class WidgetsPage : Page
                 break;
             }
         }
+    }
+
+    // ---- Clima: ciudad (buscador de Open-Meteo) y unidades ----
+
+    private void BuildWeatherSettings(WidgetInstance widget, string id)
+    {
+        WeatherLocation? city = WidgetOptions.WeatherCity(widget);
+        string none = L.T("Sin ciudad elegida", "No city chosen");
+        var card = new SettingCard { Title = L.T("Ciudad", "City"), Description = city?.Name ?? none };
+        var box = new Wpf.Ui.Controls.TextBox { MinWidth = 200, PlaceholderText = L.T("Buscar ciudad", "Search city"), MaxLength = 80 };
+        System.Windows.Automation.AutomationProperties.SetName(box, L.T("Ciudad", "City"));
+        var search = new Wpf.Ui.Controls.Button { Content = L.T("Buscar", "Search"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, Margin = new Thickness(8, 0, 0, 0) };
+        var clear = new Wpf.Ui.Controls.Button { Content = L.T("Quitar", "Remove"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, Margin = new Thickness(8, 0, 0, 0), IsEnabled = city is not null };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(box);
+        row.Children.Add(search);
+        row.Children.Add(clear);
+        card.Content = row;
+        SettingsHost.Children.Add(card);
+
+        var results = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        SettingsHost.Children.Add(results);
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Unidades", "Units"), id, WidgetOptions.UnitsKey, WidgetOptions.WeatherUnitsValue(WidgetOptions.WeatherUnitsOf(widget)),
+            (WidgetOptions.WeatherUnitsValue(WeatherUnits.Metric), "°C, km/h"),
+            (WidgetOptions.WeatherUnitsValue(WeatherUnits.Imperial), "°F, mph")));
+        SettingsHost.Children.Add(new TextBlock
+        {
+            Text = L.T("Datos del clima: Open-Meteo.com", "Weather data: Open-Meteo.com"),
+            Style = (Style)FindResource("Secondary"),
+            Margin = new Thickness(0, 4, 0, 0),
+        });
+
+        void SetCity(WeatherLocation? location)
+        {
+            Ctx.Update(s => s with
+            {
+                Zones = WidgetOptions.WeatherCityValues(location).Aggregate(s.Zones, (zones, kv) => ZoneLayout.SetWidgetSetting(zones, id, kv.Key, kv.Value)),
+            });
+            card.Description = location?.Name ?? none;
+            clear.IsEnabled = location is not null;
+        }
+
+        void Note(string text)
+        {
+            results.Children.Clear();
+            results.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("Secondary"), Margin = new Thickness(0, 2, 0, 0) });
+        }
+
+        bool searching = false;
+        async void RunSearch()
+        {
+            string query = box.Text.Trim();
+            if (searching || query.Length == 0) return;
+            searching = true;
+            search.IsEnabled = false;
+            Note(L.T("Buscando…", "Searching…"));
+            try
+            {
+                IReadOnlyList<GeocodingResult> found = await Task.Run(() => WeatherHttp.SearchAsync(query, L.Current));
+                if (!IsLoaded) return;
+                if (found.Count == 0)
+                {
+                    Note(L.T("No se encontró esa ciudad.", "City not found."));
+                    return;
+                }
+                results.Children.Clear();
+                foreach (GeocodingResult result in found)
+                {
+                    var pick = new Wpf.Ui.Controls.Button
+                    {
+                        Content = result.Label,
+                        Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = HorizontalAlignment.Left,
+                        Margin = new Thickness(0, 0, 0, 4),
+                    };
+                    pick.Click += (_, _) =>
+                    {
+                        SetCity(result.Location);
+                        Note(L.T($"Ciudad elegida: {result.Label}", $"City chosen: {result.Label}"));
+                    };
+                    results.Children.Add(pick);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+            {
+                if (IsLoaded) Note(L.T("No se pudo buscar: sin conexión con Open-Meteo.", "Search failed: cannot reach Open-Meteo."));
+            }
+            finally
+            {
+                searching = false;
+                search.IsEnabled = true;
+            }
+        }
+
+        search.Click += (_, _) => RunSearch();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            RunSearch();
+        };
+        clear.Click += (_, _) =>
+        {
+            SetCity(null);
+            results.Children.Clear();
+        };
     }
 
     private SettingCard ChoiceCard(string title, string id, string key, string current, params (string Value, string Text)[] choices)

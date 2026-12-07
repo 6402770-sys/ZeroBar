@@ -13,7 +13,7 @@ docs/SPIKE-render.md — resultado del spike T2b (técnica de render de las supe
 ZeroBar.sln — solución (Core, Platform, App, Core.Tests)
 Directory.Build.props — propiedades comunes (Nullable, warnings como errores en Release, Version)
 src/ZeroBar.Core/ — lógica pura sin WPF/Win32/ManagedShell (net10.0)
-src/ZeroBar.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroBar y del tema compartido %LOCALAPPDATA%\Zero\theme.json
+src/ZeroBar.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroBar y del tema compartido %LOCALAPPDATA%\Zero\theme.json; weather.json (último pronóstico del Clima)
 src/ZeroBar.Core/Localization/L.cs — textos bilingües L.T(es, en)
 src/ZeroBar.Core/IO/AtomicFile.cs — escritura atómica (temp + move) y lectura sin BOM
 src/ZeroBar.Core/Settings/BarSettings.cs — settings de ZeroBar con defaults y Normalized() (General, Appearance, Zones, WidgetInstance, Pinned, TraySettings)
@@ -107,6 +107,7 @@ src/ZeroBar.Platform/Status/PowerPlanWatcher.cs — plan de energía (T15b2): po
 src/ZeroBar.Platform/Status/InputLanguageWatcher.cs — idioma de entrada (T15b2): HKL del hilo de la ventana en primer plano; WinEvent EVENT_SYSTEM_FOREGROUND + ventana de solo mensajes con RegisterShellHookWindow (HSHELL_LANGUAGE); Request = WM_INPUTLANGCHANGEREQUEST
 src/ZeroBar.Platform/Status/ForegroundWindowWatcher.cs — última ventana de aplicación en primer plano (T15c): StatusWatcher con SetWinEventHook FOREGROUND (global) y NAMECHANGE/LOCATIONCHANGE/DESTROY de la ventana objetivo (por proceso, filtrados por hwnd y OBJID_WINDOW), todos SKIPOWNPROCESS; Activate y PostSysCommand
 src/ZeroBar.Platform/Status/RecycleBinWatcher.cs — Papelera (T15c): SHQueryRecycleBin en el pool, aviso SHChangeNotifyRegister (CSIDL_BITBUCKET, todos los eventos) en ventana de solo mensajes, coalescido 500 ms con un Timer de un disparo; EmptyWithConfirmation (SHEmptyRecycleBin en un hilo STA)
+src/ZeroBar.Platform/Status/WeatherService.cs — Clima (T15d1): WeatherHttp (un HttpClient, 10 s, User-Agent "ZeroBar", búsqueda de ciudades y pronóstico) y WeatherService (estado en el hilo de UI, Timer de un disparo solo con dueños activos, retroceso, caché atómico en weather.json)
 src/ZeroBar.Platform/Status/VirtualDesktopWatcher.cs — Escritorios virtuales (T15c): estado del registro (VirtualDesktopIDs, CurrentVirtualDesktop, Desktops\{guid}\Name; SessionInfo de respaldo) con RegNotifyChangeKeyValue + espera del pool solo con oyentes; prueba la API interna y queda en solo lectura si falla (reintento con el próximo cambio si fue pasajero); SwitchTo/Step/Create/Remove/Rename
 src/ZeroBar.Platform/Status/VirtualDesktopManager.cs — API interna IVirtualDesktopManagerInternal (excepción de P/Invoke, ver CLAUDE.md): tabla VirtualDesktopComLayout de IID/posiciones por build, prueba con verificación contra el registro, llamadas por la tabla virtual en un hilo STA propio con plazo de 3 s y reintento tras reiniciarse el Explorador
 src/ZeroBar.Platform/Apps/WindowIcons.cs — ícono pequeño de una ventana ajena (WM_GETICON con tope de espera, ícono de la clase), decodificado al tamaño final y congelado (T15c)
@@ -132,6 +133,7 @@ src/ZeroBar.Core/Status/PowerPlanStatus.cs — PowerPlan/PowerPlanSnapshot y Pow
 src/ZeroBar.Core/Status/LanguageStatus.cs — InputLayout/LanguageSnapshot y LanguageText (T15b2): abreviatura de 3 letras sin diacríticos, etiqueta corta de la distribución, tooltip, agrupación por idioma
 src/ZeroBar.Core/Status/ForegroundWindowStatus.cs — ForegroundWindowSnapshot, ForegroundRules (decisión pura Track/Keep/Clear por clase, estilos y proceso), WindowTitleText y WindowControlsText (T15c)
 src/ZeroBar.Core/Status/RecycleBinStatus.cs — RecycleBinSnapshot y RecycleBinText (T15c): glifo E74D, tooltip, textos del panel, espera de 500 ms
+src/ZeroBar.Core/Status/WeatherStatus.cs — Clima (T15d1): modelos, WeatherApi (URLs y parseo de Open-Meteo con JsonDocument), WeatherCache (respuesta cruda + ciudad/unidades/hora), WeatherRefreshPolicy (30 min, retroceso 1-30 min, vejez), WeatherSearch (mínimo 3 letras, espera 400 ms), WeatherCodes (WMO a descripción bilingüe y glifo) y WeatherText
 src/ZeroBar.Core/Status/VirtualDesktopStatus.cs — VirtualDesktopSnapshot/Entry/RegistryState, VirtualDesktopRules (blob de ids, actual, coincidencia API-registro, solo lectura, rueda, vecino al eliminar) y VirtualDesktopText (T15c)
 src/ZeroBar.App/ — app WPF (WinExe)
 src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
@@ -169,6 +171,7 @@ src/ZeroBar.App/Widgets/WindowTitleView.cs — Título de ventana en la barra (T
 src/ZeroBar.App/Widgets/WindowControlsView.cs — Controles de ventana (T15c): minimizar/maximizar-restaurar/cerrar con WM_SYSCOMMAND, cerrar rojo #C42B1C al pasar el mouse, atenuados sin ventana o sin la caja de estilo
 src/ZeroBar.App/Widgets/RecycleBinView.cs — Papelera en la barra (T15c): glifo E74D atenuado si está vacía, tooltip con cantidad y tamaño
 src/ZeroBar.App/Widgets/VirtualDesktopsView.cs — Escritorios virtuales en la barra (T15c): píldoras 24×24 (actual con acento), "+" para crear, clic = cambiar, rueda = anterior/siguiente, menú Cambiar nombre/Eliminar; en solo lectura el clic abre la Vista de tareas
+src/ZeroBar.App/Widgets/WeatherView.cs — Clima en la barra (T15d1): glifo de Segoe UI Symbol + temperatura (ancho variable), tooltip con ciudad/sensación/antigüedad, el clic abre WeatherPanel (también sin ciudad); al elegir ciudad guarda por SetWidgetSettings y reabre el panel en la vista nueva; activa el servicio solo con la vista cargada y la barra visible
 src/ZeroBar.App/Widgets/ClockView.cs — reloj (T9; ajuste date: auto/siempre/nunca): hora y fecha corta regionales, DispatcherTimer de un disparo al próximo minuto, resincroniza con SystemEvents (hora, suspensión, formato regional), ancho estable
 src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con hover y apretado, cajas grises, textos, glifos)
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
@@ -186,7 +189,9 @@ src/ZeroBar.App/Widgets/Flyouts/BluetoothPanel.cs — panel de Bluetooth (T15b2)
 src/ZeroBar.App/Widgets/Flyouts/PowerPlanPanel.cs — panel de Plan de energía (T15b2): esquemas con marca en el activo, clic = activar sin cerrar, pie a ms-settings:powersleep
 src/ZeroBar.App/Widgets/Flyouts/LanguagePanel.cs — panel de Idioma (T15b2): distribuciones agrupadas por idioma con marca, clic = WM_INPUTLANGCHANGEREQUEST a la ventana de antes del panel, pie a ms-settings:regionlanguage
 src/ZeroBar.App/Widgets/Flyouts/RecycleBinPanel.cs — panel de la Papelera (T15c): cantidad y tamaño, Abrir (shell:RecycleBinFolder) y Vaciar (confirmación propia de Windows, la barra de propietaria), pie de almacenamiento
+src/ZeroBar.App/Widgets/Flyouts/WeatherPanel.cs — panel del Clima (T15d1): ciudad y "Actualizado", tiempo actual en grande, sensación/humedad/viento, 7 días en columnas fijas, pie de atribución a Open-Meteo; modo búsqueda de ciudad (caja con espera de 400 ms, hasta 5 resultados) y nombre clicable para cambiarla; pide dato nuevo al abrir si tiene más de 10 min
 src/ZeroBar.App/Widgets/Flyouts/DesktopRenamePanel.cs — panel chico para renombrar un escritorio virtual (T15c): caja de texto con foco, Guardar/Cancelar, Enter guarda
+src/ZeroBar.App/Widgets/Flyouts/FlatTextBox.cs — caja de texto plana de los paneles (alto 32, borde del marco, radio 4); la usan DesktopRenamePanel y WeatherPanel
 src/ZeroBar.App/Widgets/Flyouts/WifiPanel.cs — panel de Wi-Fi (F3): interruptor del radio, tarjeta de la conexión actual, redes cercanas (fila que se expande con contraseña; Esc y foco resueltos adentro), estados sin permiso/sin adaptador/radio apagado, pie a Configuración
 src/ZeroBar.App/Widgets/Flyouts/MediaPanel.cs — panel de multimedia (T10a): portada 274×154, título, progreso con FlatSlider (Seek al soltar; tick de 1 s solo abierto y reproduciendo), controles, pie con la app y lista de fuentes desplegable, Espacio = play/pausa
 src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3): píldora 40×20, acento al encender, Clicked sin cambiar IsOn
@@ -244,6 +249,8 @@ tests/ZeroBar.Core.Tests/SystemWidgetsTests.cs — pruebas de T15a: ByteFormat, 
 tests/ZeroBar.Core.Tests/MicBrightnessTests.cs — pruebas de T15b: MicText (glifos, tooltips, rueda, medidor), BrightnessMath, BrightnessWriteGate (coalescencia), BrightnessText (nombres, orden, tooltip), BrightnessSnapshot y el registro de los dos tipos
 tests/ZeroBar.Core.Tests/BluetoothPowerLanguageTests.cs — pruebas de T15b2: BluetoothText, PowerPlanText, LanguageText (abreviaturas con diacríticos, etiquetas, tooltip, agrupación), igualdad de instantáneas y registro de los 3 tipos
 tests/ZeroBar.Core.Tests/WindowAndRecycleBinTests.cs — pruebas de T15c: ForegroundRules, WindowTitleText, WindowControlsText, RecycleBinText, opción width y registro de los tipos
+tests/ZeroBar.Core.Tests/WeatherTests.cs — pruebas del Clima (T15d1): parseo de las respuestas guardadas, códigos WMO (descripción y glifo día/noche), formatos, tooltip, decisiones de refresco y retroceso, caché, opciones y registro
+tests/ZeroBar.Core.Tests/Fixtures/ — respuestas reales recortadas de Open-Meteo (pronóstico en °C y °F, geocodificación de Córdoba), copiadas a la salida del test
 tests/ZeroBar.Core.Tests/VirtualDesktopTests.cs — pruebas de T15c (escritorios): blob de ids, actual, nombres por defecto, rueda, vecino al eliminar, coincidencia API-registro, solo lectura y registro del tipo
 tests/ZeroBar.Core.Tests/BarPreviewTests.cs — pruebas de T11b: BarPreviewLayout (superficies = BarGeometry escaladas, modos, marcadores dentro de su superficie, tareas comprimidas, contorno, DPI), DesktopPreview y AppearanceChoices
 tests/ZeroBar.Core.Tests/WidgetOptionsTests.cs — pruebas de T11c: lectura de ajustes por widget con default, nombres y glifos del catálogo (las de MoveToSlot, SetWidgetSetting, IsPresent y SameWidgets están en ZoneLayoutTests)

@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\ZeroBar.Core\ZeroBar.Core.csproj" />
   </ItemGroup>
 

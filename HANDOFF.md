@@ -83,6 +83,36 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-07 (14) — LEER ESTO: T15d1 + búsqueda de ciudad en el panel (estilo YASB), sin commit, publicado, esperando prueba.
+El usuario pidió hacerlo como YASB. YASB tiene dos widgets: "Weather" (weatherapi.com, pide API key, ubicación como texto en la config;
+descartado) y "Open-Meteo" (sin clave; la ciudad se busca DENTRO del panel: ≥3 letras, lista de coincidencias, clic; clic en el nombre
+vuelve a buscar; además gráfico por hora y clic en un día cambia ese gráfico — NO hecho, ofrecido como siguiente paso).
+Hecho (worker medium + revisión): `WeatherPanel` con modo búsqueda (FlatTextBox compartido con DesktopRenamePanel, espera 400 ms, hasta 5
+resultados nombre + "provincia, país", Enter elige el primero, Esc/Cancelar vuelve al pronóstico) y nombre de la ciudad clicable;
+sin ciudad el clic abre el panel en modo búsqueda (se quitó `OpenWidgetSettings`/`navigateIfOpen`); elegir escribe los ajustes del widget
+con `WidgetServices.SetWidgetSettings`, la vista se reconstruye y la nueva reabre el panel (`WeatherView.s_reopenId`). La búsqueda de
+Configuración sigue. 1067 tests, Release 0 warnings, publish hecho. Commit al aprobar: "T15d1: widget Clima".
+
+### 2026-12-07 (13): T15d1 Clima HECHO sin commit, publicado, esperando prueba del usuario.
+Revisado por el orquestador contra el brief de la (12): Release 0 warnings, 1060 tests en verde, publish sin IL warnings en `artifacts\publish`
+(ZeroBar cerrada con `--quit`; la lanza el usuario). Limitación aceptada: un solo `WeatherService` por proceso, así que dos widgets Clima con
+ciudades distintas muestran la misma (la última configurada). A verificar en vivo: que los glifos de Segoe UI Symbol (luna, niebla, lluvia)
+se vean y no caigan a otra fuente. Si el usuario aprueba → commit "T15d1: widget Clima" → T15d2 (diseño en la (12)).
+
+### 2026-12-07 (12): T15c aprobado y commiteado (014ee94; las secciones (11)/(10)/(9) de abajo son historia).
+**Si la sesión se cortó:** el worker de Clima (T15d1) pudo dejar archivos sin commitear. Al retomar: `git status`; si hay cambios de
+`weather` → `dotnet build ZeroBar.sln -c Release` (0 warnings) + `dotnet test`, revisar contra el brief (resumen: celda glifo + "23°";
+panel con actual + 7 días + pie "Open-Meteo"; opciones ciudad (búsqueda por geocoding de Open-Meteo, guarda nombre/lat/lon/zona) y °C/°F;
+`WeatherService` en Platform con un HttpClient estático, User-Agent "ZeroBar", timeout 10 s; refresco 30 min solo cargada y barra
+visible, al abrir el panel si > 10 min, backoff 1→30 min; último dato en `%LOCALAPPDATA%\ZeroBar\weather.json` atómico; tests Core con
+un JSON real recortado). Si quedó a medias o roto, terminarlo con un worker medium. Después: publish (cerrar ZeroBar con `--quit`; la
+lanza el usuario) → prueba del usuario → commit "T15d1: widget Clima" → T15d2.
+T15d partido: d1 Clima (en curso, worker medium) → d2 Pomodoro + Notas y pendientes → d3 No molestar (factibilidad primero:
+no hay API pública para alternarlo) → T15e (arrastrar widgets del catálogo). Diseño de d2 decidido por el orquestador (escribir en su brief):
+Pomodoro = glifo + "24:59" solo corriendo, panel con tiempo grande/fase/Iniciar-Pausar/Reiniciar/Saltar/"Sesión 2 de 4", opciones de
+duraciones, tic de 1 s solo corriendo, al terminar fase: destello de la celda + sonido del sistema (sin toasts). Notas = glifo + cantidad de
+pendientes, panel con dos pestañas (Pendientes con FlatCheckBox / Notas con copiar y borrar), JSON atómico en %LOCALAPPDATA%\ZeroBar.
+
 ### 2026-12-07 (11): T15c2 HECHO sin commit (Escritorios virtuales, `desktops`; 1033 tests, Release 0 warnings, publish sin IL warnings;
 compila junto con los cambios del orquestador de la (10)). Estado por registro (`VirtualDesktopIDs`/`CurrentVirtualDesktop`/`Desktops\{guid}\Name`,
 RegNotifyChangeKeyValue solo con oyentes); acciones por `IVirtualDesktopManagerInternal` (tabla de IID/posiciones por build en

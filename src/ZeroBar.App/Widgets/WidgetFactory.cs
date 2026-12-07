@@ -32,6 +32,7 @@ public static class WidgetFactory
         WidgetTypes.WinControls => new WindowControlsView(instance, context),
         WidgetTypes.RecycleBin => new RecycleBinView(instance, context),
         WidgetTypes.Desktops => new VirtualDesktopsView(instance, context),
+        WidgetTypes.Weather => new WeatherView(instance, context),
         _ => null,
     };
 }

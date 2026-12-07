@@ -11,6 +11,7 @@ internal static class Cells
 {
     public static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
     public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    public static readonly FontFamily SymbolFont = new(Core.Status.WeatherCodes.SymbolFont);
 
     /// <summary>
     /// Celda con relleno del color de texto al 8 % bajo el mouse (SPEC §Diseño) y al 5 % apretada, radio 6. Ancho NaN = el del contenido.
@@ -84,6 +85,15 @@ internal static class Cells
     {
         var t = Label(glyph, fontSize, TextAlignment.Center);
         t.FontFamily = IconFont;
+        t.HorizontalAlignment = HorizontalAlignment.Center;
+        return t;
+    }
+
+    /// <summary>Glifo de Segoe UI Symbol (monocromático): el clima, que Segoe Fluent Icons no trae. Fuente: <see cref="Core.Status.WeatherCodes.SymbolFont"/>.</summary>
+    public static TextBlock Symbol(string glyph, double fontSize)
+    {
+        var t = Label(glyph, fontSize, TextAlignment.Center);
+        t.FontFamily = SymbolFont;
         t.HorizontalAlignment = HorizontalAlignment.Center;
         return t;
     }

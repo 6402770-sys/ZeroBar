@@ -53,6 +53,12 @@ public sealed class WidgetServices
     /// <summary>Handle de la ventana de la barra (propietaria de los cuadros del sistema, p. ej. la confirmación de vaciar la Papelera).</summary>
     public required Func<nint> BarHandle { get; init; }
 
+    /// <summary>Clima (T15d): pide a Open-Meteo solo mientras alguna vista del clima está cargada y la barra visible; sin timers si no.</summary>
+    public required WeatherService Weather { get; init; }
+
+    /// <summary>Escribe opciones del widget con ese id en un solo cambio de configuración (valor nulo = quitar la clave). Reconstruye las vistas del widget.</summary>
+    public required Action<string, IReadOnlyList<(string Key, string? Value)>> SetWidgetSettings { get; init; }
+
     public required NetworkStatusWatcher Network { get; init; }
 
     public required PowerStatusWatcher Power { get; init; }

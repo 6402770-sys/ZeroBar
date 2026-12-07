@@ -199,6 +199,7 @@ public static class BarPreviewLayout
         WidgetTypes.WinControls => new(84, PreviewMarkerKind.Icon, 3),
         WidgetTypes.RecycleBin => new(36, PreviewMarkerKind.Icon),
         WidgetTypes.Desktops => new(84, PreviewMarkerKind.Icon, 3),
+        WidgetTypes.Weather => new(60, PreviewMarkerKind.Block),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),
         WidgetTypes.Stats => new(56, PreviewMarkerKind.Block),
         WidgetTypes.Disk or WidgetTypes.Gpu => new(56, PreviewMarkerKind.Block),

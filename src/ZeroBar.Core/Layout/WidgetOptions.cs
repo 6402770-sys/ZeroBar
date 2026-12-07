@@ -76,6 +76,44 @@ public static class WidgetOptions
         _ => "both",
     };
 
+    // ---- Clima: ciudad y unidades ----
+
+    public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";
+
+    /// <summary>Clima: la ciudad elegida (nombre, latitud, longitud, zona horaria) o null si no hay una válida. Las coordenadas se guardan como texto en cultura invariante.</summary>
+    public static WeatherLocation? WeatherCity(WidgetInstance instance)
+    {
+        string? name = ReadRaw(instance, CityKey);
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        if (name is null
+            || !double.TryParse(ReadRaw(instance, LatKey), System.Globalization.NumberStyles.Float, c, out double lat)
+            || !double.TryParse(ReadRaw(instance, LonKey), System.Globalization.NumberStyles.Float, c, out double lon)) return null;
+        var location = new WeatherLocation(name, lat, lon, ReadRaw(instance, TzKey) ?? "");
+        return WeatherOptionsParser.IsValid(location) ? location : null;
+    }
+
+    /// <summary>Los cuatro ajustes de la ciudad, para guardarlos juntos (null = quitar la ciudad).</summary>
+    public static IReadOnlyList<(string Key, string? Value)> WeatherCityValues(WeatherLocation? location)
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        return
+        [
+            (CityKey, location?.Name),
+            (LatKey, location?.Latitude.ToString("0.####", c)),
+            (LonKey, location?.Longitude.ToString("0.####", c)),
+            (TzKey, location is null || location.Timezone.Length == 0 ? null : location.Timezone),
+        ];
+    }
+
+    /// <summary>Clima: unidades. Default métricas (°C, km/h).</summary>
+    public static WeatherUnits WeatherUnitsOf(WidgetInstance instance) => Read(instance, UnitsKey) == "imperial" ? WeatherUnits.Imperial : WeatherUnits.Metric;
+
+    public static string WeatherUnitsValue(WeatherUnits units) => units == WeatherUnits.Imperial ? "imperial" : "metric";
+
+    /// <summary>El valor tal cual está guardado (con sus mayúsculas), sin espacios en los bordes; null si falta o está vacío.</summary>
+    private static string? ReadRaw(WidgetInstance? instance, string key) =>
+        instance?.Settings is { } settings && settings.TryGetValue(key, out string? value) && value?.Trim() is { Length: > 0 } text ? text : null;
+
     /// <summary>El valor de la clave en minúsculas y sin espacios, o null si no está.</summary>
     private static string? Read(WidgetInstance? instance, string key) =>
         instance?.Settings is { } settings && settings.TryGetValue(key, out string? value) ? value?.Trim().ToLowerInvariant() : null;
