@@ -39,6 +39,7 @@ public static class WidgetFactory
         WidgetTypes.PowerMenu => new PowerMenuView(instance, context),
         WidgetTypes.Switcher => new WindowSwitcherView(instance, context),
         WidgetTypes.Apps => new AppLauncherView(instance, context),
+        WidgetTypes.Control => new ControlCenterView(instance, context),
         _ => null,
     };
 }

@@ -203,7 +203,7 @@ public static class BarPreviewLayout
         WidgetTypes.Pomodoro => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Notes => new(36, PreviewMarkerKind.Icon),
         WidgetTypes.DoNotDisturb => new(36, PreviewMarkerKind.Icon),
-        WidgetTypes.PowerMenu or WidgetTypes.Switcher => new(36, PreviewMarkerKind.Icon),
+        WidgetTypes.PowerMenu or WidgetTypes.Switcher or WidgetTypes.Control => new(36, PreviewMarkerKind.Icon),
         WidgetTypes.Apps => new(32 * 3, PreviewMarkerKind.Icon, 3),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),
         WidgetTypes.Stats => new(56, PreviewMarkerKind.Block),

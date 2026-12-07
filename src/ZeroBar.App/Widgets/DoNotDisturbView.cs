@@ -58,28 +58,41 @@ internal sealed class DoNotDisturbView : ClickableCellView
     protected override void OnClick()
     {
         if (_busy) return;
-        if (DoNotDisturbText.ClickAction(_dnd.Current) == DoNotDisturbAction.OpenSettings)
-        {
-            ShellLauncher.OpenUri(DoNotDisturbText.SettingsUri);
-            return;
-        }
-        _ = ToggleAsync();
+        _ = RunClickAsync();
     }
 
-    private async Task ToggleAsync()
+    private async Task RunClickAsync()
     {
         _busy = true;
         try
         {
-            if (!await _dnd.ToggleAsync()) ShellLauncher.OpenUri(DoNotDisturbText.SettingsUri);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("no molestar: falló el clic", ex);
+            await ClickAsync(_dnd);
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// El clic de "No molestar", compartido con el Centro de control: alternar (<see cref="DoNotDisturbWatcher.ToggleAsync"/>) si todo lo
+    /// permite; si no se puede alternar (API interna caída, regla automática activa, sin lectura) o no se pudo confirmar, abre
+    /// <c>ms-settings:notifications</c>. Nunca lanza.
+    /// </summary>
+    internal static async Task ClickAsync(DoNotDisturbWatcher dnd)
+    {
+        if (DoNotDisturbText.ClickAction(dnd.Current) == DoNotDisturbAction.OpenSettings)
+        {
+            ShellLauncher.OpenUri(DoNotDisturbText.SettingsUri);
+            return;
+        }
+        try
+        {
+            if (!await dnd.ToggleAsync()) ShellLauncher.OpenUri(DoNotDisturbText.SettingsUri);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("no molestar: falló el clic", ex);
         }
     }
 }
