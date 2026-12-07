@@ -14,8 +14,11 @@ using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.Platform.Status;
 
+/// <summary>Qué dispositivos de audio vigila un <see cref="AudioEndpointWatcher"/>.</summary>
+public enum AudioFlow { Render, Capture }
+
 /// <summary>
-/// Volumen del dispositivo de salida predeterminado (eRender/eMultimedia) por Core Audio: <c>IAudioEndpointVolume</c> con
+/// Volumen del dispositivo predeterminado de un flujo (salida: eRender/eMultimedia; entrada, el micrófono: eCapture/eConsole) por Core Audio: <c>IAudioEndpointVolume</c> con
 /// <c>RegisterControlChangeNotify</c> y <c>IMMNotificationClient</c> para pasarse al dispositivo nuevo cuando cambia el predeterminado.
 /// Todo el COM corre en el hilo de UI; los callbacks (hilos del sistema) solo piden una relectura (<see cref="StatusWatcher{T}.RequestRefresh"/>)
 /// y, si fue un evento de dispositivos, marcan que hay que volver a elegir el dispositivo antes de leer. Sin polling.
@@ -32,6 +35,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     private void* _notifyClient;
     private Endpoint? _endpoint;
     private int _reconcile;
+    private bool _metering;
 
     static AudioEndpointWatcher()
     {
@@ -45,9 +49,18 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     }
 
     private readonly Action<Action> _ui;
+    private readonly EDataFlow _flow;
+    private readonly string _tag;
     private int _outputsPending;
 
-    public AudioEndpointWatcher(Action<Action> post) : base(post) => _ui = post;
+    /// <param name="post">Ejecuta una acción en el hilo de UI.</param>
+    /// <param name="flow">Qué dispositivos vigila: salidas (default, el volumen de siempre) o entradas (micrófono).</param>
+    public AudioEndpointWatcher(Action<Action> post, AudioFlow flow = AudioFlow.Render) : base(post)
+    {
+        _ui = post;
+        _flow = flow == AudioFlow.Capture ? EDataFlow.eCapture : EDataFlow.eRender;
+        _tag = flow == AudioFlow.Capture ? "micrófono" : "volumen";
+    }
 
     protected override VolumeSnapshot Fallback => VolumeSnapshot.NoDevice;
 
@@ -75,7 +88,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         }
         catch (Exception ex)
         {
-            Log.Warn("volumen: no se pudo cambiar el volumen", ex);
+            Log.Warn($"{_tag}: no se pudo cambiar el volumen", ex);
         }
         Refresh();
     }
@@ -95,7 +108,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         }
         catch (Exception ex)
         {
-            Log.Warn("volumen: no se pudo fijar el volumen", ex);
+            Log.Warn($"{_tag}: no se pudo fijar el volumen", ex);
         }
         Refresh();
     }
@@ -105,7 +118,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     {
         if (_endpoint is not { } endpoint) return;
         try { endpoint.SetMute(muted); }
-        catch (Exception ex) { Log.Warn("volumen: no se pudo cambiar el silencio", ex); }
+        catch (Exception ex) { Log.Warn($"{_tag}: no se pudo cambiar el silencio", ex); }
         Refresh();
     }
 
@@ -116,10 +129,29 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     /// </summary>
     public float ReadPeak() => _endpoint?.ReadPeak() ?? 0f;
 
+    /// <summary>
+    /// Abre un flujo de captura en el dispositivo (modo compartido, sin leer datos) para que Windows actualice su medidor: un micrófono sin
+    /// ningún flujo abierto da siempre pico 0 (lo mismo hace Configuración de sonido al probar el micrófono). Mientras dura, Windows muestra
+    /// "micrófono en uso". Para el panel del micrófono: <see cref="StopMetering"/> al cerrarlo. Sigue al dispositivo si cambia el predeterminado.
+    /// Solo vale con la vigilancia en marcha; sin ella no hace nada. Hilo de UI.
+    /// </summary>
+    public void StartMetering()
+    {
+        _metering = true;
+        _endpoint?.StartStream();
+    }
+
+    /// <summary>Cierra el flujo de <see cref="StartMetering"/>. Seguro de llamar sin haberlo abierto.</summary>
+    public void StopMetering()
+    {
+        _metering = false;
+        _endpoint?.StopStream();
+    }
+
     // ---- Salidas de audio (hilo de UI) ----
 
     /// <summary>
-    /// Las salidas activas (<c>eRender</c>, <c>DEVICE_STATE_ACTIVE</c>) ordenadas por nombre, con la predeterminada marcada. Vacía si no
+    /// Los dispositivos activos del flujo del vigilante (<c>DEVICE_STATE_ACTIVE</c>; salidas o entradas, aunque el nombre sea de las salidas) ordenados por nombre, con la predeterminada marcada. Vacía si no
     /// hay ninguna o si falla (se registra). Usa el enumerador de la vigilancia o, sin ella, uno propio que se suelta al terminar.
     /// </summary>
     public IReadOnlyList<AudioOutput> ListOutputs()
@@ -133,11 +165,11 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
                 MMDeviceEnumerator.CreateInstance(out enumerator).ThrowOnFailure();
                 own = true;
             }
-            return EnumerateOutputs(enumerator);
+            return EnumerateOutputs(enumerator, _flow, _tag);
         }
         catch (Exception ex)
         {
-            Log.Warn("volumen: no se pudieron listar las salidas", ex);
+            Log.Warn($"{_tag}: no se pudieron listar los dispositivos", ex);
             return [];
         }
         finally
@@ -146,14 +178,14 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         }
     }
 
-    private static IReadOnlyList<AudioOutput> EnumerateOutputs(IMMDeviceEnumerator* enumerator)
+    private static IReadOnlyList<AudioOutput> EnumerateOutputs(IMMDeviceEnumerator* enumerator, EDataFlow flow, string tag)
     {
-        string? defaultId = Endpoint.DefaultId(enumerator);
+        string? defaultId = Endpoint.DefaultId(enumerator, flow);
         IMMDeviceCollection* devices = null;
         var outputs = new List<AudioOutput>();
         try
         {
-            enumerator->EnumAudioEndpoints(EDataFlow.eRender, DEVICE_STATE.DEVICE_STATE_ACTIVE, &devices);
+            enumerator->EnumAudioEndpoints(flow, DEVICE_STATE.DEVICE_STATE_ACTIVE, &devices);
             uint count = 0;
             devices->GetCount(&count);
             for (uint i = 0; i < count; i++)
@@ -165,7 +197,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
                     string id = Endpoint.IdOf(device);
                     outputs.Add(new AudioOutput(id, Endpoint.FriendlyName(device) ?? id, id == defaultId));
                 }
-                catch (COMException ex) { Log.Warn("volumen: no se pudo leer una salida", ex); } // una rota no tira la lista
+                catch (COMException ex) { Log.Warn($"{tag}: no se pudo leer un dispositivo", ex); } // una rota no tira la lista
                 finally { if (device is not null) device->Release(); }
             }
         }
@@ -187,7 +219,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         }
         catch (Exception ex)
         {
-            Log.Warn($"volumen: no se pudo cambiar la salida predeterminada a '{id}'; se abre Configuración de sonido", ex);
+            Log.Warn($"{_tag}: no se pudo cambiar el dispositivo predeterminado a '{id}'; se abre Configuración de sonido", ex);
             ShellLauncher.OpenUri(ShellLauncher.SoundSettingsUri);
             return false;
         }
@@ -209,7 +241,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         if (_enumerator is not null && _notifyClient is not null)
         {
             try { _enumerator->UnregisterEndpointNotificationCallback((IMMNotificationClient*)_notifyClient); }
-            catch (COMException ex) { Log.Warn("volumen: falló la baja del aviso de dispositivos", ex); }
+            catch (COMException ex) { Log.Warn($"{_tag}: falló la baja del aviso de dispositivos", ex); }
         }
         if (_notifyClient is not null) ManagedComObject.ReleaseOwnerReference(_notifyClient);
         _notifyClient = null;
@@ -221,18 +253,18 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
 
     protected override VolumeSnapshot Read()
     {
-        if (_enumerator is null) return ReadOnce();
+        if (_enumerator is null) return ReadOnce(_flow, _tag);
         if (Interlocked.Exchange(ref _reconcile, 0) == 1) Reconcile();
         return _endpoint?.Read() ?? VolumeSnapshot.NoDevice;
     }
 
     /// <summary>Lectura sin vigilancia: enumerador y dispositivo propios que se sueltan al terminar.</summary>
-    private static VolumeSnapshot ReadOnce()
+    private static VolumeSnapshot ReadOnce(EDataFlow flow, string tag)
     {
         MMDeviceEnumerator.CreateInstance(out IMMDeviceEnumerator* enumerator).ThrowOnFailure();
         try
         {
-            using Endpoint? endpoint = Endpoint.Open(enumerator, notify: null);
+            using Endpoint? endpoint = Endpoint.Open(enumerator, flow, tag, notify: null);
             return endpoint?.Read() ?? VolumeSnapshot.NoDevice;
         }
         finally { enumerator->Release(); }
@@ -242,13 +274,14 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     private void Reconcile()
     {
         if (_enumerator is null) return;
-        string? id = Endpoint.DefaultId(_enumerator);
+        string? id = Endpoint.DefaultId(_enumerator, _flow);
         if (_endpoint is not null && _endpoint.Id == id) return;
         _endpoint?.Dispose();
         _endpoint = null;
         if (id is null) return;
-        try { _endpoint = Endpoint.Open(_enumerator, RequestRefresh); }
-        catch (Exception ex) { Log.Warn("volumen: no se pudo abrir el dispositivo predeterminado", ex); }
+        try { _endpoint = Endpoint.Open(_enumerator, _flow, _tag, RequestRefresh); }
+        catch (Exception ex) { Log.Warn($"{_tag}: no se pudo abrir el dispositivo predeterminado", ex); }
+        if (_metering) _endpoint?.StartStream();
     }
 
     private void OnDevicesChanged()
@@ -271,22 +304,24 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         private IAudioEndpointVolume* _volume;
         private IAudioMeterInformation* _meter; // se activa en la primera lectura del pico (solo lo pide el visualizer)
         private bool _meterFailed;
+        private IAudioClient* _client; // flujo de captura que mantiene vivo el medidor (StartStream)
         private void* _callback;
         private readonly Action? _notify;
+        private readonly string _tag;
 
-        private Endpoint(Action? notify) => _notify = notify;
+        private Endpoint(Action? notify, string tag) => (_notify, _tag) = (notify, tag);
 
         public string Id { get; private set; } = "";
 
         public string? Name { get; private set; }
 
         /// <summary>Id del dispositivo de salida predeterminado, o null si no hay ninguno.</summary>
-        public static string? DefaultId(IMMDeviceEnumerator* enumerator)
+        public static string? DefaultId(IMMDeviceEnumerator* enumerator, EDataFlow flow)
         {
             IMMDevice* device = null;
             try
             {
-                enumerator->GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, &device);
+                enumerator->GetDefaultAudioEndpoint(flow, RoleOf(flow), &device);
                 return device is null ? null : IdOf(device);
             }
             catch (COMException) { return null; } // E_NOTFOUND: no hay dispositivo de salida
@@ -294,13 +329,13 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
         }
 
         /// <summary>Abre el dispositivo predeterminado y, si <paramref name="notify"/> no es null, se registra para sus cambios de volumen. null si no hay.</summary>
-        public static Endpoint? Open(IMMDeviceEnumerator* enumerator, Action? notify)
+        public static Endpoint? Open(IMMDeviceEnumerator* enumerator, EDataFlow flow, string tag, Action? notify)
         {
-            var endpoint = new Endpoint(notify);
+            var endpoint = new Endpoint(notify, tag);
             try
             {
                 IMMDevice* device = null;
-                try { enumerator->GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, &device); }
+                try { enumerator->GetDefaultAudioEndpoint(flow, RoleOf(flow), &device); }
                 catch (COMException) { return endpoint.Fail(); }
                 if (device is null) return endpoint.Fail();
                 endpoint._device = device;
@@ -370,7 +405,7 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
                 catch (COMException ex)
                 {
                     _meterFailed = true;
-                    Log.Warn("volumen: no se pudo activar el medidor de audio", ex);
+                    Log.Warn($"{_tag}: no se pudo activar el medidor de audio", ex);
                     return 0f;
                 }
                 if (_meter is null)
@@ -388,16 +423,55 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
             catch (COMException) { return 0f; }
         }
 
+        /// <summary>Abre y arranca un flujo de captura compartido (no se leen los datos). Si falla se registra y el medidor queda en 0.</summary>
+        public void StartStream()
+        {
+            if (_client is not null || _device is null) return;
+            IAudioClient* client = null;
+            WAVEFORMATEX* format = null;
+            try
+            {
+                Guid iid = IAudioClient.IID_Guid;
+                void* raw = null;
+                _device->Activate(&iid, CLSCTX.CLSCTX_ALL, null, &raw);
+                client = (IAudioClient*)raw;
+                client->GetMixFormat(&format);
+                client->Initialize(AUDCLNT_SHAREMODE.AUDCLNT_SHAREMODE_SHARED, 0, 1_000_000, 0, format, null); // búfer de 100 ms
+                client->Start();
+                _client = client;
+                client = null;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"{_tag}: no se pudo abrir el flujo del medidor", ex);
+            }
+            finally
+            {
+                if (format is not null) PInvoke.CoTaskMemFree(format);
+                if (client is not null) client->Release();
+            }
+        }
+
+        public void StopStream()
+        {
+            if (_client is null) return;
+            try { _client->Stop(); }
+            catch (COMException ex) { Log.Warn($"{_tag}: falló la detención del flujo del medidor", ex); }
+            _client->Release();
+            _client = null;
+        }
+
         public void Notify() => _notify?.Invoke();
 
         public void Dispose()
         {
+            StopStream();
             if (_meter is not null) _meter->Release();
             _meter = null;
             if (_callback is not null)
             {
                 try { _volume->UnregisterControlChangeNotify((IAudioEndpointVolumeCallback*)_callback); }
-                catch (COMException ex) { Log.Warn("volumen: falló la baja del aviso de volumen", ex); }
+                catch (COMException ex) { Log.Warn($"{_tag}: falló la baja del aviso de volumen", ex); }
                 ManagedComObject.ReleaseOwnerReference(_callback);
                 _callback = null;
             }
@@ -406,6 +480,9 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
             if (_device is not null) _device->Release();
             _device = null;
         }
+
+        /// <summary>Rol del predeterminado que muestra Windows: multimedia para salida (como siempre), consola para entrada (el "Entrada" de Configuración de sonido).</summary>
+        internal static ERole RoleOf(EDataFlow flow) => flow == EDataFlow.eCapture ? ERole.eConsole : ERole.eMultimedia;
 
         internal static string IdOf(IMMDevice* device)
         {
@@ -447,24 +524,29 @@ public sealed unsafe class AudioEndpointWatcher : StatusWatcher<VolumeSnapshot>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int OnDeviceStateChanged(void* self, char* id, uint state) => DevicesChanged(self);
+    private static int OnDeviceStateChanged(void* self, char* id, uint state) => DevicesChanged(self, -1);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int OnDeviceAdded(void* self, char* id) => DevicesChanged(self);
+    private static int OnDeviceAdded(void* self, char* id) => DevicesChanged(self, -1);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int OnDeviceRemoved(void* self, char* id) => DevicesChanged(self);
+    private static int OnDeviceRemoved(void* self, char* id) => DevicesChanged(self, -1);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int OnDefaultDeviceChanged(void* self, int flow, int role, char* id)
-        => flow == (int)EDataFlow.eRender ? DevicesChanged(self) : 0;
+        => DevicesChanged(self, flow);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int OnPropertyValueChanged(void* self, char* id, PROPERTYKEY key) => 0;
 
-    private static int DevicesChanged(void* self)
+    /// <param name="flow">Flujo del aviso (<c>EDataFlow</c>) o -1 si el aviso no lo trae (estado, alta, baja): ahí siempre se relee. El cambio de predeterminado de otro flujo se ignora.</param>
+    private static int DevicesChanged(void* self, int flow)
     {
-        try { ManagedComObject.Owner<AudioEndpointWatcher>(self)?.OnDevicesChanged(); }
+        try
+        {
+            AudioEndpointWatcher? owner = ManagedComObject.Owner<AudioEndpointWatcher>(self);
+            if (owner is not null && (flow < 0 || flow == (int)owner._flow)) owner.OnDevicesChanged();
+        }
         catch { /* un callback no puede lanzar */ }
         return 0;
     }

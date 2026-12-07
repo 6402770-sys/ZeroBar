@@ -28,6 +28,19 @@ public sealed class WidgetServices
     /// <summary>Volumen, red y batería (T9): una instancia por proceso; cada una vigila al sistema solo mientras algún widget la escucha.</summary>
     public required AudioEndpointWatcher Audio { get; init; }
 
+    /// <summary>Micrófono (T15b): el mismo vigilante que el volumen sobre el dispositivo de captura predeterminado.</summary>
+    public required AudioEndpointWatcher Mic { get; init; }
+
+    /// <summary>Brillo (T15b): no vigila nada; lee al cargar el widget, al abrir su panel y tras escribir.</summary>
+    public required BrightnessService Brightness { get; init; }
+
+    /// <summary>Bluetooth, Plan de energía e Idioma (T15b): vigilantes por eventos que solo escuchan al sistema mientras algún widget o panel los escucha.</summary>
+    public required BluetoothWatcher Bluetooth { get; init; }
+
+    public required PowerPlanWatcher PowerPlan { get; init; }
+
+    public required InputLanguageWatcher Language { get; init; }
+
     public required NetworkStatusWatcher Network { get; init; }
 
     public required PowerStatusWatcher Power { get; init; }

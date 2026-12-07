@@ -83,7 +83,60 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-07: animación al reordenar tareas (pedido 3), SIN commit, esperando prueba en vivo del usuario
+### 2026-12-07 (7): T15b2 HECHO sin commit (Bluetooth, Plan de energía, Idioma; 969 tests, Release 0 warnings; sin prueba en vivo)
+- Tipos `bluetooth`, `powerplan`, `language` registrados de punta a punta (ZoneLayout, WidgetCatalog, BarPreview, WidgetFactory, `WidgetServices`
+  Bluetooth/PowerPlan/Language, BarController, App.xaml.cs con 3 pasos "soltar …"). Sin opciones. Commit conjunto "T15b" (T15b1 + T15b2) pendiente de prueba.
+- Fuentes de eventos: Bluetooth = 2 `DeviceWatcher` (emparejados clásico + LE, `Aep.IsConnected`) + `Radio.StateChanged`; Plan = `PowerSettingRegisterNotification`
+  (GUID_ACTIVE_POWERSCHEME, callback); Idioma = WinEvent `EVENT_SYSTEM_FOREGROUND` + ventana de solo mensajes con `RegisterShellHookWindow` (HSHELL_LANGUAGE,
+  NO llega en esta PC: se probó) + `Refresh` al pasar el mouse por la celda. Los tres arrancan solo con un oyente (`StatusWatcher`).
+- Esta PC: sin adaptador Bluetooth (celda atenuada "Sin Bluetooth"); 3 planes; 3 distribuciones (ESP/ENG). Idioma: HKL = LANGID idioma (baja) | KLID de la distribución (alta).
+- Pendiente de prueba en vivo: Bluetooth con un adaptador real; Win+Space/Alt+Shift (celda de Idioma se corrige al pasar el mouse o cambiar de ventana).
+
+### 2026-12-07 (6): arreglos del día todos commiteados (menú 385358e). T15b partido en dos workers secuenciales:
+T15b1 Micrófono + Brillo (en curso, worker medium) → T15b2 Bluetooth + Plan de energía + Idioma.
+- T15b1 HECHO sin commit (933 tests, publish hecho, esperando prueba): `AudioEndpointWatcher(post, AudioFlow)` (captura =
+  eCapture/eConsole; volumen igual), `MicView` + `VolumePanel` con `AudioPanelKind.Input` (medidor 20 Hz solo con el panel abierto:
+  abre un flujo WASAPI de captura → Windows muestra "micrófono en uso" mientras el panel está abierto), Brillo = `BrightnessService`
+  (DDC/CI por dxva2 + WMI por `System.Management` para paneles internos; WMI sin probar: esta PC no tiene panel interno; monitor
+  VX2718-2KPC por DDC verificado). T15b2 (Bluetooth, Plan de energía, Idioma) en curso sobre el mismo árbol; commit conjunto "T15b".
+- T15b2 HECHO sin commit (969 tests, publish hecho, esperando prueba del usuario de los 5 widgets de T15b): Bluetooth (DeviceWatcher +
+  Radio; esta PC no tiene adaptador: sin probar con dispositivos), Plan de energía (PowerSettingRegisterNotification; probado cambiar
+  plan), Idioma (foreground WinEvent + shell hook propio, HSHELL_LANGUAGE no llega en 26300 → refresca al pasar el mouse; panel manda
+  WM_INPUTLANGCHANGEREQUEST a la ventana previa). Orquestador: `GetModuleHandle` en vez de `Marshal.GetHINSTANCE` (rompía el publish
+  single-file) y tests en serie (`tests/.../AssemblyInfo.cs`: `L` global hacía fallar SmokeTests al azar). Al aprobar: commit "T15b" → T15c.
+
+### 2026-12-07 (5): ícono aprobado y commiteado (1523f72). Menú Win+X aprobado; submenú: se sacó la corrección medida (se medía
+en plena animación); queda el cálculo con sombra 12/10/12/30 (confirmado con un probe). SIN commit: QuickLinksMenu.cs +
+Bar/SubmenuPlacement.cs (filemap ya lo lista). Si el usuario aprueba: commit "Menú Win+X: anclado al botón y submenú alineado" → T15b.
+
+### 2026-12-07 (4): esquinas aprobadas y commiteadas (bbb822e); submenú aprobado ("perfecto"). SIN commit, esperando prueba:
+- Ícono de fijadas: causa real = el shell devuelve alfa DIRECTO (medido con un probe: 159/392 píxeles de borde con color > alfa) y
+  se dibujaba como Pbgra32 → borde claro serruchado. `AppShell.RenderIcon` ahora premultiplica (`AppShell.Premultiply`). Se pide 2×.
+- Menú Win+X: probe en el scratchpad mostró que el borde del menú de Wpf.Ui se anima al abrir (66 px) y que el margen de sombra no
+  corre la ubicación: offsets fijos H = 0, V = ∓(Gap + lo que la isla sobresale de la celda). Sin medición tras abrir.
+- Si el usuario aprueba: commit "Arreglos: ícono de fijadas y menú Win+X" (QuickLinksMenu, SubmenuPlacement, AppShell, TasksModel,
+  TaskServices, TasksTests) y después T15b.
+
+### 2026-12-07 (3): T15a commiteado (36b0c65, aprobado). Arreglos, segunda vuelta SIN commit (el usuario: "mejoró un poco")
+- Íconos: ahora se pide 2× (48 px a 100 %). Esquinas: región de ventana 2 px afuera con radio + 2 (la escalera de
+  `CreateRoundRectRgn` a 1 px mordía el antialiasing abajo/derecha). Menú Win+X y submenú: tras abrir se mide el borde visible
+  (`PopupChrome.VisibleRect`, en `Bar/SubmenuPlacement.cs`) y se corrige el offset; la corrección queda guardada (estática) para las
+  siguientes aperturas. Menú a `FlyoutHost.Gap` de la isla (`SurfaceView`), no de la celda. 876 tests, publish hecho.
+  Si el usuario lo aprueba: commit de los arreglos; después T15b.
+
+### 2026-12-07 (2): tres arreglos SIN commit esperando prueba en vivo + T15 widgets en curso
+- Ícono borroso al fijar: `TaskMetrics.IconRequestPx` pide al shell un tamaño estándar ≥ 4/3 del mostrado (32 a 100 %) y WPF lo
+  achica (antes pedía 24 y el shell achicaba mal el de 32). Esquinas serruchadas en Acrílico/Mica: `BackdropCompositor` usa
+  `RectangleClip` con radios (antialiasado) en vez de `GeometricClip`. Menú Win+X: anclado arriba/abajo del botón Zero (offsets por la
+  sombra de 30 px de Wpf.Ui) y `Bar/SubmenuPlacement` (el submenú de Wpf.Ui se volteaba 40 px arriba del ítem). 817 tests, publish
+  hecho (ZeroBar cerrada, la lanza el usuario). Si lo aprueba: commit "Arreglos: ícono de fijadas, esquinas del acrílico y menú Win+X".
+- **T15 widgets** (el usuario eligió los 16): plan y reglas en PLAN §T15, lotes T15a-d. T15a hecho por worker (SIN commit, sin prueba en vivo):
+  `disk`/`gpu`/`traffic`, base `Widgets/SampledCellView` (timer solo cargada y barra visible), Core `Status/ByteFormat|DiskStatus|
+  GpuStatus|TrafficStatus`, Platform `Status/DiskReader|GpuSampler` (PDH en el pool, con lock)`|TrafficSampler` (GetIfTable2), paneles
+  `Flyouts/Disk|Gpu|TrafficPanel` + `MeterBar`. Sin temperatura de GPU (D3DKMT no está en CsWin32). 876 tests, publish hecho.
+  Siguiente: prueba del usuario → commits (arreglos y T15a por separado) → T15b.
+
+### 2026-12-07: animación al reordenar tareas (pedido 3), commit 00c778d, aprobada por el usuario
 - Worker medium. `Core/Tasks/PinList.DragSlot` (lugar final, mismo criterio que al soltar) y `DragShift` (-1/0/+1 por vecino), tests en
   `TasksTests.cs`. `TasksView`: al arrastrar, los botones entre origen y destino se corren una celda (150 ms EaseOut, solo cuando cambia
   el destino); al soltar, el botón se desliza al hueco y recién ahí se llama al modelo (`DropPending` + respaldo de 1 s one-shot si no

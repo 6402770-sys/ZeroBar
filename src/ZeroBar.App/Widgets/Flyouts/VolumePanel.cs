@@ -14,7 +14,14 @@ namespace ZeroBar.App.Widgets.Flyouts;
 /// la deja como predeterminada; con más de <see cref="MaxVisibleRows"/> se desplaza) y el pie al mezclador de volumen. Mientras está
 /// abierto escucha al vigilante (<c>Changed</c> y <c>OutputsChanged</c>); al cerrarse se desuscribe. Si no se puede cambiar la salida
 /// (el vigilante ya abrió Configuración de sonido), se cierra.
+/// <para>
+/// Con <see cref="AudioPanelKind.Input"/> (micrófono, T15b) es el mismo panel sobre las entradas: glifos y textos del micrófono, un medidor de
+/// nivel bajo el slider (timer de 50 ms y flujo de captura solo con el panel abierto) y el pie a Configuración de sonido. Con el default
+/// (<see cref="AudioPanelKind.Output"/>) es el del volumen de siempre.
+/// </para>
 /// </summary>
+internal enum AudioPanelKind { Output, Input }
+
 internal sealed class VolumePanel : FlyoutContent
 {
     private const double RowHeight = 36;
@@ -22,6 +29,10 @@ internal sealed class VolumePanel : FlyoutContent
     private const string SpeakerGlyph = "", CheckGlyph = "";
 
     private readonly AudioEndpointWatcher _audio;
+    private readonly bool _input;
+    private readonly MeterBar _meter = new();
+    private System.Windows.Threading.DispatcherTimer? _meterTimer;
+    private double _meterShown;
     private readonly FlatSlider _slider = new();
     private readonly TextBlock _level = Cells.Label("", 13, TextAlignment.Right);
     private readonly StackPanel _list = new();
@@ -32,7 +43,13 @@ internal sealed class VolumePanel : FlyoutContent
     private IReadOnlyList<AudioOutput>? _shownOutputs;
     private bool _subscribed, _opening;
 
-    public VolumePanel(AudioEndpointWatcher audio) => _audio = audio;
+    public VolumePanel(AudioEndpointWatcher audio, AudioPanelKind kind = AudioPanelKind.Output)
+    {
+        _audio = audio;
+        _input = kind == AudioPanelKind.Input;
+    }
+
+    private string GlyphFor(VolumeSnapshot snapshot) => _input ? MicText.Glyph(snapshot) : VolumeText.Glyph(snapshot);
 
     public override UIElement Build(FlyoutHost host)
     {
@@ -44,7 +61,7 @@ internal sealed class VolumePanel : FlyoutContent
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _muteButton = FlyoutHost.CreateGlyphButton(VolumeText.Glyph(VolumeSnapshot.NoDevice), "", ToggleMute);
+        _muteButton = FlyoutHost.CreateGlyphButton(GlyphFor(VolumeSnapshot.NoDevice), "", ToggleMute);
         _muteGlyph = (TextBlock)_muteButton.Child;
         _slider.Margin = new Thickness(8, 0, 8, 0);
         _slider.ValueChanged += OnSliderChanged;
@@ -55,15 +72,23 @@ internal sealed class VolumePanel : FlyoutContent
         row.Children.Add(_slider);
         row.Children.Add(_level);
         root.Children.Add(row);
+        if (_input)
+        {
+            // Medidor de nivel de entrada bajo el slider (alineado con él: botón de 28 + 8 de margen a la izquierda; 32 + 8 a la derecha).
+            _meter.Margin = new Thickness(36, 0, 40, 4);
+            root.Children.Add(_meter);
+        }
 
         // Salidas.
-        TextBlock title = Cells.Label(L.T("Salida", "Output"), 12);
+        TextBlock title = Cells.Label(_input ? L.T("Entrada", "Input") : L.T("Salida", "Output"), 12);
         title.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Gray);
         title.Margin = new Thickness(0, 12, 0, 4);
         root.Children.Add(title);
         root.Children.Add(new ThinScrollViewer(RowHeight, MaxVisibleRows * RowHeight) { Content = _list });
 
-        root.Children.Add(host.CreateFooter(L.T("Mezclador de volumen", "Volume mixer"), ShellLauncher.VolumeMixerUri));
+        root.Children.Add(_input
+            ? host.CreateFooter(L.T("Configuración de sonido", "Sound settings"), ShellLauncher.SoundSettingsUri)
+            : host.CreateFooter(L.T("Mezclador de volumen", "Volume mixer"), ShellLauncher.VolumeMixerUri));
         ApplySnapshot(_audio.Current);
         RefreshOutputs();
         return root;
@@ -78,6 +103,7 @@ internal sealed class VolumePanel : FlyoutContent
             _audio.OutputsChanged += RefreshOutputs;
         }
         ApplySnapshot(_audio.Current);
+        if (_input) StartMeter();
         _opening = true; // lo que cambió con el panel cerrado aparece ya puesto, sin animar
         RefreshOutputs();
         _opening = false;
@@ -85,10 +111,41 @@ internal sealed class VolumePanel : FlyoutContent
 
     public override void OnClosed()
     {
+        if (_input) StopMeter();
         if (!_subscribed) return;
         _subscribed = false;
         _audio.Changed -= OnChanged;
         _audio.OutputsChanged -= RefreshOutputs;
+    }
+
+    // ---- Medidor de entrada (solo Input, solo abierto) ----
+
+    private void StartMeter()
+    {
+        _audio.StartMetering();
+        _meterShown = 0;
+        _meter.Set(0, false);
+        _meterTimer ??= new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(50),
+        };
+        _meterTimer.Tick -= OnMeterTick;
+        _meterTimer.Tick += OnMeterTick;
+        _meterTimer.Start();
+    }
+
+    private void StopMeter()
+    {
+        _meterTimer?.Stop();
+        _audio.StopMetering();
+    }
+
+    private void OnMeterTick(object? sender, EventArgs e)
+    {
+        double next = MicText.MeterNext(_meterShown, MicText.MeterFraction(_audio.ReadPeak()));
+        if (next == _meterShown) return;
+        _meterShown = next;
+        _meter.Set(next, false);
     }
 
     // ---- Volumen ----
@@ -98,7 +155,7 @@ internal sealed class VolumePanel : FlyoutContent
     private void ApplySnapshot(VolumeSnapshot snapshot)
     {
         _snapshot = snapshot;
-        string glyph = VolumeText.Glyph(snapshot);
+        string glyph = GlyphFor(snapshot);
         if (_muteGlyph is not null && _muteGlyph.Text != glyph) _muteGlyph.Text = glyph;
         string tip = snapshot.Muted ? L.T("Quitar silencio", "Unmute") : L.T("Silenciar", "Mute");
         if (_muteButton is not null && _muteButton.ToolTip as string != tip) _muteButton.ToolTip = tip;
@@ -141,7 +198,7 @@ internal sealed class VolumePanel : FlyoutContent
         _list.Children.Clear();
         if (outputs.Count == 0)
         {
-            TextBlock none = Cells.Label(L.T("No hay dispositivos de salida", "No output devices"), 13);
+            TextBlock none = Cells.Label(_input ? L.T("No hay dispositivos de entrada", "No input devices") : L.T("No hay dispositivos de salida", "No output devices"), 13);
             none.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Gray);
             none.Margin = new Thickness(8, 0, 8, 0);
             _list.Children.Add(new Border { Height = RowHeight, Child = none });
@@ -157,7 +214,7 @@ internal sealed class VolumePanel : FlyoutContent
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        TextBlock speaker = Cells.Glyph(SpeakerGlyph, 14);
+        TextBlock speaker = Cells.Glyph(_input ? MicText.GlyphOn : SpeakerGlyph, 14);
         TextBlock name = Cells.Label(output.Name, 13);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.Margin = new Thickness(10, 0, 8, 0);

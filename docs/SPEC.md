@@ -40,7 +40,7 @@ se desactiva o se desinstala.
 | Arranque hasta barra visible | ≤ 500 ms hasta el primer render (era 400; aceptado provisorio en T13c: se midieron 479 ms, a investigar; ReadyToRun; la barra se muestra antes de crear `ShellManager`, bandeja y tareas llegan después del primer render) |
 | Animación de ancho (modo Dinámica / Islas) | 150 ms, sin caer frames, sin blur por software |
 | Visualizer de multimedia | Muestreo de 20 Hz (timer de 50 ms) solo mientras suena algo; detenido en pausa, sin sesión, con animaciones apagadas, con la vista descargada o con la barra auto-ocultada |
-| Widgets de PLAN §T15 | Disco cada 60 s; GPU y tráfico cada 2 s; resto por eventos (clima cada 30 min); todo solo con la vista cargada y la barra visible |
+| Widgets de PLAN §T15 | Disco cada 60 s; GPU y tráfico cada 2 s; resto por eventos (clima cada 30 min); todo solo con la vista cargada y la barra visible; nivel del micrófono: 20 Hz (timer de 50 ms) y flujo de captura solo con el panel abierto; brillo sin timers (lecturas al cargar, al abrir el panel y tras escribir) |
 | Progreso del panel de multimedia | Un tick de 1 s solo con el panel abierto y la sesión reproduciendo; detenido al pausar y al cerrar el panel |
 
 Reglas: sin Generic Host, GC como ZeroStart (`ConserveMemory=7`, sin server GC), listas virtualizadas, íconos

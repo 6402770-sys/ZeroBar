@@ -1,4 +1,5 @@
 using ZeroBar.Core.Localization;
+using ZeroBar.Core.Status;
 
 namespace ZeroBar.Core.Layout;
 
@@ -19,6 +20,11 @@ public static class WidgetCatalog
         WidgetTypes.Disk => L.T("Disco", "Disk"),
         WidgetTypes.Gpu => "GPU",
         WidgetTypes.Traffic => L.T("Tráfico de red", "Network traffic"),
+        WidgetTypes.Mic => L.T("Micrófono", "Microphone"),
+        WidgetTypes.Brightness => L.T("Brillo", "Brightness"),
+        WidgetTypes.Bluetooth => "Bluetooth",
+        WidgetTypes.PowerPlan => L.T("Plan de energía", "Power plan"),
+        WidgetTypes.Language => L.T("Idioma", "Language"),
         WidgetTypes.Spacer => L.T("Espaciador", "Spacer"),
         WidgetTypes.Separator => L.T("Separador", "Separator"),
         _ => type,
@@ -39,6 +45,11 @@ public static class WidgetCatalog
         WidgetTypes.Disk => "",
         WidgetTypes.Gpu => "",
         WidgetTypes.Traffic => "",
+        WidgetTypes.Mic => MicText.GlyphOn,
+        WidgetTypes.Brightness => BrightnessText.Glyph,
+        WidgetTypes.Bluetooth => BluetoothText.Glyph,
+        WidgetTypes.PowerPlan => PowerPlanText.Glyph,
+        WidgetTypes.Language => LanguageText.Glyph,
         WidgetTypes.Spacer => "",
         WidgetTypes.Separator => "",
         _ => "",

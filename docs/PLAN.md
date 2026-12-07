@@ -32,9 +32,10 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
 | T14 | Instalador Inno Setup | light | T13 | pendiente |
 | T15a | Widgets: Disco, GPU, Tráfico de red | medium | T11 | hecho |
-| T15b | Widgets: Micrófono, Brillo, Bluetooth, Plan de energía, Idioma | medium | T15a | pendiente |
+| T15b | Widgets: Micrófono, Brillo, Bluetooth, Plan de energía, Idioma | medium | T15a | hecho |
 | T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | pendiente |
 | T15d | Widgets: Clima, Pomodoro, Notas y pendientes, No molestar | medium | T15a | pendiente |
+| T15e | Configuración → Widgets: arrastrar del catálogo a cualquier zona (además del clic) | medium | T15d | pendiente |
 
 ### T1 Scaffold (light)
 `ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y
@@ -123,6 +124,10 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   Papelera (cantidad y tamaño por `SHQueryRecycleBin`, abrir, vaciar con confirmación).
 - **T15d** Clima (Open-Meteo sin clave, ciudad elegida en opciones, refresco cada 30 min), Pomodoro, Notas y pendientes (JSON en
   `%LOCALAPPDATA%\ZeroBar`), No molestar (estado y alternar; factibilidad primero).
+- **T15e** (pedido del usuario 2026-12-07, para después de T15d) En Configuración → Widgets, además del clic para agregar, arrastrar
+  un widget del catálogo y soltarlo en cualquier zona de la barra (izquierda/centro/derecha), en la posición donde se suelta.
+- **Partición real** (2026-12-07): T15b en dos workers (b1 Micrófono+Brillo, b2 Bluetooth+Plan+Idioma); T15c = c1 Título, Controles
+  y Papelera (medium) + c2 Escritorios virtuales (heavy: API interna no documentada, degradar sin romper).
 
 ## Decisiones
 - 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinámicos son

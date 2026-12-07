@@ -36,6 +36,11 @@ public partial class App : Application
     private TasksModel? _tasks;
     private TrayModel? _tray;
     private AudioEndpointWatcher? _audio;
+    private AudioEndpointWatcher? _mic;
+    private BrightnessService? _brightness;
+    private BluetoothWatcher? _bluetooth;
+    private PowerPlanWatcher? _powerPlan;
+    private InputLanguageWatcher? _language;
     private NetworkStatusWatcher? _network;
     private WifiService? _wifi;
     private PowerStatusWatcher? _power;
@@ -83,6 +88,11 @@ public partial class App : Application
         // Volumen, red y batería: cada vigilante se suscribe al sistema solo mientras algún widget lo escucha (los eventos llegan en hilos ajenos y se pasan al de UI).
         Action<Action> post = action => Dispatcher.BeginInvoke(action);
         _audio = new AudioEndpointWatcher(post);
+        _mic = new AudioEndpointWatcher(post, AudioFlow.Capture); // micrófono (T15b): como el volumen, escucha solo con el widget o su panel
+        _brightness = new BrightnessService(post); // brillo (T15b): sin vigilancia; lee al cargar el widget y al abrir su panel
+        _bluetooth = new BluetoothWatcher(post); // Bluetooth, plan de energía e idioma (T15b): por eventos, solo con el widget o su panel escuchando
+        _powerPlan = new PowerPlanWatcher(post);
+        _language = new InputLanguageWatcher(post);
         _network = new NetworkStatusWatcher(post);
         _power = new PowerStatusWatcher(post);
         _wifi = new WifiService();
@@ -94,7 +104,7 @@ public partial class App : Application
             if (shell.NotificationArea is { } area) _tray?.Attach(area);
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _network, _power, _wifi, _media,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _network, _power, _wifi, _media,
             openSettings: () => OpenSettings(SettingsPage.General),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
         // Recorte de memoria 30 s después de la última interacción (SPEC §Presupuesto); también tras el arranque y al cerrar ventanas propias.
@@ -282,6 +292,11 @@ public partial class App : Application
             // Antes de restaurar, por lo mismo: sin más eventos de la bandeja de ManagedShell ni del registro (espera y evento liberados).
             ("soltar la bandeja", () => _tray?.Dispose()),
             ("soltar el audio", () => _audio?.Dispose()),
+            ("soltar el micrófono", () => _mic?.Dispose()),
+            ("soltar el brillo", () => _brightness?.Dispose()),
+            ("soltar Bluetooth", () => _bluetooth?.Dispose()),
+            ("soltar el plan de energía", () => _powerPlan?.Dispose()),
+            ("soltar el idioma", () => _language?.Dispose()),
             ("soltar la red", () => _network?.Dispose()),
             ("soltar el Wi-Fi", () => _wifi?.Dispose()),
             ("soltar la batería", () => _power?.Dispose()),

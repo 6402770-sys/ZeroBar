@@ -29,9 +29,11 @@ internal abstract class GlyphStatusView : ClickableCellView
     /// <summary>Se descarga: soltar el vigilante (las vistas se recrean al recargar los ajustes y los eventos estáticos no sueltan solos).</summary>
     protected abstract void Detach();
 
-    protected void Show(string glyph, string tip)
+    protected void Show(string glyph, string tip, bool dimmed = false)
     {
         if (_glyph.Text != glyph) _glyph.Text = glyph;
+        double opacity = dimmed ? 0.4 : 1; // sin dispositivo (micrófono, brillo): glifo atenuado
+        if (_glyph.Opacity != opacity) _glyph.Opacity = opacity;
         SetTip(tip);
     }
 }

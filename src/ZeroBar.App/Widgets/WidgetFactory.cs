@@ -23,6 +23,11 @@ public static class WidgetFactory
         WidgetTypes.Disk => new DiskView(instance, context),
         WidgetTypes.Gpu => new GpuView(instance, context),
         WidgetTypes.Traffic => new TrafficView(instance, context),
+        WidgetTypes.Mic => new MicView(instance, context),
+        WidgetTypes.Brightness => new BrightnessView(instance, context),
+        WidgetTypes.Bluetooth => new BluetoothView(instance, context),
+        WidgetTypes.PowerPlan => new PowerPlanView(instance, context),
+        WidgetTypes.Language => new LanguageView(instance, context),
         _ => null,
     };
 }

@@ -33,6 +33,18 @@ public static class ShellLauncher
     /// <summary>Estado de la red (pie del panel de Tráfico).</summary>
     public const string NetworkStatusUri = "ms-settings:network-status";
 
+    /// <summary>Configuración de pantalla (pie del panel de Brillo).</summary>
+    public const string DisplaySettingsUri = "ms-settings:display";
+
+    /// <summary>Configuración de Bluetooth (pie del panel de Bluetooth).</summary>
+    public const string BluetoothSettingsUri = "ms-settings:bluetooth";
+
+    /// <summary>Opciones de energía (pie del panel de Plan de energía).</summary>
+    public const string PowerSettingsUri = "ms-settings:powersleep";
+
+    /// <summary>Idioma y región (pie del panel de Idioma).</summary>
+    public const string LanguageSettingsUri = "ms-settings:regionlanguage";
+
     /// <summary>Abre <paramref name="uri"/> con el shell. Si falla lo registra y sigue (un clic que no hace nada es mejor que una excepción en la barra).</summary>
     public static void OpenUri(string uri)
     {

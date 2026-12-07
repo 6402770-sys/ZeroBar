@@ -62,7 +62,7 @@ public sealed class BarController
     private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
-        TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
+        TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, AudioEndpointWatcher mic, BrightnessService brightness, BluetoothWatcher bluetooth, PowerPlanWatcher powerPlan, InputLanguageWatcher language, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
         MediaWatcher media, Action openSettings, Action restoreTaskbar)
     {
         _window = window;
@@ -80,6 +80,11 @@ public sealed class BarController
             Tasks = tasks,
             Tray = tray,
             Audio = audio,
+            Mic = mic,
+            Brightness = brightness,
+            Bluetooth = bluetooth,
+            PowerPlan = powerPlan,
+            Language = language,
             Network = network,
             Power = power,
             Wifi = wifi,
