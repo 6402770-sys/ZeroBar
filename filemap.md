@@ -6,6 +6,8 @@ HANDOFF.md — estado actual para retomar
 README.md — presentación del proyecto (es/en), instalación, cómo volver a la barra de Windows, compilar
 installer/ZeroBar.iss — instalador Inno Setup por usuario (origen: ZeroStart); antes de instalar y al desinstalar corre --restore-taskbar
 installer/build.ps1 — publish + Setup + zip portable + .sha256 en dist (versión de Directory.Build.props)
+tools/log-report.ps1 — resumen de zerobar.log (sesiones, WARN/ERROR agrupados, ráfagas, bloqueos de UI); -Since/-Sessions/-All/-Detailed
+tools/stress.ps1 — prueba de estrés en vivo que corre el usuario (reinicios del Explorador, cursor al borde, pantalla completa, --quit, crash) con invariantes de la barra nativa; resumen en artifacts\stress-*.txt
 LICENSE — MIT (copia de ZeroStart)
 docs/SPEC.md — especificación del MVP (objetivos, arquitectura, bordes dinámicos, diseño)
 docs/PLAN.md — tareas, tiers, estado y decisiones

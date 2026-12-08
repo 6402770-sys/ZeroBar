@@ -7,6 +7,7 @@ Reemplazo de la barra de tareas de Windows 11. C# / .NET 10 / WPF + WPF-UI, Mana
 - Test: `dotnet test ZeroBar.sln`
 - Run: `dotnet run --project src/ZeroBar.App`
 - Rescate de la barra nativa: `dotnet run --project src/ZeroBar.App -- --restore-taskbar`
+- Cazar bugs (los corre el usuario en su terminal; el log real no se ve desde las herramientas): `powershell -NoProfile -ExecutionPolicy Bypass -File tools\log-report.ps1` y `tools\stress.ps1` (este reinicia el Explorador y mata ZeroBar)
 
 ## Reglas no obvias
 - La barra nativa SIEMPRE vuelve si ZeroBar deja de correr (SPEC §Invariante de seguridad). Todo camino de salida nuevo la restaura.

@@ -83,6 +83,18 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: herramientas para cazar bugs (commiteado)
+- `tools\log-report.ps1` (savvy-medium): probado con una copia del log real (sesiones, grupos WARN/ERROR, ráfagas, bloqueos de UI; ~1 s).
+  Ya mostró cosas para mirar: `no se pudo iniciar ManagedShell` ERROR x4 (FileNotFoundException), 35 bloqueos de UI (máx. 687 ms, casi
+  todos en `OnFirstRender`), 2 caídas restauradas por el watchdog.
+- `tools\stress.ps1` (savvy-careful): NO ejecutado por nadie todavía (reinicia el Explorador, mueve el cursor, mata ZeroBar). Solo
+  verificados el parseo y la interop de lectura. Lo corre el usuario; al final llama a log-report con `-Since` y guarda `artifacts\stress-*.txt`.
+- Corrido por el usuario con el publish nuevo (2026-12-08 17:41, 101 s): 7/7 PASS. Reinicios: la nativa se ve 110-222 ms tras cada
+  reinicio del Explorador (antes de que ZeroBar la detecte) y 0 ms con el cursor en el borde; `--quit` la devuelve en 4 ms; crash →
+  watchdog en 73 ms (con ZeroBar recién arrancado, 0,5 s). Tras dos reinicios seguidos Windows no relanza el Explorador solo (el
+  script lo arranca a mano a los 10 s): comportamiento de Windows, no de ZeroBar. Commiteado.
+- Mejora posible, no pedida: bajar esos ~200 ms de nativa visible tras reiniciar el Explorador.
+
 ### 2026-12-08: la barra nativa volvía al tocar el borde inferior (APROBADO por el usuario en vivo con el publish, commiteado)
 La versión instalada (0.1.0) no lo tiene hasta armar un Setup nuevo (`installer\build.ps1`).
 - Causa (log real): tras un reinicio del Explorador, él mismo mostró su barra ~10 veces en 0.5 s; `TaskbarShowWatcher` pasó el límite
