@@ -83,6 +83,10 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: release v0.1.1 publicada en GitHub (pedido del usuario)
+- https://github.com/6402770-sys/ZeroBar/releases/tag/v0.1.1 (Latest; tag en 44fb1fc): Setup, zip y .sha256 de `dist\`. Notas
+  bilingües como la 0.1.0: corrección de la barra nativa que reaparecía + scripts de desarrollo. `main` pusheado.
+
 ### 2026-12-08: Setup 0.1.1 armado, instalado por el usuario y commiteado (corre desde `%LOCALAPPDATA%\Programs\ZeroBar`)
 - `Directory.Build.props` 0.1.0 → 0.1.1 (no pisar los archivos de la release 0.1.0). `dist\ZeroBar-Setup-0.1.1.exe` (68,6 MB) y
   `dist\ZeroBar-0.1.1-win-x64.zip` con sus .sha256. Incluye el re-ocultado sin rendirse y el arranque más rápido (32).
