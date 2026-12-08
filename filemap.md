@@ -69,6 +69,7 @@ src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVE
 src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T5c): hooks de eventos acotados + EnumWindows por tanda; avisa si alguna ventana toca la barra
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
+src/ZeroBar.Platform/Shell/DragWheelHook.cs — hook WH_MOUSE del propio hilo solo mientras dura un DoDragDrop: avisa la rueda (el bucle de arrastre de OLE la descarta) para scrollear la página Widgets arrastrando
 src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema (CsWin32)
 src/ZeroBar.Platform/Startup/RunKey.cs — escribe/borra HKCU...RunZeroBar según StartupEntry
 src/ZeroBar.Platform/Composition/BackdropCompositor.cs — Windows.UI.Composition detrás de la barra (T5b): cola de despacho y Compositor únicos, DesktopWindowTarget, backdrop + tinte + contorno por superficie y animación de Offset/Size/Opacity (datos planos, sin WPF)

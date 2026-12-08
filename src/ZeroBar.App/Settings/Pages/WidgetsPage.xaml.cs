@@ -8,6 +8,7 @@ using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Status;
+using ZeroBar.Platform.Shell;
 using ZeroBar.Platform.Status;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -222,6 +223,15 @@ public partial class WidgetsPage : Page
     private IEnumerable<WidgetCard> Cards() =>
         _columns.Values.SelectMany(c => c.Cards.Children.OfType<WidgetCard>()).Concat(_groupBoxes.SelectMany(b => b.Cards.Children.OfType<WidgetCard>()));
 
+    /// <summary>La rueda durante un arrastre (<see cref="DragWheelHook"/>): scrollea la página como lo haría WPF (WheelScrollLines × 16 px por muesca).</summary>
+    private void ScrollOnWheel(int delta)
+    {
+        DependencyObject? node = this;
+        while ((node = System.Windows.Media.VisualTreeHelper.GetParent(node)) is not null and not ScrollViewer) { }
+        if (node is ScrollViewer scroller)
+            scroller.ScrollToVerticalOffset(scroller.VerticalOffset - delta / 120.0 * SystemParameters.WheelScrollLines * 16);
+    }
+
     // ---- Elegir, quitar, mover ----
 
     private void SelectWidget(string id)
@@ -269,6 +279,7 @@ public partial class WidgetsPage : Page
         _pressed = null;
         _drag = (card.WidgetId, card.WidgetType, card.Zone);
         card.Opacity = 0.5;
+        using var wheel = DragWheelHook.Start(ScrollOnWheel); // el bucle de arrastre descarta la rueda: sin esto no se puede scrollear arrastrando
         try { DragDrop.DoDragDrop(card, new DataObject(DragFormat, card.WidgetId), DragDropEffects.Move); }
         finally
         {
@@ -1085,6 +1096,7 @@ public partial class WidgetsPage : Page
         button.ReleaseMouseCapture();
         _drag = (null, press.Type, null);
         button.Opacity = 0.5;
+        using var wheel = DragWheelHook.Start(ScrollOnWheel);
         try { DragDrop.DoDragDrop(button, new DataObject(DragFormat, press.Type), DragDropEffects.Copy); }
         finally
         {

@@ -102,6 +102,12 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-07 (29): pedido del usuario antes de la vista previa: scrollear con la rueda mientras se arrastra en Configuración → Widgets.
+Causa: el bucle modal de DoDragDrop descarta WM_MOUSEWHEEL. Arreglo SIN commit, publicado: `Platform/Shell/DragWheelHook` (WH_MOUSE del
+propio hilo, solo durante el arrastre, [UnmanagedCallersOnly]) + `WidgetsPage.ScrollOnWheel` (ScrollViewer ancestro, WheelScrollLines × 16
+px). En los dos arrastres (fichas y catálogo). APROBADO por el usuario y commiteado ("Widgets: rueda …"). Siguiente: vista previa de
+ventanas (maqueta primero).
+
 ### 2026-12-07 (28): prueba del resto de T17. Aprobados: Selector de ventanas, Centro de control, VS Code ("creo que funciona bien"); Apagado
 asumido OK. Aplicaciones, Comando personalizado y Monitor de servidores sin configurar "solo mandan a Widgets" (se abría la página sin elegir
 el widget). Arreglo SIN commit, publicado: `WidgetServices.OpenWidgetSettings(id)` → `App.OpenSettings(Widgets, id)` →

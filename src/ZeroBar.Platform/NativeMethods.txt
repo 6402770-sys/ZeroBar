@@ -258,3 +258,8 @@ IDesktopWallpaper
 DesktopWallpaper
 SendInput
 INPUT
+SetWindowsHookEx
+UnhookWindowsHookEx
+CallNextHookEx
+GetCurrentThreadId
+MOUSEHOOKSTRUCTEX
