@@ -117,7 +117,7 @@ T14b (2026-12-07): `installer/ZeroBar.iss` + `installer/build.ps1` copiados de Z
 antes de instalar y al desinstalar corre `--restore-taskbar` (el instalado y el exe de "Iniciar con Windows"), nunca taskkill ni
 Restart Manager (matarían al watchdog con la barra nativa oculta); al desinstalar no borra `%LOCALAPPDATA%\Zero\theme.json`
 (compartido). Sin página para el botón Zero: el ajuste ya está en Configuración → General (T14a, default arrancar ZeroStart).
-Versión 0.1.0 (la de Directory.Build.props). Release en GitHub solo con pedido explícito.
+Versión 0.1.1 (la de Directory.Build.props; 0.1.0 es la release publicada). Release en GitHub solo con pedido explícito.
 
 ### T15 Widgets nuevos (pedido del usuario 2026-12-07: "Todos" de los 16 propuestos)
 Reglas comunes (diseño del orquestador): cada widget sigue el patrón de `StatsView`/`GlyphStatusViews` (glifo Segoe Fluent +

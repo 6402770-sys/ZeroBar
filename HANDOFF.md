@@ -83,6 +83,12 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: Setup 0.1.1 armado, instalado por el usuario y commiteado (corre desde `%LOCALAPPDATA%\Programs\ZeroBar`)
+- `Directory.Build.props` 0.1.0 → 0.1.1 (no pisar los archivos de la release 0.1.0). `dist\ZeroBar-Setup-0.1.1.exe` (68,6 MB) y
+  `dist\ZeroBar-0.1.1-win-x64.zip` con sus .sha256. Incluye el re-ocultado sin rendirse y el arranque más rápido (32).
+- Se cerró la ZeroBar de `artifacts\publish` con `--quit` para poder publicar. El usuario instaló el Setup (0.1.1 verificada
+  corriendo, principal + watchdog); commit "Versión 0.1.1". En `dist\` hay un `ZeroBar-Setup-0.0.0.exe` de las 17:45 que no armó el orquestador (ISCC sin AppVersion): se dejó.
+
 ### 2026-12-08: herramientas para cazar bugs (commiteado)
 - `tools\log-report.ps1` (savvy-medium): probado con una copia del log real (sesiones, grupos WARN/ERROR, ráfagas, bloqueos de UI; ~1 s).
   Ya mostró cosas para mirar: `no se pudo iniciar ManagedShell` ERROR x4 (FileNotFoundException), 35 bloqueos de UI (máx. 687 ms, casi
