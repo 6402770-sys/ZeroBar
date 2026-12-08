@@ -16,4 +16,12 @@ public static class TaskbarPolicy
     /// </summary>
     public static bool IsExplorerRestart(nint savedTray, uint savedPid, nint currentTray, uint currentPid)
         => currentTray != 0 && (currentTray != savedTray || currentPid != savedPid);
+
+    /// <summary>
+    /// ¿Terminó el Explorador que se estaba vigilando y toca buscar la barra nueva sin esperar a <c>TaskbarCreated</c>? Solo si no
+    /// se restauró ya la nativa (después de eso nada oculta nada) y el aviso es del proceso vigente: la espera de uno anterior
+    /// (reemplazado por un reinicio) no cuenta.
+    /// </summary>
+    public static bool ShouldWatchForNewTray(bool restored, uint exitedPid, uint currentPid)
+        => !restored && exitedPid != 0 && exitedPid == currentPid;
 }

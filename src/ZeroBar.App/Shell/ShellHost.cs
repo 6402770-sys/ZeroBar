@@ -31,10 +31,14 @@ public sealed class ShellHost
     private readonly TaskbarShowWatcher _watcher = new(NativeTaskbar.Hide);
     // Diagnóstico: más de 20 cambios de orden Z de la barra en 2 s es una pelea con otra ventana (se avisa una vez por ráfaga).
     private readonly BurstDetector _zOrderBurst = new(20, TimeSpan.FromSeconds(2));
+    // Detecta la barra nueva sin esperar a TaskbarCreated (llega 6 a 11 s tarde): espera la muerte del Explorador vigilado y, solo
+    // desde entonces y hasta 30 s, engancha un hook global temporal de EVENT_OBJECT_SHOW. Sus avisos llegan por el hilo de UI.
+    private readonly ExplorerRestartWatcher _restartWatcher;
 
     private ShellManager? _shell;
     private nint _hwnd, _tray;
     private uint _explorerPid;
+    private bool _adoptedEarly; // la barra actual se tomó por el hook, antes de TaskbarCreated: ese mensaje la reafirma una vez
     private volatile int _savedState = NoState; // estado original de la nativa; lo leen también los handlers de otros hilos
     private bool _layoutQueued, _forceLayout, _fullScreenActive;
     private (PixelRect Window, PixelRect Reserved, BarEdge Edge, nint Tray) _lastApplied;
@@ -46,6 +50,7 @@ public sealed class ShellHost
         _settings = settings;
         _monitor = monitor;
         _stateFile = stateFile;
+        _restartWatcher = new ExplorerRestartWatcher(action => _dispatcher.BeginInvoke(action));
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -144,8 +149,10 @@ public sealed class ShellHost
         Log.Info($"restaurando la barra nativa ({reason})");
 
         bool restored = false, shellDisposed = false;
+        // Primero la espera del Explorador y el hook temporal, antes de devolver la nativa: nada debe volver a ocultarla después.
         var failed = SafeSteps.Run(
         [
+            ("restartWatcher.Dispose", _restartWatcher.Dispose),
             ("watcher.Detach", _watcher.Detach),
             ("restaurar la barra nativa", () =>
             {
@@ -249,6 +256,7 @@ public sealed class ShellHost
         NativeTaskbar.Hide(tray);
         ApplyLayout();
         _watcher.Attach(tray, _explorerPid);
+        WatchExplorer(_explorerPid);
         Log.Info($"barra nativa oculta (Explorador {_explorerPid})");
     }
 
@@ -257,17 +265,90 @@ public sealed class ShellHost
         nint tray = NativeTaskbar.FindExplorerTray();
         uint pid = NativeTaskbar.ProcessIdOf(tray);
         Log.Info($"TaskbarCreated recibido (barra del Explorador {tray}, pid {pid})");
-        if (!TaskbarPolicy.IsExplorerRestart(_tray, _explorerPid, tray, pid)) return;
+        if (!TaskbarPolicy.IsExplorerRestart(_tray, _explorerPid, tray, pid))
+        {
+            if (_adoptedEarly && tray == _tray && pid == _explorerPid) ReassertEarlyAdoption();
+            return;
+        }
+        AdoptNewTray(tray, pid, early: false);
+    }
+
+    /// <summary>
+    /// Toma la barra de un Explorador nuevo: la oculta, rehace el AppBar y la layout, y vuelve a vigilarla. Lo comparten
+    /// <c>TaskbarCreated</c> y la detección temprana por el hook; la segunda en llegar ya no ve un reinicio (misma barra y pid)
+    /// y no hace nada.
+    /// </summary>
+    private void AdoptNewTray(nint tray, uint pid, bool early)
+    {
+        if (_restored || !TaskbarPolicy.IsExplorerRestart(_tray, _explorerPid, tray, pid)) return;
 
         Log.Info($"el Explorador se reinició (barra {_tray} -> {tray}, pid {_explorerPid} -> {pid})");
         if (_savedState == NoState && !CaptureState(tray)) return; // no había Explorador al arrancar
+        _restartWatcher.StopTrayHook(); // ya hay barra nueva: el hook temporal no hace falta
         _tray = tray;
         _explorerPid = pid;
+        _adoptedEarly = early;
         NativeTaskbar.Hide(tray);
         _appBar.Remove();
         ApplyLayout();
         _watcher.Attach(tray, pid);
+        WatchExplorer(pid);
     }
+
+    /// <summary>
+    /// <c>TaskbarCreated</c> llegó después de haber tomado la barra por el hook: el Explorador recién la anuncia como lista, así que se
+    /// repite una vez el ocultado y el AppBar por si lo hecho cuando todavía se inicializaba no quedó (ambos son idempotentes).
+    /// </summary>
+    private void ReassertEarlyAdoption()
+    {
+        _adoptedEarly = false;
+        if (_restored) return;
+        Log.Info("TaskbarCreated tras la detección temprana: se reafirma el ocultado y el AppBar");
+        NativeTaskbar.Hide(_tray);
+        _appBar.Remove();
+        ApplyLayout();
+    }
+
+    private void WatchExplorer(uint pid) => _restartWatcher.Watch(pid, () => OnExplorerExited(pid));
+
+    /// <summary>El Explorador vigilado murió (hilo de UI): desde ahora y hasta 30 s se busca su barra nueva con el hook temporal.</summary>
+    private void OnExplorerExited(uint pid)
+    {
+        try
+        {
+            if (!TaskbarPolicy.ShouldWatchForNewTray(_restored, pid, _explorerPid)) return;
+            Log.Info($"el Explorador terminó (pid {pid}); vigilando la barra nueva");
+            _restartWatcher.StartTrayHook(OnNewTrayShown, OnTrayHookTimeout);
+
+            // Por si el Explorador nuevo ya mostró su barra antes de que el hook estuviera enganchado.
+            nint tray = NativeTaskbar.FindExplorerTray();
+            if (tray != 0) AdoptNewTray(tray, NativeTaskbar.ProcessIdOf(tray), early: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo vigilar la barra nueva tras terminar el Explorador", ex);
+        }
+    }
+
+    /// <summary>El hook vio un <c>Shell_TrayWnd</c> ajeno mostrarse (hilo de UI, el hook ya se soltó): se lo toma sin esperar a <c>TaskbarCreated</c>.</summary>
+    private void OnNewTrayShown(nint tray)
+    {
+        try
+        {
+            if (_restored) return;
+            uint pid = NativeTaskbar.ProcessIdOf(tray);
+            Log.Info($"barra nueva detectada antes de TaskbarCreated (barra {tray}, pid {pid})");
+            if (pid == 0) return; // ya no existe; queda TaskbarCreated
+            AdoptNewTray(tray, pid, early: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudo tomar la barra nueva detectada por el hook", ex);
+        }
+    }
+
+    private void OnTrayHookTimeout()
+        => Log.Info($"sin barra nueva en {ExplorerRestartWatcher.TrayHookCap.TotalSeconds:0} s; se espera TaskbarCreated");
 
     private void StartShellManager()
     {

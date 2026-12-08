@@ -102,6 +102,18 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-07 (31) — LEER PRIMERO: pedido "primero lo más fácil": tabla del PLAN, T14b instalador, reinicio del Explorador. APROBADO por el usuario en vivo ("Todo anduvo") y commiteado.
+- Tabla del PLAN corregida (T13 hecha, T14a hecha, T14b nueva).
+- T14b (orquestador): `installer/ZeroBar.iss` + `installer/build.ps1` (de ZeroStart; PLAN §T14). `--restore-taskbar` antes de instalar y
+  al desinstalar (instalado + exe del valor Run), nunca taskkill/Restart Manager; Run se repunta a `{app}\ZeroBar.exe`. README
+  "Instalación". `dist\ZeroBar-Setup-0.1.0.exe` armado. Release en GitHub solo con pedido explícito.
+- Reinicio del Explorador (savvy-careful, revisado): `Platform/Shell/ExplorerRestartWatcher` (espera del proceso sin sondeo + hook global
+  temporal de EVENT_OBJECT_SHOW ≤ 30 s) y `ShellHost.AdoptNewTray`. 1477 tests, Release 0 warnings.
+- Agrupación de apps empaquetadas: verificada en vivo con Terminal fijada + abierta (un solo botón; sin cambios de código).
+- ZeroBar ahora corre instalada en `%LOCALAPPDATA%\Programs\ZeroBar` (Run repuntado). Para probar cambios: `installer\build.ps1` y que el
+  usuario corra el Setup (o cerrar la instalada con `--quit` y lanzar `artifacts\publish\ZeroBar.App.exe`).
+- Siguiente (lo que pida el usuario): arranque de 479 ms, multimonitor/DPI, capturas para el README, release de ZeroBar en GitHub.
+
 ### 2026-12-07 (30): T18 vista previa de ventanas, APROBADA por el usuario en vivo y commiteada ("T18: vista previa de ventanas").
 Maqueta aprobada (PLAN §T18). Worker savvy-careful; revisada por el orquestador. 1473 tests, Release 0 warnings, publish hecho (ZeroBar
 cerrada con `--quit`; la lanza el usuario). Archivos: `App/Widgets/TaskPreview.cs` (controlador + ventana opaca no layered, NOACTIVATE,

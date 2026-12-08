@@ -36,4 +36,20 @@ public class TaskbarPolicyTests
     [Fact]
     public void Explorer_appearing_after_none_at_startup_is_a_restart()
         => Assert.True(TaskbarPolicy.IsExplorerRestart(0, 0, 200, 9));
+
+    [Fact]
+    public void Exit_of_the_current_explorer_starts_the_new_tray_watch()
+        => Assert.True(TaskbarPolicy.ShouldWatchForNewTray(restored: false, exitedPid: 7, currentPid: 7));
+
+    [Fact]
+    public void Exit_of_a_replaced_explorer_is_ignored()
+        => Assert.False(TaskbarPolicy.ShouldWatchForNewTray(restored: false, exitedPid: 7, currentPid: 9));
+
+    [Fact]
+    public void Nothing_is_watched_once_restored()
+        => Assert.False(TaskbarPolicy.ShouldWatchForNewTray(restored: true, exitedPid: 7, currentPid: 7));
+
+    [Fact]
+    public void Pid_zero_is_never_watched()
+        => Assert.False(TaskbarPolicy.ShouldWatchForNewTray(restored: false, exitedPid: 0, currentPid: 0));
 }

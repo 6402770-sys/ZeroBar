@@ -29,14 +29,20 @@ Windows 11 23H2 o posterior (x64), igual que ZeroStart.
 
 ## Instalación
 
-Todavía no hay una versión publicada ni un instalador (llegará con el instalador). Por ahora, compilá desde el código: ver [Compilar](#compilar).
+Descargá `ZeroBar-Setup-<versión>.exe` de [Releases](https://github.com/6402770-sys/ZeroBar/releases) y ejecutalo. Instala para tu usuario, sin pedir permisos de administrador, en `%LOCALAPPDATA%\Programs\ZeroBar`, y agrega ZeroBar al menú Inicio y a Configuración → Aplicaciones.
+
+- **Actualizar:** ejecutá el Setup nuevo. Cierra ZeroBar (dejando la barra de Windows visible) y conserva tu configuración. Si "Iniciar con Windows" apuntaba a una copia suelta, pasa a apuntar a la instalada.
+- **Desinstalar:** desde Configuración → Aplicaciones. Cierra ZeroBar, restaura la barra de Windows, quita "Iniciar con Windows" y pregunta si borrar tus datos (`%LOCALAPPDATA%\ZeroBar`).
+- **Portable:** `ZeroBar-<versión>-win-x64.zip`: descomprimir y ejecutar `ZeroBar.exe`.
+
+Para armar el instalador desde el código: `installer\build.ps1` (requiere Inno Setup 6: `winget install JRSoftware.InnoSetup`). Deja el Setup, el zip y sus `.sha256` en `dist\`.
 
 ## Volver a la barra de Windows
 
 La barra nativa **siempre** vuelve si ZeroBar deja de correr. Si ZeroBar se cierra o se cae (incluso con `taskkill /f`), un watchdog la restaura solo. Si hace falta hacerlo a mano:
 
 1. **Desde la barra:** clic derecho en un lugar vacío de la barra → "Restaurar la barra de Windows".
-2. **Por línea de comandos:** `ZeroBar.App.exe --restore-taskbar`. Cierra la ZeroBar que corre y restaura la barra nativa. Con `ZeroBar.App.exe --restore-taskbar --deep` además reinicia el Explorador de Windows, para borrar un auto-ocultar que haya quedado guardado.
+2. **Por línea de comandos:** `ZeroBar.exe --restore-taskbar`. Cierra la ZeroBar que corre y restaura la barra nativa. Con `ZeroBar.exe --restore-taskbar --deep` además reinicia el Explorador de Windows, para borrar un auto-ocultar que haya quedado guardado.
 3. **Si nada responde:** Administrador de tareas (Ctrl+Shift+Esc) → Explorador de Windows → Reiniciar.
 
 ## Configuración
@@ -82,7 +88,7 @@ Con música sonando, el visualizer del widget de multimedia se redibuja a 20 Hz:
 
 ZeroBar is a complete replacement for the Windows 11 taskbar, with dynamic borders (docked, floating, islands or dynamic) and heavy customization. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use. It is the sibling of [ZeroStart](https://github.com/6402770-sys/ZeroStart): the Zero button opens ZeroStart if installed, otherwise the Windows Start menu.
 
-- **Install:** there is no published release or installer yet (it will come with the installer). For now, build from source: `dotnet build ZeroBar.sln`, then `dotnet run --project src/ZeroBar.App`. Windows 11 23H2+ x64.
+- **Install:** run `ZeroBar-Setup-<version>.exe` from Releases (per user, no admin, in `%LOCALAPPDATA%\Programs\ZeroBar`). Run a newer Setup to update; uninstalling restores the Windows taskbar and asks whether to delete your data. A portable zip is also available. Build the installer with `installer\build.ps1` (Inno Setup 6). Windows 11 23H2+ x64.
 - **Getting the Windows taskbar back:** it returns on its own if ZeroBar closes or crashes (watchdog). Manually: right-click an empty spot on the bar → "Restore the Windows taskbar"; or run `ZeroBar.App.exe --restore-taskbar` (add `--deep` to also restart Explorer); if nothing responds, Task Manager → Windows Explorer → Restart.
 - **Settings:** right-click an empty spot on the bar → ZeroBar settings (General, Appearance, Widgets, About). Data lives in `%LOCALAPPDATA%\ZeroBar` (`settings.json`, `zerobar.log`) and reloads when edited. The theme is shared with ZeroStart via `%LOCALAPPDATA%\Zero\theme.json`.
 - **Privacy:** everything stays local. No telemetry, no accounts, nothing sent over the network by ZeroBar.

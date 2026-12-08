@@ -3,7 +3,9 @@
 CLAUDE.md — reglas para agentes y comandos
 filemap.md — este índice
 HANDOFF.md — estado actual para retomar
-README.md — presentación del proyecto (es/en), cómo volver a la barra de Windows, compilar
+README.md — presentación del proyecto (es/en), instalación, cómo volver a la barra de Windows, compilar
+installer/ZeroBar.iss — instalador Inno Setup por usuario (origen: ZeroStart); antes de instalar y al desinstalar corre --restore-taskbar
+installer/build.ps1 — publish + Setup + zip portable + .sha256 en dist (versión de Directory.Build.props)
 LICENSE — MIT (copia de ZeroStart)
 docs/SPEC.md — especificación del MVP (objetivos, arquitectura, bordes dinámicos, diseño)
 docs/PLAN.md — tareas, tiers, estado y decisiones
@@ -67,6 +69,7 @@ src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
 src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
 src/ZeroBar.Platform/Shell/AppBarRegistration.cs — AppBar propio (ABM_NEW/QUERYPOS/SETPOS/REMOVE) con el rect reservado
 src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVENT_OBJECT_SHOW con límite de frecuencia
+src/ZeroBar.Platform/Shell/ExplorerRestartWatcher.cs — espera la muerte del Explorador vigilado (sin polling) y, solo desde entonces y hasta 30 s, un hook global temporal de EVENT_OBJECT_SHOW que avisa del Shell_TrayWnd nuevo antes de TaskbarCreated
 src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T5c): hooks de eventos acotados + EnumWindows por tanda; avisa si alguna ventana toca la barra
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo

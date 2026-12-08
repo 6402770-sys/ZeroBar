@@ -29,8 +29,9 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T10 | Multimedia y CPU/RAM | medium | T5 | hecho |
 | T11 | Configuración (General, Apariencia, Widgets) | medium | T6–T10 | hecho |
 | T12 | ZeroStart: `toggle-at` y tema compartido (repo ZeroStart) | medium | T3 | hecho |
-| T13 | Arranque con Windows, README y métricas | medium | T11 | pendiente |
-| T14 | Instalador Inno Setup | light | T13 | pendiente |
+| T13 | Arranque con Windows, README y métricas | medium | T11 | hecha |
+| T14a | Botón Zero con ZeroStart cerrado (ajuste) + tecla Win anclada | medium | T13 | hecha |
+| T14b | Instalador Inno Setup | light | T14a | hecha (probada en vivo) |
 | T15a | Widgets: Disco, GPU, Tráfico de red | medium | T11 | hecho |
 | T15b | Widgets: Micrófono, Brillo, Bluetooth, Plan de energía, Idioma | medium | T15a | hecho |
 | T15c | Widgets: Título de ventana, Controles de ventana, Escritorios virtuales, Papelera | medium | T15a | hecho |
@@ -112,6 +113,11 @@ README (es/en, rescate con el Explorador), medición del presupuesto en Release 
 Igual que ZeroStart: Inno Setup por usuario, `--quit` + `--restore-taskbar` al desinstalar, zip portable y .sha256.
 Pedido del usuario (2026-12-05): al instalar, elegir qué hace el botón Zero cuando ZeroStart está instalado pero cerrado
 (arrancar ZeroStart o abrir el Inicio de Windows). Hoy (T7): si ZeroStart corre → `toggle-at`; si no → Inicio de Windows.
+T14b (2026-12-07): `installer/ZeroBar.iss` + `installer/build.ps1` copiados de ZeroStart. Diferencias: se instala como `ZeroBar.exe`;
+antes de instalar y al desinstalar corre `--restore-taskbar` (el instalado y el exe de "Iniciar con Windows"), nunca taskkill ni
+Restart Manager (matarían al watchdog con la barra nativa oculta); al desinstalar no borra `%LOCALAPPDATA%\Zero\theme.json`
+(compartido). Sin página para el botón Zero: el ajuste ya está en Configuración → General (T14a, default arrancar ZeroStart).
+Versión 0.1.0 (la de Directory.Build.props). Release en GitHub solo con pedido explícito.
 
 ### T15 Widgets nuevos (pedido del usuario 2026-12-07: "Todos" de los 16 propuestos)
 Reglas comunes (diseño del orquestador): cada widget sigue el patrón de `StatsView`/`GlyphStatusViews` (glifo Segoe Fluent +
@@ -199,9 +205,13 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   `taskkill /f` (el watchdog restaura en ~50 ms), reinicio del Explorador (dos veces), pantalla completa y
   `--restore-taskbar` con una instancia corriendo. Sin probar en vivo: `--restore-taskbar --deep` y el aviso de
   RoundedTB/TranslucentTB (no estaban corriendo).
-  Pendiente (mejora): el Explorador difunde `TaskbarCreated` 6 a 11 s después de reiniciarse y en ese intervalo la nativa
-  queda visible. Se podría detectar antes con un hook temporal de `EVENT_OBJECT_SHOW` global, activo solo desde que muere
-  el Explorador vigilado hasta que aparece el `Shell_TrayWnd` nuevo.
+  Mejora hecha (2026-12-07, falta probarla en vivo): el Explorador difunde `TaskbarCreated` 6 a 11 s después de reiniciarse y
+  en ese intervalo la nativa quedaba visible. Ahora `Platform/Shell/ExplorerRestartWatcher` espera sin sondeo la muerte del
+  Explorador vigilado (`OpenProcess(SYNCHRONIZE)` + `RegisterWaitForSingleObject`) y, solo desde entonces, engancha un hook
+  global de `EVENT_OBJECT_SHOW` (fuera de contexto, `SKIPOWNPROCESS`) que reconoce el `Shell_TrayWnd` nuevo por su clase. Al
+  primer acierto se suelta y `ShellHost.AdoptNewTray` hace lo mismo que con `TaskbarCreated` (ocultar, AppBar, layout, watcher);
+  cuando ese mensaje llega ya no es un reinicio (misma barra y pid) y solo reafirma una vez el ocultado y el AppBar. Si en
+  30 s no aparece barra, el hook se suelta y manda `TaskbarCreated`. `RestoreAll` desmonta espera y hook antes de devolver la nativa.
 - 2026-12-05 (T5a): `Bar/BarWindow` (vidrio de DWM, sin layered) + `Bar/BarController` (superficies, contenido anclado,
   región y animación). `ShellHost` sigue siendo el único que mueve la ventana y el AppBar; avisa con `LayoutApplied` y
   la barra se redibuja. Un cambio de ajustes que no mueve ventana/reservado/borde no repite `ABM_SETPOS`. Animación
