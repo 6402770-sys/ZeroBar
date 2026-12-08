@@ -85,7 +85,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ### 2026-12-08: release v0.2.0 PUBLICADA (fondo Transparente)
 - https://github.com/6402770-sys/ZeroBar/releases/tag/v0.2.0: Setup, zip y .sha256 de `dist\` (notas en `dist\notes.md`). `Directory.Build.props` 0.2.0.
-  NO instalada en la máquina del usuario (sigue la 0.1.1 hasta que corra el Setup). Pareja: ZeroStart v1.2.0.
+  Instalada en la máquina del usuario (Setup silencioso, 2026-12-08; corre desde `%LOCALAPPDATA%ProgramsZeroBar`). Pareja: ZeroStart v1.2.0.
 - Antes de la release, prueba con música: la sombra en el `ZonePanel` costaba ~2,5× CPU; pasó a ir por widget (commit 9215fbd).
 
 ### 2026-12-08: fondo Transparente (commits "Fondo Transparente" y 9215fbd; probado en vivo)
