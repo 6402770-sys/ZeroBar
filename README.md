@@ -13,6 +13,8 @@ Un reemplazo completo de la barra de tareas de Windows 11, con bordes dinámicos
 - **Barra y modos:** bordes dinámicos propios con cuatro modos (Pegada, Flotante, Islas y Dinámica), arriba o abajo, con alto, radio de esquinas, margen, contorno y fondo (Sólido, Acrílico o Mica) configurables. Los cambios de ancho se animan.
 - **Auto-ocultar:** nunca, siempre, o cuando una ventana la toca; vuelve al llevar el mouse al borde.
 - **Tareas:** apps fijadas y abiertas; clic activa o minimiza, clic del medio abre otra instancia, clic derecho abre el menú, y arrastrar reordena (una abierta soltada entre las fijadas queda fijada).
+- **Vista previa de ventanas:** al dejar el mouse sobre una app abierta aparecen miniaturas en vivo de sus ventanas; clic para traerla, × para cerrarla.
+- **Widgets:** más de 30 para elegir y acomodar arrastrando en Configuración → Widgets: disco, GPU, tráfico de red, micrófono, brillo, Bluetooth, plan de energía, idioma, título y controles de ventana, escritorios virtuales, papelera, clima, Pomodoro, notas, No molestar, notificaciones, actualizaciones (Windows Update, winget, Scoop), fondos de pantalla, VS Code, lanzadores de apps, comandos propios, monitor de servidores, centro de control, menú de apagado, selector de ventanas y grupos.
 - **Botón Zero:** abre ZeroStart anclado al botón, o el Inicio de Windows si ZeroStart no responde.
 - **Bandeja:** íconos del área de notificación, con promoción de íconos por arrastre.
 - **Reloj, volumen, red y batería:** con paneles propios (volumen y salidas de audio, Wi-Fi con lista de redes y conexión automática).
@@ -53,7 +55,7 @@ Los datos están en `%LOCALAPPDATA%\ZeroBar`: `settings.json` y `zerobar.log`. Z
 
 ## Datos y privacidad
 
-Todo es local. ZeroBar no tiene telemetría ni cuentas y no envía nada por la red; lo único que toca la red es lo que ya hace Windows (por ejemplo, el panel de Wi-Fi consulta y conecta redes con el sistema).
+Todo es local. ZeroBar no tiene telemetría ni cuentas. Solo usa la red en los widgets que la necesitan, y solo si los agregás: **Clima** (consulta [Open-Meteo](https://open-meteo.com) con la ciudad que elegís), **Monitor de servidores** (prueba las direcciones que cargás), **Actualizaciones** (winget y Scoop consultan sus fuentes; Windows Update lo hace el sistema) y **Comando personalizado** (lo que haga tu comando). El panel de Wi-Fi conecta redes con el propio Windows.
 
 ## Compilar
 
@@ -88,10 +90,11 @@ Con música sonando, el visualizer del widget de multimedia se redibuja a 20 Hz:
 
 ZeroBar is a complete replacement for the Windows 11 taskbar, with dynamic borders (docked, floating, islands or dynamic) and heavy customization. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use. It is the sibling of [ZeroStart](https://github.com/6402770-sys/ZeroStart): the Zero button opens ZeroStart if installed, otherwise the Windows Start menu.
 
+- **Features:** four border modes (docked, floating, islands, dynamic), auto-hide, pinned and open apps with live window previews on hover, the Zero button for ZeroStart, tray, and 30+ widgets you drag into place (clock, volume, Wi-Fi, media, CPU/RAM, disk, GPU, weather, Pomodoro, notes, notifications, updates, wallpapers, VS Code, app launchers, custom commands, server monitor, control center, groups and more).
 - **Install:** run `ZeroBar-Setup-<version>.exe` from Releases (per user, no admin, in `%LOCALAPPDATA%\Programs\ZeroBar`). Run a newer Setup to update; uninstalling restores the Windows taskbar and asks whether to delete your data. A portable zip is also available. Build the installer with `installer\build.ps1` (Inno Setup 6). Windows 11 23H2+ x64.
 - **Getting the Windows taskbar back:** it returns on its own if ZeroBar closes or crashes (watchdog). Manually: right-click an empty spot on the bar → "Restore the Windows taskbar"; or run `ZeroBar.App.exe --restore-taskbar` (add `--deep` to also restart Explorer); if nothing responds, Task Manager → Windows Explorer → Restart.
 - **Settings:** right-click an empty spot on the bar → ZeroBar settings (General, Appearance, Widgets, About). Data lives in `%LOCALAPPDATA%\ZeroBar` (`settings.json`, `zerobar.log`) and reloads when edited. The theme is shared with ZeroStart via `%LOCALAPPDATA%\Zero\theme.json`.
-- **Privacy:** everything stays local. No telemetry, no accounts, nothing sent over the network by ZeroBar.
+- **Privacy:** everything stays local; no telemetry, no accounts. Only the widgets that need it use the network, and only if you add them: Weather (Open-Meteo, with the city you pick), Server monitor (the addresses you enter), Updates (winget and Scoop sources) and Custom command (whatever your command does).
 
 ## Licencia / License
 
