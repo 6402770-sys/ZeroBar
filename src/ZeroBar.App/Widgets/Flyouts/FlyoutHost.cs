@@ -4,7 +4,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using ZeroBar.App.Theming;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
 using ZeroBar.Platform.Shell;
@@ -16,6 +18,14 @@ internal abstract class FlyoutContent
 {
     /// <summary>Arma la vista, una sola vez. Su ancho útil es <see cref="FlyoutHost.ContentWidth"/>.</summary>
     public abstract UIElement Build(FlyoutHost host);
+
+    /// <summary>
+    /// Qué elementos del contenido ya armado (<paramref name="built"/>, lo que devolvió <see cref="Build"/>) llevan la sombra de
+    /// legibilidad del fondo Transparente. Por defecto, el contenido entero. Un panel con partes que se redibujan más de ~2 veces por
+    /// segundo (medidores, barras de progreso) las deja afuera y devuelve el resto: un efecto sobre algo vivo re-renderiza todo su
+    /// subárbol en cada cuadro. Se llama una vez, después de <see cref="Build"/>.
+    /// </summary>
+    public virtual IEnumerable<UIElement> ShadowTargets(UIElement built) => [built];
 
     /// <summary>Justo antes de mostrarse (ya construido): refrescar lo que cambió desde la última vez.</summary>
     public virtual void OnOpening() { }
@@ -57,6 +67,7 @@ internal sealed class FlyoutHost
     private Popup? _popup;
     private Border? _frame;
     private PopupMotion? _motion;
+    private UIElement[] _shadowTargets = [];
     private bool _built, _held;
     private long _closedAt = long.MinValue / 2;
 
@@ -67,6 +78,26 @@ internal sealed class FlyoutHost
         _content = content;
         target.Unloaded += (_, _) => CloseNow();
     }
+
+    /// <summary>
+    /// Tipo del widget dueño del panel (clave de la opacidad propia): el de la primera <see cref="WidgetView"/> que contiene a la celda.
+    /// Se busca al abrir (la vista ya está en el árbol) y se recuerda; null si no se encuentra (usa la opacidad general).
+    /// </summary>
+    private string? WidgetType
+    {
+        get
+        {
+            if (_widgetType is null)
+            {
+                DependencyObject? d = _target;
+                while (d is not null and not WidgetView) d = VisualTreeHelper.GetParent(d);
+                _widgetType = (d as WidgetView)?.Instance.Type;
+            }
+            return _widgetType;
+        }
+    }
+
+    private string? _widgetType;
 
     /// <summary>Abierto, también mientras se cierra con animación.</summary>
     public bool IsOpen => _popup is { IsOpen: true };
@@ -92,6 +123,8 @@ internal sealed class FlyoutHost
         }
         EnsurePopup();
         _content.OnOpening();
+        BarResources.ApplyFlyoutBackground(_frame!, WidgetType); // la opacidad propia puede haber cambiado desde la última vez
+        ApplyShadow();
         Popup popup = _popup!;
         bool above = _context.Services.Edge() == BarEdge.Bottom;
         popup.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
@@ -137,7 +170,7 @@ internal sealed class FlyoutHost
             Padding = new Thickness(Padding),
             UseLayoutRounding = true,
         };
-        frame.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout);
+        BarResources.ApplyFlyoutBackground(frame, WidgetType);
         frame.SetResourceReference(Border.BorderBrushProperty, BarResources.FlyoutBorder);
         TextElement.SetFontFamily(frame, Cells.TextFont);
         TextElement.SetFontSize(frame, 13);
@@ -145,7 +178,9 @@ internal sealed class FlyoutHost
         if (!_built)
         {
             _built = true;
-            frame.Child = _content.Build(this);
+            UIElement built = _content.Build(this);
+            frame.Child = built;
+            _shadowTargets = [.. _content.ShadowTargets(built)];
         }
 
         _popup = new Popup
@@ -170,6 +205,15 @@ internal sealed class FlyoutHost
             SetHeld(false);
             _content.OnClosed();
         };
+    }
+
+    // Sombra de legibilidad (fondo Transparente) en las partes quietas del contenido, leída del estado actual en cada apertura: el panel
+    // se construye una vez y se reusa, así que sigue los cambios de fondo y de oscuro/claro. Es la misma instancia congelada que la barra.
+    private void ApplyShadow()
+    {
+        Effect? shadow = BarResources.FlyoutShadow;
+        foreach (UIElement target in _shadowTargets)
+            if (!ReferenceEquals(target.Effect, shadow)) target.Effect = shadow;
     }
 
     // Una sola retención por apertura aunque Opened/Closed se repitan.

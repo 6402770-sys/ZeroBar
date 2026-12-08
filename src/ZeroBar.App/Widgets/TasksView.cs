@@ -43,6 +43,7 @@ internal sealed class TasksView : WidgetView
     private Popup? _popup;
     private WrapPanel? _popupPanel;
     private PopupMotion? _popupMotion;
+    private Border? _popupFrame;
     private bool _popupHeld;
     private long _popupClosedAt;
 
@@ -297,6 +298,7 @@ internal sealed class TasksView : WidgetView
         _popup.VerticalOffset = above ? PopupMotion.Slack : -PopupMotion.Slack;
         // Como el menú del área vacía: sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera.
         Context.Services.BringBarToForeground();
+        BarResources.ApplyFlyoutBackground(_popupFrame!, WidgetTypes.Tasks); // la opacidad propia puede haber cambiado desde la última vez
         _popupMotion!.Show(above);
         _popup.IsOpen = true;
     }
@@ -313,7 +315,7 @@ internal sealed class TasksView : WidgetView
             Child = _popupPanel,
             UseLayoutRounding = true,
         };
-        frame.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout);
+        BarResources.ApplyFlyoutBackground(frame, WidgetTypes.Tasks);
         frame.SetResourceReference(Border.BorderBrushProperty, BarResources.FlyoutBorder);
         TextElement.SetFontFamily(frame, Cells.TextFont);
         TextElement.SetFontSize(frame, 13);
@@ -326,6 +328,7 @@ internal sealed class TasksView : WidgetView
             PlacementTarget = _overflowButton,
             Child = frame,
         };
+        _popupFrame = frame;
         var motion = _popupMotion = new PopupMotion(frame); // aparición con fundido y desplazamiento; el cierre es instantáneo
         PopupDismiss.Attach(_popup, frame);
         _popup.Opened += (_, _) => SetPopupHeld(true);

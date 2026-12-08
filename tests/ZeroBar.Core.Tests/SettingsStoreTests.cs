@@ -56,6 +56,36 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Flyout_opacity_settings_survive_a_save_and_load()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new BarSettings
+        {
+            Appearance = new AppearanceSettings
+            {
+                FlyoutOpacity = 65,
+                FlyoutOpacitySame = false,
+                FlyoutOpacityByWidget = new Dictionary<string, int> { ["clock"] = 45, ["tray"] = 95 },
+            },
+        });
+
+        var a = new SettingsStore(FilePath).Load().Appearance;
+        a.FlyoutOpacity.Should().Be(65);
+        a.FlyoutOpacitySame.Should().BeFalse();
+        a.FlyoutOpacityByWidget.Should().BeEquivalentTo(new Dictionary<string, int> { ["clock"] = 45, ["tray"] = 95 });
+    }
+
+    [Fact]
+    public void Old_settings_without_flyout_opacity_load_with_the_defaults()
+    {
+        var a = StoreWith("""{ "appearance": { "height": 40 } }""").Load().Appearance;
+
+        a.FlyoutOpacity.Should().Be(80);
+        a.FlyoutOpacitySame.Should().BeTrue();
+        a.FlyoutOpacityByWidget.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Old_settings_without_whenZeroStartClosed_load_as_LaunchZeroStart()
     {
         var s = StoreWith("""{ "general": { "launchAtStartup": false } }""").Load();

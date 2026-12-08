@@ -8,9 +8,12 @@ namespace ZeroBar.Core.Theme;
 /// fondo apretado es más suave que el hover), <see cref="Separator"/> (12 %) y
 /// <see cref="Gray"/> (40 %, para los íconos de relleno) son el color de texto con ese alfa. <see cref="Tint"/> es el tinte que va
 /// sobre el backdrop de Acrílico/Mica: color de fondo del tema con la opacidad de los ajustes × <see cref="BarPaletteResolver.TintFactor"/>.
+/// <see cref="FlyoutBackground"/> es el fondo de los paneles de los widgets: opaco, salvo con el fondo Transparente (translúcido, con
+/// la <see cref="AppearanceSettings.FlyoutOpacity"/> general; la de cada widget la da <see cref="BarPaletteResolver.FlyoutBackgroundFor"/>).
 /// </summary>
 public sealed record BarPalette(
-    bool IsDark, Argb Background, Argb Text, Argb Accent, Argb Outline, Argb Hover, Argb Pressed, Argb Separator, Argb Gray, Argb Tint);
+    bool IsDark, Argb Background, Argb Text, Argb Accent, Argb Outline, Argb Hover, Argb Pressed, Argb Separator, Argb Gray, Argb Tint,
+    Argb FlyoutBackground);
 
 /// <summary>Resolución pura de la paleta: modo claro/oscuro, acento y colores derivados de los ajustes de apariencia.</summary>
 public static class BarPaletteResolver
@@ -58,10 +61,12 @@ public static class BarPaletteResolver
         Argb text = dark ? DarkText : LightText;
         Argb outline = a.OutlineColor == AppearanceSettings.AccentColor || !Argb.TryParseHex(a.OutlineColor, out Argb own) ? accent : own;
         Argb textRgb = text.WithAlpha(255);
-        int fillPercent = effective == Backdrop.Transparent ? a.TransparentOpacity : a.BackgroundOpacity;
+        bool transparent = effective == Backdrop.Transparent;
+        int fillPercent = transparent ? a.TransparentOpacity : a.BackgroundOpacity;
+        Argb themeBackground = dark ? DarkBackground : LightBackground;
         return new BarPalette(
             dark,
-            Background: (dark ? DarkBackground : LightBackground).WithPercent(fillPercent),
+            Background: themeBackground.WithPercent(fillPercent),
             Text: text,
             Accent: accent,
             Outline: outline.WithPercent(a.OutlineOpacity),
@@ -69,6 +74,24 @@ public static class BarPaletteResolver
             Pressed: textRgb.WithPercent(PressedPercent),
             Separator: textRgb.WithPercent(SeparatorPercent),
             Gray: textRgb.WithPercent(GrayPercent),
-            Tint: (dark ? DarkBackground : LightBackground).WithPercent(TintPercent(a.BackgroundOpacity)));
+            Tint: themeBackground.WithPercent(TintPercent(a.BackgroundOpacity)),
+            FlyoutBackground: FlyoutBackgroundFor(dark, a, effective, null));
+    }
+
+    /// <summary>Opacidad (%) del panel de un widget: la general, o la propia del tipo si <see cref="AppearanceSettings.FlyoutOpacitySame"/> está apagado y la tiene.</summary>
+    public static int FlyoutOpacityPercent(AppearanceSettings appearance, string? widgetType)
+    {
+        var a = (appearance ?? new AppearanceSettings()).Normalized();
+        if (!a.FlyoutOpacitySame && widgetType is not null && a.FlyoutOpacityByWidget.TryGetValue(widgetType, out int own)) return own;
+        return a.FlyoutOpacity;
+    }
+
+    /// <summary>Fondo del panel de un widget (<paramref name="widgetType"/> null = el general): con el fondo efectivo Transparente, el color de fondo del tema con su opacidad; con otro, opaco.</summary>
+    public static Argb FlyoutBackgroundFor(bool dark, AppearanceSettings appearance, Backdrop effective, string? widgetType)
+    {
+        Argb themeBackground = dark ? DarkBackground : LightBackground;
+        return effective == Backdrop.Transparent
+            ? themeBackground.WithPercent(FlyoutOpacityPercent(appearance, widgetType))
+            : themeBackground.WithAlpha(255);
     }
 }

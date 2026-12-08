@@ -315,7 +315,7 @@ internal sealed class NotesPanel : FlyoutContent
         buttons.Children.Add(copy);
         buttons.Children.Add(delete);
         var backing = new Border { CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Hidden, Child = buttons };
-        backing.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout); // tapa el texto que quede debajo
+        backing.SetResourceReference(Border.BackgroundProperty, BarResources.FlyoutOpaque); // tapa el texto que quede debajo
         buttons.Visibility = Visibility.Visible;
         grid.Children.Add(backing);
         grid.MouseEnter += (_, _) => backing.Visibility = Visibility.Visible;

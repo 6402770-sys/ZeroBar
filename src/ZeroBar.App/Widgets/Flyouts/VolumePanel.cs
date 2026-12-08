@@ -94,6 +94,10 @@ internal sealed class VolumePanel : FlyoutContent
         return root;
     }
 
+    /// <summary>Sombra de legibilidad: todo menos el medidor de nivel de entrada, que se redibuja cada 50 ms mientras está abierto.</summary>
+    public override IEnumerable<UIElement> ShadowTargets(UIElement built) =>
+        ((Panel)built).Children.Cast<UIElement>().Where(child => !ReferenceEquals(child, _meter));
+
     public override void OnOpening()
     {
         if (!_subscribed)

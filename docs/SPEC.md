@@ -163,7 +163,7 @@ Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decis
   `BarGeometry`), Modo (4 tiles: Pegada, Flotante, Islas, Dinámica), Posición (Abajo / Arriba), sliders de alto, radio, margen
   lateral, margen al borde y separación entre islas, contorno (grosor, color, opacidad), opacidad del fondo, reservar espacio,
   auto-ocultar (Nunca / Siempre / Cuando una ventana la toca), animaciones, y una tarjeta del tema compartido (`theme.json`:
-  claro/oscuro/sistema, acento, fondo Transparente/Sólido/Acrílico/Mica; el slider de opacidad del fondo edita `transparentOpacity` con Transparente y `backgroundOpacity` con los demás). **Widgets**: tres columnas con fichas (agarradera, ícono, nombre, ×
+  claro/oscuro/sistema, acento, fondo Transparente/Sólido/Acrílico/Mica; el slider de opacidad del fondo edita `transparentOpacity` con Transparente y `backgroundOpacity` con los demás; con Transparente aparecen además la opacidad de los paneles de los widgets `flyoutOpacity` 30–100 %, el toggle `flyoutOpacitySame` y, con él apagado, un valor por widget en `flyoutOpacityByWidget`). **Widgets**: tres columnas con fichas (agarradera, ícono, nombre, ×
   para quitar), arrastrar dentro y entre columnas, zona vacía con "Soltá widgets acá"; catálogo "Agregar widget" (los que ya están
   muestran check y no se agregan; espaciador y separador se repiten); al elegir una ficha, sus ajustes abajo: Multimedia →
   visualizer sí/no (`visualizer`: `on`/`off`); Reloj → fecha automática/siempre/nunca (`date`: `auto`/`always`/`never`); CPU/RAM →

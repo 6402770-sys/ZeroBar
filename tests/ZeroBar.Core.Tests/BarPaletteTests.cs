@@ -188,7 +188,72 @@ public class BarPaletteTests
         var a = new AppearanceSettings();
         var solid = BarPaletteResolver.Resolve(true, Accent, a);
         var transparent = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
-        Assert.Equal(solid with { Background = transparent.Background }, transparent);
+        Assert.Equal(solid with { Background = transparent.Background, FlyoutBackground = transparent.FlyoutBackground }, transparent);
+    }
+
+    [Theory]
+    [InlineData(0, 20, 77)]   // por debajo del mínimo: 30 %
+    [InlineData(80, 20, 204)] // no depende de la opacidad de la barra
+    [InlineData(80, 80, 204)]
+    [InlineData(100, 0, 255)]
+    [InlineData(500, 0, 255)] // por encima: 100 %
+    public void Transparent_flyout_uses_its_own_opacity(int flyoutOpacity, int transparentOpacity, int alpha)
+    {
+        var a = new AppearanceSettings { FlyoutOpacity = flyoutOpacity, TransparentOpacity = transparentOpacity };
+        var p = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
+        Assert.Equal(new Argb((byte)alpha, 0x1C, 0x1E, 0x24), p.FlyoutBackground);
+    }
+
+    [Fact]
+    public void Flyout_opacity_defaults_to_80_shared()
+    {
+        var a = new AppearanceSettings();
+        Assert.Equal(80, a.FlyoutOpacity);
+        Assert.True(a.FlyoutOpacitySame);
+        Assert.Empty(a.FlyoutOpacityByWidget);
+    }
+
+    [Fact]
+    public void Same_flyout_opacity_ignores_the_per_widget_values()
+    {
+        var a = new AppearanceSettings { FlyoutOpacity = 70, FlyoutOpacitySame = true, FlyoutOpacityByWidget = new Dictionary<string, int> { ["clock"] = 40 } };
+        Assert.Equal(70, BarPaletteResolver.FlyoutOpacityPercent(a, "clock"));
+        Assert.Equal(70, BarPaletteResolver.FlyoutOpacityPercent(a, null));
+    }
+
+    [Fact]
+    public void Per_widget_flyout_opacity_applies_only_to_widgets_with_their_own_value()
+    {
+        var a = new AppearanceSettings { FlyoutOpacity = 70, FlyoutOpacitySame = false, FlyoutOpacityByWidget = new Dictionary<string, int> { ["clock"] = 40 } };
+        Assert.Equal(40, BarPaletteResolver.FlyoutOpacityPercent(a, "clock"));
+        Assert.Equal(70, BarPaletteResolver.FlyoutOpacityPercent(a, "volume"));
+        Assert.Equal(70, BarPaletteResolver.FlyoutOpacityPercent(a, null));
+        Assert.Equal(new Argb(102, 0xF3, 0xF3, 0xF3), BarPaletteResolver.FlyoutBackgroundFor(false, a, Backdrop.Transparent, "clock"));
+        Assert.Equal(new Argb(255, 0xF3, 0xF3, 0xF3), BarPaletteResolver.FlyoutBackgroundFor(false, a, Backdrop.Solid, "clock"));
+    }
+
+    [Fact]
+    public void Flyout_opacity_values_are_clamped_and_empty_keys_dropped()
+    {
+        var a = new AppearanceSettings
+        {
+            FlyoutOpacitySame = false,
+            FlyoutOpacityByWidget = new Dictionary<string, int> { ["clock"] = 5, ["volume"] = 250, [" "] = 50, ["media"] = 55 },
+        }.Normalized();
+        Assert.Equal(3, a.FlyoutOpacityByWidget.Count);
+        Assert.Equal(30, a.FlyoutOpacityByWidget["clock"]);
+        Assert.Equal(100, a.FlyoutOpacityByWidget["volume"]);
+        Assert.Equal(55, a.FlyoutOpacityByWidget["media"]);
+    }
+
+    [Theory]
+    [InlineData(Backdrop.Solid)]
+    [InlineData(Backdrop.Acrylic)]
+    [InlineData(Backdrop.Mica)]
+    public void Other_backdrops_keep_an_opaque_flyout(Backdrop effective)
+    {
+        var a = new AppearanceSettings { TransparentOpacity = 20, BackgroundOpacity = 50 };
+        Assert.Equal(new Argb(255, 0xF3, 0xF3, 0xF3), BarPaletteResolver.Resolve(false, Accent, a, effective).FlyoutBackground);
     }
 
     [Fact]

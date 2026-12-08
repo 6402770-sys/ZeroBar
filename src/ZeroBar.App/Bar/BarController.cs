@@ -190,6 +190,7 @@ public sealed class BarController
 
         Backdrop backdrop = ResolveBackdrop(_theme.Palette(a), a, scale, out bool freshBackdrop);
         BarPalette palette = _theme.Palette(a, backdrop); // el relleno depende del fondo que se dibuja de verdad
+        BarResources.ApplyFlyout(palette, backdrop, a); // fondo y sombra de los paneles (se leen al abrirlos)
         EnsureWidgets(_settings.Current.Zones, a.Height);
         ApplyLegibilityShadow(backdrop); // después de armar los widgets: las vistas nuevas también la reciben
         SyncTasks();

@@ -59,6 +59,10 @@ internal sealed class PomodoroPanel : FlyoutContent
         return root;
     }
 
+    /// <summary>Sombra de legibilidad: todo menos la barra de avance de la fase (se mueve cada segundo corriendo).</summary>
+    public override IEnumerable<UIElement> ShadowTargets(UIElement built) =>
+        ((Panel)built).Children.Cast<UIElement>().Where(child => !ReferenceEquals(child, _meter));
+
     public override void OnOpening()
     {
         if (!_subscribed)

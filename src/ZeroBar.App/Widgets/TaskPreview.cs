@@ -257,7 +257,7 @@ internal sealed class TaskPreviewWindow : Window
         SizeToContent = SizeToContent.Manual;
         WindowStartupLocation = WindowStartupLocation.Manual;
         // Detrás del marco redondeado: el color del flyout (opaco), así las esquinas no muestran negro.
-        SetResourceReference(BackgroundProperty, BarResources.Flyout);
+        SetResourceReference(BackgroundProperty, BarResources.FlyoutOpaque);
 
         _frame = new Border
         {
@@ -266,7 +266,7 @@ internal sealed class TaskPreviewWindow : Window
             Padding = new Thickness(PreviewLayout.PanelPadding),
             UseLayoutRounding = true,
         };
-        _frame.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout);
+        _frame.SetResourceReference(Border.BackgroundProperty, BarResources.FlyoutOpaque);
         _frame.SetResourceReference(Border.BorderBrushProperty, BarResources.FlyoutBorder);
         TextElement.SetFontFamily(_frame, Cells.TextFont);
         TextElement.SetFontSize(_frame, 12);

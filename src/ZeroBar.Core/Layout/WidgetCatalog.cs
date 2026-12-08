@@ -49,6 +49,14 @@ public static class WidgetCatalog
         _ => type,
     };
 
+    /// <summary>Tipos de widget que abren un panel propio (FlyoutHost, o el desplegable de la bandeja y el desborde de tareas): los que tienen opacidad de panel.</summary>
+    public static bool HasPanel(string type) => type is WidgetTypes.Tasks or WidgetTypes.Tray or WidgetTypes.Clock or WidgetTypes.Volume
+        or WidgetTypes.Network or WidgetTypes.Media or WidgetTypes.Disk or WidgetTypes.Gpu or WidgetTypes.Traffic or WidgetTypes.Mic
+        or WidgetTypes.Brightness or WidgetTypes.Bluetooth or WidgetTypes.PowerPlan or WidgetTypes.Language or WidgetTypes.RecycleBin
+        or WidgetTypes.Desktops or WidgetTypes.Weather or WidgetTypes.Pomodoro or WidgetTypes.Notes or WidgetTypes.PowerMenu
+        or WidgetTypes.Switcher or WidgetTypes.Control or WidgetTypes.Servers or WidgetTypes.Updates or WidgetTypes.Wallpaper
+        or WidgetTypes.VsCode;
+
     /// <summary>Un carácter de Segoe Fluent Icons (vacío si el tipo no se conoce).</summary>
     public static string Glyph(string type) => type switch
     {

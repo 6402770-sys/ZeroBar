@@ -181,6 +181,18 @@ internal sealed class MediaPanel : FlyoutContent
         return panel;
     }
 
+    /// <summary>
+    /// Sombra de legibilidad: todo menos la portada (imagen, sin texto) y la fila de progreso. Esa fila se mueve cada segundo mientras
+    /// suena; el slider queda sin sombra y solo los textos de tiempo (1 vez por segundo, tan chicos que no pesan) la llevan.
+    /// </summary>
+    public override IEnumerable<UIElement> ShadowTargets(UIElement built)
+    {
+        foreach (UIElement child in ((Panel)built).Children)
+            if (!ReferenceEquals(child, _cover) && !ReferenceEquals(child, _progress)) yield return child;
+        yield return _time;
+        yield return _duration;
+    }
+
     // ---- Apertura y cierre ----
 
     public override void OnOpening()

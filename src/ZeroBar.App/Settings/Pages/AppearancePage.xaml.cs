@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using ZeroBar.App.Theming;
 using ZeroBar.Core.Diagnostics;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Theme;
@@ -63,6 +64,7 @@ public partial class AppearancePage : Page
         SelectByTag(BackdropBox, theme.Backdrop.ToString());
         BuildAccents(theme.Accent);
         SyncOpacitySlider();
+        SyncFlyoutOpacity();
 
         Preview.SetDesktop(DesktopBrush.Create(ctx.Theme.Accent));
         _loading = false;
@@ -129,6 +131,110 @@ public partial class AppearancePage : Page
         finally { _syncing = false; }
     }
 
+    // ---- Opacidad de los paneles de los widgets (solo con el fondo Transparente) ----
+
+    private bool _flyoutSyncing;
+
+    private string? SelectedFlyoutWidget => (FlyoutWidgetBox.SelectedItem as ComboBoxItem)?.Tag as string;
+
+    private void FlyoutOpacity_Changed(object? sender, int v)
+    {
+        // _loading: el XAML fija Minimum=30 y el valor salta de 0 a 30 antes de que existan Ctx y el combo (crasheaba al abrir la página).
+        if (_loading || _flyoutSyncing) return;
+        Change(a => a with { FlyoutOpacity = v });
+        SyncFlyoutWidgetSlider(); // el widget elegido sin valor propio muestra el general
+    }
+
+    private void FlyoutSame_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _flyoutSyncing) return;
+        bool same = FlyoutSameToggle.IsChecked == true;
+        Change(a => a with { FlyoutOpacitySame = same });
+        SyncFlyoutOpacity();
+    }
+
+    private void FlyoutWidget_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _flyoutSyncing) return;
+        SyncFlyoutWidgetSlider();
+    }
+
+    private void FlyoutWidgetOpacity_Changed(object? sender, int v)
+    {
+        if (_loading || _flyoutSyncing || SelectedFlyoutWidget is not { } type) return;
+        Change(a => a with { FlyoutOpacityByWidget = new Dictionary<string, int>(a.FlyoutOpacityByWidget) { [type] = v } });
+        FlyoutWidgetReset.IsEnabled = true;
+    }
+
+    private void FlyoutWidgetReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedFlyoutWidget is not { } type) return;
+        Change(a =>
+        {
+            var values = new Dictionary<string, int>(a.FlyoutOpacityByWidget);
+            values.Remove(type);
+            return a with { FlyoutOpacityByWidget = values };
+        });
+        SyncFlyoutWidgetSlider();
+    }
+
+    private void SyncFlyoutOpacity()
+    {
+        AppearanceSettings a = Ctx.Current.Appearance.Normalized();
+        _flyoutSyncing = true;
+        try
+        {
+            FlyoutOpacityPanel.Visibility = IsTransparentBackdrop ? Visibility.Visible : Visibility.Collapsed;
+            FlyoutOpacitySlider.Value = a.FlyoutOpacity;
+            FlyoutSameToggle.IsChecked = a.FlyoutOpacitySame;
+            FlyoutWidgetCard.Visibility = a.FlyoutOpacitySame ? Visibility.Collapsed : Visibility.Visible;
+            if (!a.FlyoutOpacitySame) FillFlyoutWidgets();
+        }
+        finally { _flyoutSyncing = false; }
+        if (!a.FlyoutOpacitySame) SyncFlyoutWidgetSlider();
+    }
+
+    /// <summary>Los widgets con panel que hay en la barra (también dentro de grupos), con su nombre; conserva la selección si sigue.</summary>
+    private void FillFlyoutWidgets()
+    {
+        string? keep = SelectedFlyoutWidget;
+        var types = new List<string>();
+        void Collect(IEnumerable<WidgetInstance> widgets)
+        {
+            foreach (WidgetInstance w in widgets)
+            {
+                if (WidgetCatalog.HasPanel(w.Type) && !types.Contains(w.Type)) types.Add(w.Type);
+                Collect(w.Children);
+            }
+        }
+        ZoneSettings zones = Ctx.Current.Zones;
+        Collect(zones.Left);
+        Collect(zones.Center);
+        Collect(zones.Right);
+
+        FlyoutWidgetBox.Items.Clear();
+        foreach (string type in types.OrderBy(WidgetCatalog.Name, StringComparer.CurrentCultureIgnoreCase))
+            FlyoutWidgetBox.Items.Add(new ComboBoxItem { Tag = type, Content = WidgetCatalog.Name(type) });
+        SelectByTag(FlyoutWidgetBox, keep ?? "");
+        if (FlyoutWidgetBox.SelectedItem is null && FlyoutWidgetBox.Items.Count > 0) FlyoutWidgetBox.SelectedIndex = 0;
+    }
+
+    /// <summary>El slider del widget elegido: su valor propio o, si no tiene, el general.</summary>
+    private void SyncFlyoutWidgetSlider()
+    {
+        AppearanceSettings a = Ctx.Current.Appearance.Normalized();
+        string? type = SelectedFlyoutWidget;
+        bool own = type is not null && a.FlyoutOpacityByWidget.ContainsKey(type);
+        _flyoutSyncing = true;
+        try
+        {
+            FlyoutWidgetSlider.IsEnabled = type is not null;
+            FlyoutWidgetReset.IsEnabled = own;
+            FlyoutWidgetSlider.Value = own ? a.FlyoutOpacityByWidget[type!] : a.FlyoutOpacity;
+        }
+        finally { _flyoutSyncing = false; }
+    }
+
     private void OutlineColor_Changed(object sender, SelectionChangedEventArgs e)
     {
         // "Personalizado" solo aparece si settings.json trae otro color: elegirlo no cambia nada.
@@ -181,6 +287,7 @@ public partial class AppearancePage : Page
     private void OnThemeChanged()
     {
         SyncOpacitySlider(); // el fondo pudo cambiar (acá o desde ZeroStart)
+        SyncFlyoutOpacity();
         RefreshPreview();
     }
 

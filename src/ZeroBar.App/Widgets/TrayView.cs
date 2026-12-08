@@ -8,6 +8,7 @@ using ZeroBar.App.Theming;
 using ZeroBar.App.Tray;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Geometry;
+using ZeroBar.Core.Layout;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Tray;
 using ZeroBar.Platform.Tray;
@@ -188,6 +189,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         _popup.HorizontalOffset = (TrayMetrics.Chevron - TrayMetrics.PopupWidth(_overflow.Count)) / 2;
         // Como el menú del área vacía: sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera.
         Context.Services.BringBarToForeground();
+        BarResources.ApplyFlyoutBackground(_popupFrame!, WidgetTypes.Tray); // la opacidad propia puede haber cambiado desde la última vez
         _popupMotion!.Show(above);
         _popup.IsOpen = true;
     }
@@ -204,7 +206,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
             Child = _popupPanel,
             UseLayoutRounding = true,
         };
-        frame.SetResourceReference(Border.BackgroundProperty, BarResources.Flyout);
+        BarResources.ApplyFlyoutBackground(frame, WidgetTypes.Tray);
         frame.SetResourceReference(Border.BorderBrushProperty, BarResources.FlyoutBorder);
         TextElement.SetFontFamily(frame, Cells.TextFont);
         TextElement.SetFontSize(frame, 13);

@@ -47,7 +47,7 @@ internal sealed class FlatSlider : Grid
         _fill.VerticalAlignment = VerticalAlignment.Center;
 
         var disc = new Ellipse { Width = ThumbSize, Height = ThumbSize, StrokeThickness = 1 };
-        disc.SetResourceReference(Shape.FillProperty, BarResources.Flyout);
+        disc.SetResourceReference(Shape.FillProperty, BarResources.FlyoutOpaque);
         disc.SetResourceReference(Shape.StrokeProperty, BarResources.FlyoutBorder);
         _dot = Cells.Dot(DotSize, BarResources.Accent);
         _dot.HorizontalAlignment = HorizontalAlignment.Center;

@@ -83,6 +83,17 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: release v0.3.0 (paneles transparentes con opacidad configurable)
+- Pedido del usuario: los paneles de los widgets (multimedia, Wi-Fi, volumen…) también transparentes, más opacos que la barra, y
+  poder subir/bajar su opacidad: toggle "Igual en todos los paneles" o un valor por widget. Decisiones en PLAN §Decisiones 2026-12-08.
+- `AppearanceSettings.FlyoutOpacity` (80 %, 30–100), `FlyoutOpacitySame` (true), `FlyoutOpacityByWidget` (tipo → %); solo con fondo
+  Transparente (si no, opacos). `FlyoutHost` toma el tipo subiendo hasta la `WidgetView`; bandeja = `tray`, desborde = `tasks`;
+  `TaskPreview` opaca (miniaturas DWM). Sombra de legibilidad en el contenido salvo partes vivas (progreso de multimedia, medidor de
+  volumen, avance del Pomodoro). Tarjetas nuevas en Apariencia debajo de Fondo (solo con Transparente).
+- Crash encontrado por el usuario al abrir Apariencia (NRE: `FlyoutOpacity_Changed` corría durante `InitializeComponent` al fijar
+  `Minimum=30`); arreglado con `_loading`. Verificado por el usuario. 1542 tests.
+- Configuración del usuario: NO se restauró el respaldo tras la prueba (eligió Transparente y ajustó paneles con la versión nueva).
+
 ### 2026-12-08: release v0.2.0 PUBLICADA (fondo Transparente)
 - https://github.com/6402770-sys/ZeroBar/releases/tag/v0.2.0: Setup, zip y .sha256 de `dist\` (notas en `dist\notes.md`). `Directory.Build.props` 0.2.0.
   Instalada en la máquina del usuario (Setup silencioso, 2026-12-08; corre desde `%LOCALAPPDATA%ProgramsZeroBar`). Pareja: ZeroStart v1.2.0.

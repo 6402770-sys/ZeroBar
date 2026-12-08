@@ -123,6 +123,9 @@ public sealed record AppearanceSettings
     public const int MinBackgroundOpacity = 40;
     public const int MaxTransparentOpacity = 80;
 
+    /// <summary>Rango (%) de la opacidad de los paneles de los widgets: por debajo el texto no se lee aunque lleve sombra.</summary>
+    public const int MinFlyoutOpacity = 30, MaxFlyoutOpacity = 100;
+
     /// <summary>Valor de <see cref="OutlineColor"/> que usa el acento del tema.</summary>
     public const string AccentColor = "Accent";
 
@@ -151,6 +154,15 @@ public sealed record AppearanceSettings
     /// <summary>Opacidad del tinte del fondo Transparente (0–<see cref="MaxTransparentOpacity"/> %): 0 = se ve todo a través.</summary>
     public int TransparentOpacity { get; set; } = 20;
 
+    /// <summary>Opacidad (%, <see cref="MinFlyoutOpacity"/>–<see cref="MaxFlyoutOpacity"/>) del fondo de los paneles de los widgets con el fondo Transparente.</summary>
+    public int FlyoutOpacity { get; set; } = 80;
+
+    /// <summary>true: todos los paneles usan <see cref="FlyoutOpacity"/>. false: cada tipo de widget con valor en <see cref="FlyoutOpacityByWidget"/> usa el suyo.</summary>
+    public bool FlyoutOpacitySame { get; set; } = true;
+
+    /// <summary>Opacidad propia (%) de los paneles de cada tipo de widget (clave = tipo, p. ej. "clock"); solo cuenta con <see cref="FlyoutOpacitySame"/> apagado. Se reemplaza entera, no se muta.</summary>
+    public IReadOnlyDictionary<string, int> FlyoutOpacityByWidget { get; set; } = new Dictionary<string, int>();
+
     /// <summary>true: las ventanas maximizadas paran antes del margen. false: se reserva solo hasta el borde interno de la barra.</summary>
     public bool ReserveMargin { get; set; } = true;
 
@@ -174,7 +186,21 @@ public sealed record AppearanceSettings
         OutlineOpacity = Math.Clamp(OutlineOpacity, 0, 100),
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, MinBackgroundOpacity, 100),
         TransparentOpacity = Math.Clamp(TransparentOpacity, 0, MaxTransparentOpacity),
+        FlyoutOpacity = Math.Clamp(FlyoutOpacity, MinFlyoutOpacity, MaxFlyoutOpacity),
+        FlyoutOpacityByWidget = NormalizeFlyoutOpacities(FlyoutOpacityByWidget),
     };
+
+    private static Dictionary<string, int> NormalizeFlyoutOpacities(IReadOnlyDictionary<string, int>? values)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (values is null) return result;
+        foreach (var (key, value) in values)
+        {
+            string clean = key?.Trim() ?? "";
+            if (clean.Length > 0) result[clean] = Math.Clamp(value, MinFlyoutOpacity, MaxFlyoutOpacity);
+        }
+        return result;
+    }
 
     private static string NormalizeColor(string? value, string fallback)
     {

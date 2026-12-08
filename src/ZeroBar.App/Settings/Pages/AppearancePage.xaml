@@ -249,6 +249,25 @@
                 <ComboBoxItem Tag="Mica" Content="Mica" />
             </ComboBox>
         </s:SettingCard>
+        <!-- Opacidad de los paneles de los widgets: solo con el fondo Transparente -->
+        <StackPanel x:Name="FlyoutOpacityPanel" Visibility="Collapsed">
+            <s:SettingCard Title="{l:T 'Opacidad de los paneles', 'Panel opacity'}" Description="{l:T 'Fondo de las ventanitas que abren los widgets.', 'Background of the panels that widgets open.'}">
+                <s:SettingSlider x:Name="FlyoutOpacitySlider" Minimum="30" Maximum="100" Suffix=" %" ValueChanged="FlyoutOpacity_Changed"
+                                 AutomationName="{l:T 'Opacidad de los paneles', 'Panel opacity'}" />
+            </s:SettingCard>
+            <s:SettingCard Title="{l:T 'Igual en todos los paneles', 'Same for all panels'}">
+                <ui:ToggleSwitch x:Name="FlyoutSameToggle" AutomationProperties.Name="{l:T 'Igual en todos los paneles', 'Same for all panels'}" Checked="FlyoutSame_Changed" Unchecked="FlyoutSame_Changed" />
+            </s:SettingCard>
+            <s:SettingCard x:Name="FlyoutWidgetCard" Title="{l:T 'Panel de un widget', 'A widget’s panel'}" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="FlyoutWidgetBox" MinWidth="160" Margin="0,0,12,0" SelectionChanged="FlyoutWidget_Changed"
+                              AutomationProperties.Name="{l:T 'Widget', 'Widget'}" />
+                    <s:SettingSlider x:Name="FlyoutWidgetSlider" Minimum="30" Maximum="100" Suffix=" %" ValueChanged="FlyoutWidgetOpacity_Changed"
+                                     AutomationName="{l:T 'Opacidad del panel del widget', 'Widget panel opacity'}" />
+                    <ui:Button x:Name="FlyoutWidgetReset" Margin="12,0,0,0" Content="{l:T 'Usar el general', 'Use the general one'}" Click="FlyoutWidgetReset_Click" />
+                </StackPanel>
+            </s:SettingCard>
+        </StackPanel>
         <TextBlock Style="{StaticResource Secondary}" Margin="2,4,0,0" Text="{l:T 'Se comparte con ZeroStart.', 'Shared with ZeroStart.'}" />
         <TextBlock x:Name="ThemeError" Style="{StaticResource ErrorText}" Margin="2,4,0,0" Visibility="Collapsed"
                    Text="{l:T 'No se pudo guardar el tema. Probá de nuevo.', 'Could not save the theme. Try again.'}" />
