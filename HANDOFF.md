@@ -108,6 +108,11 @@ el widget). Arreglo SIN commit, publicado: `WidgetServices.OpenWidgetSettings(id
 `SettingsContext.RequestFocusWidget` (pendiente + evento) → `WidgetsPage` elige la ficha, muestra sus ajustes y la lleva a la vista (al
 crearse, al cargarse y si ya estaba abierta). Si el usuario pide configurarlos desde el panel (como Fondos), es trabajo aparte.
 APROBADO por el usuario y commiteado ("Widgets sin configurar: …"). El usuario pidió que el orquestador pruebe en vivo los tres (no sabe para qué son).
+Probado en vivo por el orquestador con computer-use (acceso por la ruta del exe: `request_access` con `...\artifacts\publish\ZeroBar.App.exe`):
+Aplicaciones (lanzador "Bloc de notas" = `notepad`: tooltip y clic abren el Bloc de notas), Comando personalizado (`echo %TIME:~0,8%`, prefijo
+"Hora ": muestra "Hora 22:51:00" y el clic lo re-ejecuta), Monitor de servidores (google, 1.1.1.1 y un .invalid: "2/3" en rojo, panel con
+latencias, vencimiento del certificado y "Sin respuesta"; después se dejó google + 1.1.1.1 = "2/2"). T17 entero probado en vivo; sin
+pendientes conocidos. La config de prueba quedó en la barra del usuario (puede quitarla).
 
 ### 2026-12-07 (26) — LEER PRIMERO: T17 COMPLETO (a-h), todo commiteado sin prueba en vivo; publish hecho, esperando al usuario.
 Commits: T17d/T17f 1d5590d, T17g c7ef795, T17h c73de02. 1448 tests, Release 0 warnings, publish en `artifacts\publish` sin warnings
