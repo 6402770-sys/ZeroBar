@@ -46,6 +46,7 @@ public static class WidgetFactory
         WidgetTypes.Updates => new UpdatesView(instance, context),
         WidgetTypes.Wallpaper => new WallpaperView(instance, context),
         WidgetTypes.VsCode => new VsCodeView(instance, context),
+        WidgetTypes.Group => new GroupView(instance, context),
         _ => null,
     };
 }

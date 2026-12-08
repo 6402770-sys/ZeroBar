@@ -43,6 +43,7 @@ public static class WidgetCatalog
         WidgetTypes.Updates => L.T("Actualizaciones", "Updates"),
         WidgetTypes.Wallpaper => L.T("Fondos de pantalla", "Wallpapers"),
         WidgetTypes.VsCode => L.T("VS Code", "VS Code"),
+        WidgetTypes.Group => L.T("Grupo", "Group"),
         WidgetTypes.Spacer => L.T("Espaciador", "Spacer"),
         WidgetTypes.Separator => L.T("Separador", "Separator"),
         _ => type,
@@ -86,6 +87,7 @@ public static class WidgetCatalog
         WidgetTypes.Updates => UpdatesText.CatalogGlyph,
         WidgetTypes.Wallpaper => WallpaperText.CatalogGlyph,
         WidgetTypes.VsCode => VsCodeText.CatalogGlyph,
+        WidgetTypes.Group => "", // Bullets: una lista de widgets
         WidgetTypes.Spacer => "",
         WidgetTypes.Separator => "",
         _ => "",

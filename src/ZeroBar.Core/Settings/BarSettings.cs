@@ -200,10 +200,15 @@ public sealed record ZoneSettings
     };
 }
 
-/// <summary>Instancia de un widget en una zona. <see cref="Settings"/> son los ajustes propios del tipo (clave → valor).</summary>
+/// <summary>
+/// Instancia de un widget en una zona. <see cref="Settings"/> son los ajustes propios del tipo (clave → valor).
+/// <see cref="Children"/> solo lo usa el tipo <c>group</c> (una cápsula con widgets adentro, un solo nivel); en los demás tipos queda vacío.
+/// Un settings.json sin <c>children</c> carga igual (lista vacía).
+/// </summary>
 public sealed record WidgetInstance
 {
     public string Id { get; set; } = "";
     public string Type { get; set; } = "";
     public IReadOnlyDictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+    public IReadOnlyList<WidgetInstance> Children { get; set; } = [];
 }

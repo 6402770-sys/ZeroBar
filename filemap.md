@@ -19,7 +19,7 @@ src/ZeroBar.Core/ — lógica pura sin WPF/Win32/ManagedShell (net10.0)
 src/ZeroBar.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroBar y del tema compartido %LOCALAPPDATA%\Zero\theme.json; weather.json (último pronóstico del Clima)
 src/ZeroBar.Core/Localization/L.cs — textos bilingües L.T(es, en)
 src/ZeroBar.Core/IO/AtomicFile.cs — escritura atómica (temp + move) y lectura sin BOM
-src/ZeroBar.Core/Settings/BarSettings.cs — settings de ZeroBar con defaults y Normalized() (General, Appearance, Zones, WidgetInstance, Pinned, TraySettings)
+src/ZeroBar.Core/Settings/BarSettings.cs — settings de ZeroBar con defaults y Normalized() (General, Appearance, Zones, WidgetInstance con Children solo para group (T17h), Pinned, TraySettings)
 src/ZeroBar.Core/Settings/AppearanceChoices.cs — reglas de la página Apariencia (T11b): qué ajustes aplican en cada modo, color de contorno ↔ opción (blanco/negro/acento) y acentos ofrecidos
 src/ZeroBar.Core/Settings/Enums.cs — BarMode, BarEdge, AutoHideMode, BarZone y lectura tolerante de enums (EnumText, converters)
 src/ZeroBar.Core/Settings/SettingsStore.cs — carga/guardado atómico de settings.json con Changed y cuarentena de corruptos
@@ -35,7 +35,7 @@ src/ZeroBar.Core/Theme/DesktopPreview.cs — gradiente del escritorio de la vist
 src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, alfa por porcentaje)
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
 src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
-src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes por contenido), compresión de tasks (FitTasks)
+src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes e hijos por contenido), compresión de tasks (FitTasks). Grupos (T17h): Normalize aplana un nivel y saca tasks, Flatten, Remove desagrupa, Move/SetWidgetSetting/IsPresent/CanAdd ven los hijos, MoveIntoGroup(ToSlot), AddToGroup, CanAddToGroup
 src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums y width (T15c)
 src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit, get-start-anchor y su respuesta anchor/none)
@@ -172,12 +172,13 @@ src/ZeroBar.App/Bar/BackdropWindow.cs — ventana de atrás con Acrílico/Mica (
 src/ZeroBar.App/Bar/AutoHideController.cs — auto-ocultar (T5c): desliza el contenido de WPF y la composición hacia el borde, región por fase, mouse (franja + WM_MOUSELEAVE con gracia), menú que la retiene, WhenTouched
 src/ZeroBar.App/Bar/BarController.cs — arma superficies, contenido, región y animación de ancho desde ajustes + tema + anchos medidos; menú del área vacía; elige el fondo efectivo y crea/destruye la BackdropWindow, y le pasa los mismos cambios de superficie a la composición
 src/ZeroBar.App/Bar/SurfaceView.cs — una superficie (Border con radio, contorno y relleno) y SurfaceKeys
-src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona
+src/ZeroBar.App/Bar/ZonePanel.cs — panel horizontal con las vistas de widgets de una zona; AllViews() incluye las de adentro de los grupos
 src/ZeroBar.App/Bar/BarContextMenu.cs — menú de clic derecho del área vacía (configuración, Administrador de tareas, restaurar la barra)
 src/ZeroBar.App/Bar/QuickLinksMenu.cs — menú de clic derecho del botón Zero (tipo Win+X): ítems como datos (Entries, ShutdownEntries) y su ejecución
 src/ZeroBar.App/Bar/SubmenuPlacement.cs — ubica los submenús de un ContextMenu de Wpf.Ui (popup Custom: tope con tope o fondo con fondo, derecha/izquierda)
 src/ZeroBar.App/Widgets/WidgetView.cs — contrato de las vistas de widget (WidgetView, WidgetContext, WidgetServices)
 src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (todas reales)
+src/ZeroBar.App/Widgets/GroupView.cs — Grupo (T17h): cápsula gris (pincel Hover, radio 6, detrás de las vistas) con las vistas hijas creadas por WidgetFactory; sin hijos queda colapsado; Views expone las hijas
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan (espaciador, separador)
 src/ZeroBar.App/Widgets/ClickableCellView.cs — base de los widgets de estado (T9): celda con hover, tooltip y clic izquierdo (el derecho sube a la barra)
 src/ZeroBar.App/Widgets/GlyphStatusViews.cs — VolumeView (rueda ±2, clic = panel de volumen), NetworkView (relee al pasar el mouse; clic = panel de Wi-Fi) y BatteryView (colapsa sin batería): glifo de 16 px cambiado en el lugar, suscritos al vigilante entre Loaded y Unloaded
@@ -269,7 +270,8 @@ src/ZeroBar.App/Settings/BarPreviewView.cs — vista previa en vivo: dibuja con 
 src/ZeroBar.App/Settings/SettingSlider.cs — slider entero con valor numérico a la derecha; ValueChanged solo por el usuario
 src/ZeroBar.App/Settings/DesktopBrush.cs — escritorio de la vista previa: fondo de pantalla del usuario (registro o TranscodedWallpaper) o gradiente del acento
 src/ZeroBar.App/Settings/Pages/WidgetsPage.xaml(.cs) — Widgets (T11c): tres columnas de fichas con arrastrar y soltar (DragDrop de WPF + línea de inserción), ajustes del widget elegido y catálogo para agregar
-src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo, nombre, × al hover, borde de acento si está elegida)
+src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo, nombre, × al hover, borde de acento si está elegida; GroupId si está dentro de un grupo)
+src/ZeroBar.App/Settings/GroupContainer.cs — recuadro sangrado bajo la ficha de un grupo con las fichas de sus widgets, texto de vacío e indicador de inserción; destino del arrastre
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
 src/ZeroBar.App/Shell/RescueModes.cs — --restore-taskbar [--deep], --quit, --watchdog, --watchdog-launch
 src/ZeroBar.App/Shell/ControlPipe.cs — cliente y servidor del pipe ZeroBar.Control (dúplex; responde get-start-anchor desde StartAnchorCache)
@@ -306,6 +308,7 @@ tests/ZeroBar.Core.Tests/PowerMenuSwitcherTests.cs — pruebas de T17a: filas de
 tests/ZeroBar.Core.Tests/AppLauncherTests.cs — pruebas de T17b: clase de destino, nombre por defecto, JSON tolerante, agregar/quitar/mover, máximo 12, separar comando
 tests/ZeroBar.Core.Tests/ControlCenterTests.cs — pruebas de T17c: estados y textos de los mosaicos (Wi-Fi, Bluetooth con plural, No molestar, Micrófono), batería, subtítulo de multimedia, fila del plan y registro del widget
 tests/ZeroBar.Core.Tests/WallpaperTests.cs — pruebas de T17g: extensiones, filtro y tope, siguiente (aleatorio sin repetir, en orden con vuelta, actual desconocido), intervalo y orden, tooltip, opciones y registro del widget
+tests/ZeroBar.Core.Tests/GroupTests.cs — pruebas de T17h: tipo group y catálogo, settings con y sin children, Normalize (un nivel, tasks afuera, tipos y ids únicos con hijos), Remove/desagrupar, SetWidgetSetting, Move, MoveIntoGroup, AddToGroup, SameWidgets y vista previa
 tests/ZeroBar.Core.Tests/VsCodeTests.cs — pruebas de T17g: recientes de VS Code desde Fixtures/vscode-recents.json (local, remoto, UNC, workspace, entradas mal formadas, tope), argumentos de lanzamiento, glifos, opción y registro del widget
 tests/ZeroBar.Core.Tests/Fixtures/vscode-recents.json — muestra del valor history.recentlyOpenedPathsList de state.vscdb (hecha a mano con el formato conocido)
 tests/ZeroBar.Core.Tests/CustomCommandTests.cs — pruebas de T17e: ruta JSON, primera línea, prefijo, intervalos y anchos, errores y tooltip, registro del widget

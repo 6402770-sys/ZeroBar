@@ -44,7 +44,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | hecha (sin prueba en vivo) |
 | T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → careful | T17a | hecha (sin prueba en vivo) |
 | T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | hecha (sin prueba en vivo) |
-| T17h | Grouper (zonas anidadas: diseño + modelo + Configuración) | heavy | T17a–g | pendiente |
+| T17h | Grouper (cápsula dentro de la zona: modelo + barra + Configuración) | careful | T17a–g | hecha (sin prueba en vivo) |
 
 ### T1 Scaffold (light)
 `ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y

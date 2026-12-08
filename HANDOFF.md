@@ -480,3 +480,8 @@ no reportó problemas).
   WhatsApp: fotos en LocalState\ContactPictures y NewChat/NewCall `.scale-200`. `IJumpLists.ReadAsync` recibe `darkTheme`
   (`ThemeService.IsDark`). Nombre: `TaskWindowSource` usa el nombre del Inicio (`IAppShell.ResolveAppNameAsync`, nuevo en la interfaz)
   para ventanas sin AUMID de apps empaquetadas ("Terminal" en vez de "Windows Terminal Host"). 789 tests.
+
+- T17h widget Grupo (sin commit ni prueba en vivo; build Release 0 warnings, 1448 tests): cápsula dentro de una zona, un solo nivel.
+  Core: `WidgetInstance.Children` (solo `group`), `ZoneLayout` (Normalize aplana/saca tasks, `Flatten`, Remove = desagrupar, Move/SetWidgetSetting/IsPresent/CanAdd/SameWidgets ven hijos,
+  `MoveIntoGroup(ToSlot)`, `AddToGroup`, `CanAddToGroup`), catálogo, vista previa (+4 px por lado). App: `Widgets/GroupView` (fondo Hover detrás de las vistas hijas),
+  `ZonePanel.AllViews()` (bandeja y botón Zero pueden estar en un grupo), `Settings/GroupContainer` + `WidgetsPage` (fichas anidadas, arrastre a grupos). Regla de unicidad: por zona (incluye lo que hay en sus grupos), como siempre. Siguiente: prueba en vivo.

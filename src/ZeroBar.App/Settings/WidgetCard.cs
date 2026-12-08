@@ -17,11 +17,13 @@ public sealed class WidgetCard : Grid
 
     private readonly Border _frame, _selected;
 
-    public WidgetCard(string id, string type, BarZone zone, string name, string glyph, string removeTip)
+    /// <param name="groupId">Id del grupo que la contiene (null: va directo en la zona).</param>
+    public WidgetCard(string id, string type, BarZone zone, string name, string glyph, string removeTip, string? groupId = null)
     {
         WidgetId = id;
         WidgetType = type;
         Zone = zone;
+        GroupId = groupId;
         Height = 40;
         Margin = new Thickness(0, 0, 0, 4);
         Focusable = true;
@@ -87,6 +89,10 @@ public sealed class WidgetCard : Grid
     public string WidgetId { get; }
     public string WidgetType { get; }
     public BarZone Zone { get; }
+
+    /// <summary>El grupo que contiene al widget (T17h), o null si está directo en la zona.</summary>
+    public string? GroupId { get; }
+
     public Wpf.Ui.Controls.Button RemoveButton { get; }
 
     public void SetSelected(bool selected) => _selected.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;

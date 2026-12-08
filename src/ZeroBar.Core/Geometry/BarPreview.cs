@@ -59,6 +59,7 @@ public static class BarPreviewLayout
     private const double IconSize = 20, BlockHeight = 10, TasksHeight = 26;
     private const double TasksCell = 40, TasksOverflowButton = 32;
     private const int TasksSample = 5;
+    private const double GroupPadding = 4;
 
     /// <param name="Width">Ancho en píxeles lógicos.</param>
     /// <param name="Cells">Cantidad de ícono-celdas iguales en las que se reparte el ancho (solo <see cref="PreviewMarkerKind.Icon"/>).</param>
@@ -85,7 +86,7 @@ public static class BarPreviewLayout
         var mon = new PixelRect(0, 0, Math.Max(0, monitor.Width), Math.Max(0, monitor.Height));
 
         BarZone[] order = [BarZone.Left, BarZone.Center, BarZone.Right];
-        var specs = order.ToDictionary(z => z, z => zones[z].Select(w => (w.Type, Spec: Spec(w.Type, a.Height))).ToList());
+        var specs = order.ToDictionary(z => z, z => Items(zones[z], a.Height));
         var widths = new ZoneWidths(ZoneWidth(specs[BarZone.Left]), ZoneWidth(specs[BarZone.Center]), ZoneWidth(specs[BarZone.Right]));
         var input = new BarGeometryInput(mon, dpi, a, widths);
 
@@ -181,6 +182,24 @@ public static class BarPreviewLayout
 
     private static PreviewRect Scale(PixelRect r, double offsetX, double offsetY, double s) =>
         new((r.X + offsetX) * s, (r.Y + offsetY) * s, r.Width * s, r.Height * s);
+
+    /// <summary>
+    /// Los widgets de una zona en orden, con los de un grupo en línea (aplanados) entre 4 px de relleno a cada lado; un grupo vacío no aporta nada.
+    /// </summary>
+    private static List<(string Type, WidgetSpec Spec)> Items(IReadOnlyList<WidgetInstance> widgets, int barHeight)
+    {
+        var items = new List<(string Type, WidgetSpec Spec)>();
+        foreach (var w in widgets)
+        {
+            if (w.Type != WidgetTypes.Group) { items.Add((w.Type, Spec(w.Type, barHeight))); continue; }
+            var inner = Items(w.Children ?? [], barHeight);
+            if (inner.Count == 0) continue;
+            items.Add((w.Type, new WidgetSpec(GroupPadding, null)));
+            items.AddRange(inner);
+            items.Add((w.Type, new WidgetSpec(GroupPadding, null)));
+        }
+        return items;
+    }
 
     private static double ZoneWidth(List<(string Type, WidgetSpec Spec)> items) => items.Sum(w => w.Spec.Width);
 

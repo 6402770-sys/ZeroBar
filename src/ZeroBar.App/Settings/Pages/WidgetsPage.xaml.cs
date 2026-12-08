@@ -44,6 +44,8 @@ public partial class WidgetsPage : Page
     /// <summary>El arrastre en curso: una ficha (Id y zona de origen) o un tipo del catálogo (Id y From null).</summary>
     private (string? Id, string Type, BarZone? From)? _drag;
     private (string Type, ButtonBase Button)? _catalogPress;
+    /// <summary>Los recuadros de grupo de la página (uno por ficha de grupo, debajo de ella), para los indicadores y las fichas de adentro.</summary>
+    private readonly List<GroupContainer> _groupBoxes = [];
 
     public SettingsContext Ctx { get; }
 
@@ -146,22 +148,41 @@ public partial class WidgetsPage : Page
         ZoneSettings zones = Ctx.Current.Zones;
         if (_selectedId is not null && Find(zones, _selectedId) is null) _selectedId = null;
 
+        _groupBoxes.Clear();
         foreach (var zone in AllZones)
         {
             Column column = _columns[zone];
             column.Cards.Children.Clear();
             column.Indicator.Visibility = Visibility.Collapsed;
-            foreach (var widget in zones[zone]) column.Cards.Children.Add(CreateCard(widget, zone));
+            foreach (var widget in zones[zone])
+            {
+                column.Cards.Children.Add(CreateCard(widget, zone, null));
+                if (widget.Type != WidgetTypes.Group) continue;
+
+                // El grupo: su ficha y, debajo, el recuadro con las fichas de sus widgets (o el texto de vacío).
+                var box = new GroupContainer(widget.Id, L.T("Arrastrá widgets acá", "Drag widgets here"));
+                foreach (var child in widget.Children ?? []) box.Cards.Children.Add(CreateCard(child, zone, widget.Id));
+                box.SetEmpty((widget.Children?.Count ?? 0) == 0);
+                box.DragEnter += (_, e) => OnGroupDragOver(box, e);
+                box.DragOver += (_, e) => OnGroupDragOver(box, e);
+                box.DragLeave += (_, e) => { e.Handled = true; box.Indicator.Visibility = Visibility.Collapsed; };
+                box.Drop += (_, e) => OnGroupDrop(box, e);
+                _groupBoxes.Add(box);
+                column.Cards.Children.Add(box);
+            }
             column.EmptyBox.Visibility = zones[zone].Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         BuildSettings();
         BuildCatalog();
     }
 
-    private WidgetCard CreateCard(WidgetInstance widget, BarZone zone)
+    private WidgetCard CreateCard(WidgetInstance widget, BarZone zone, string? groupId)
     {
-        var card = new WidgetCard(widget.Id, widget.Type, zone, WidgetCatalog.Name(widget.Type), WidgetCatalog.Glyph(widget.Type),
-            L.T("Quitar de la barra", "Remove from the bar"));
+        bool isGroup = widget.Type == WidgetTypes.Group;
+        string name = WidgetCatalog.Name(widget.Type);
+        var card = new WidgetCard(widget.Id, widget.Type, zone, isGroup ? $"{name} · {widget.Children?.Count ?? 0}" : name, WidgetCatalog.Glyph(widget.Type),
+            isGroup ? L.T("Quitar el grupo (sus widgets quedan en la zona)", "Remove the group (its widgets stay in the zone)") : L.T("Quitar de la barra", "Remove from the bar"),
+            groupId);
         card.SetSelected(widget.Id == _selectedId);
         card.PreviewMouseLeftButtonDown += Card_PreviewMouseLeftButtonDown;
         card.PreviewMouseMove += Card_PreviewMouseMove;
@@ -171,15 +192,18 @@ public partial class WidgetsPage : Page
         return card;
     }
 
+    // También busca dentro de los grupos.
     private static (WidgetInstance Widget, BarZone Zone)? Find(ZoneSettings zones, string id)
     {
         foreach (var zone in AllZones)
-            foreach (var w in zones[zone])
+            foreach (var w in ZoneLayout.Flatten(zones[zone]))
                 if (w.Id == id) return (w, zone);
         return null;
     }
 
-    private IEnumerable<WidgetCard> Cards() => _columns.Values.SelectMany(c => c.Cards.Children.OfType<WidgetCard>());
+    // Todas las fichas, también las de adentro de los grupos.
+    private IEnumerable<WidgetCard> Cards() =>
+        _columns.Values.SelectMany(c => c.Cards.Children.OfType<WidgetCard>()).Concat(_groupBoxes.SelectMany(b => b.Cards.Children.OfType<WidgetCard>()));
 
     // ---- Elegir, quitar, mover ----
 
@@ -246,8 +270,56 @@ public partial class WidgetsPage : Page
 
     // ---- Destino del arrastre ----
 
-    private bool CanDropIn(BarZone zone) =>
-        _drag is { } d && (d.From == zone || ZoneLayout.CanAdd(Ctx.Current.Zones, zone, d.Type));
+    // Un grupo lleva sus hijos: todos los tipos de adentro tienen que poder ir a la zona destino.
+    private bool CanDropIn(BarZone zone)
+    {
+        if (_drag is not { } d) return false;
+        if (d.From == zone) return true;
+        ZoneSettings zones = Ctx.Current.Zones;
+        if (d.Id is { } id && Find(zones, id) is { } found)
+            return ZoneLayout.Flatten([found.Widget]).All(w => ZoneLayout.CanAdd(zones, zone, w.Type));
+        return ZoneLayout.CanAdd(zones, zone, d.Type);
+    }
+
+    // Dentro de un grupo no entran tasks ni otro grupo; un tipo no repetible, solo si la zona del grupo no lo tiene (salvo que ya venga de ella).
+    private bool CanDropInGroup(string groupId)
+    {
+        if (_drag is not { } d || d.Type is WidgetTypes.Group or WidgetTypes.Tasks) return false;
+        if (Find(Ctx.Current.Zones, groupId) is not { } group || group.Widget.Type != WidgetTypes.Group) return false;
+        return d.From == group.Zone || ZoneLayout.CanAddToGroup(Ctx.Current.Zones, groupId, d.Type);
+    }
+
+    private void OnGroupDragOver(GroupContainer box, DragEventArgs e)
+    {
+        e.Handled = true; // no sube a la columna: dentro del recuadro manda el grupo
+        HideIndicators();
+        if (!e.Data.GetDataPresent(DragFormat) || !CanDropInGroup(box.GroupId))
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+        e.Effects = _drag is { Id: null } ? DragDropEffects.Copy : DragDropEffects.Move;
+        ShowGroupIndicator(box, SlotAt(box.Cards, e.GetPosition(box.Cards)));
+    }
+
+    private void OnGroupDrop(GroupContainer box, DragEventArgs e)
+    {
+        e.Handled = true;
+        HideIndicators();
+        if (!e.Data.GetDataPresent(DragFormat) || !CanDropInGroup(box.GroupId) || _drag is not { } d) return;
+        int slot = SlotAt(box.Cards, e.GetPosition(box.Cards));
+        string groupId = box.GroupId;
+        if (d.Id is { } id) Ctx.Update(s => s with { Zones = ZoneLayout.MoveIntoGroupToSlot(s.Zones, id, groupId, slot) });
+        else
+        {
+            // Del catálogo: el id nuevo es el que no estaba antes entre los hijos del grupo.
+            HashSet<string> before = Find(Ctx.Current.Zones, groupId) is { } g ? [.. g.Widget.Children.Select(w => w.Id)] : [];
+            Ctx.Update(s => s with { Zones = ZoneLayout.AddToGroup(s.Zones, groupId, d.Type, slot) });
+            if (Find(Ctx.Current.Zones, groupId) is { } after && after.Widget.Children.FirstOrDefault(w => !before.Contains(w.Id)) is { } added)
+                _selectedId = added.Id;
+        }
+        Dispatcher.BeginInvoke(new Action(Refresh), System.Windows.Threading.DispatcherPriority.Background);
+    }
 
     private void OnDragOver(Column column, DragEventArgs e)
     {
@@ -259,7 +331,7 @@ public partial class WidgetsPage : Page
             return;
         }
         e.Effects = _drag is { Id: null } ? DragDropEffects.Copy : DragDropEffects.Move;
-        ShowIndicator(column, SlotAt(column, e.GetPosition(column.Cards)));
+        ShowIndicator(column, SlotAt(column.Cards, e.GetPosition(column.Cards)));
     }
 
     private void OnDrop(Column column, DragEventArgs e)
@@ -267,7 +339,7 @@ public partial class WidgetsPage : Page
         e.Handled = true;
         HideIndicators();
         if (!e.Data.GetDataPresent(DragFormat) || !CanDropIn(column.Zone) || _drag is not { } d) return;
-        int slot = SlotAt(column, e.GetPosition(column.Cards));
+        int slot = SlotAt(column.Cards, e.GetPosition(column.Cards));
         if (d.Id is { } id) Ctx.Update(s => s with { Zones = ZoneLayout.MoveToSlot(s.Zones, id, column.Zone, slot) });
         else
         {
@@ -280,13 +352,16 @@ public partial class WidgetsPage : Page
         Dispatcher.BeginInvoke(new Action(Refresh), System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    /// <summary>Hueco de inserción (0..n) según la altura del mouse respecto del centro de cada ficha de la columna.</summary>
-    private static int SlotAt(Column column, Point inCards)
+    /// <summary>
+    /// Hueco de inserción (0..n) según la altura del mouse respecto del centro de cada ficha de <paramref name="cards"/> (la columna o un grupo).
+    /// En una columna solo cuentan las fichas de la zona (los recuadros de grupo no son fichas).
+    /// </summary>
+    private static int SlotAt(Panel cards, Point inCards)
     {
         int slot = 0;
-        foreach (WidgetCard card in column.Cards.Children.OfType<WidgetCard>())
+        foreach (WidgetCard card in cards.Children.OfType<WidgetCard>())
         {
-            double center = card.TranslatePoint(new Point(0, card.ActualHeight / 2), column.Cards).Y;
+            double center = card.TranslatePoint(new Point(0, card.ActualHeight / 2), cards).Y;
             if (inCards.Y < center) break;
             slot++;
         }
@@ -300,14 +375,31 @@ public partial class WidgetsPage : Page
         double y;
         if (cards.Count == 0) y = 0;
         else if (slot < cards.Count) y = cards[slot].TranslatePoint(new Point(0, 0), column.Body).Y - 3;
-        else y = cards[^1].TranslatePoint(new Point(0, cards[^1].ActualHeight), column.Body).Y + 1;
+        else
+        {
+            // Al final: debajo del último elemento de la columna (si es un grupo, debajo de su recuadro).
+            var last = column.Cards.Children.OfType<FrameworkElement>().Last();
+            y = last.TranslatePoint(new Point(0, last.ActualHeight), column.Body).Y + 1;
+        }
         column.Indicator.Margin = new Thickness(0, Math.Max(0, y), 0, 0);
         column.Indicator.Visibility = Visibility.Visible;
+    }
+
+    private static void ShowGroupIndicator(GroupContainer box, int slot)
+    {
+        var cards = box.Cards.Children.OfType<WidgetCard>().ToList();
+        double y;
+        if (cards.Count == 0) y = 0;
+        else if (slot < cards.Count) y = cards[slot].TranslatePoint(new Point(0, 0), box.Body).Y - 3;
+        else y = cards[^1].TranslatePoint(new Point(0, cards[^1].ActualHeight), box.Body).Y + 1;
+        box.Indicator.Margin = new Thickness(0, Math.Max(0, y), 0, 0);
+        box.Indicator.Visibility = Visibility.Visible;
     }
 
     private void HideIndicators()
     {
         foreach (var column in _columns.Values) column.Indicator.Visibility = Visibility.Collapsed;
+        foreach (var box in _groupBoxes) box.Indicator.Visibility = Visibility.Collapsed;
     }
 
     // ---- Teclado ----
@@ -328,25 +420,45 @@ public partial class WidgetsPage : Page
         if (Keyboard.Modifiers != ModifierKeys.Alt) return;
 
         var zones = Ctx.Current.Zones;
-        int index = zones[card.Zone].ToList().FindIndex(w => w.Id == card.WidgetId);
+        // La posición cuenta dentro de su lista: la zona o, si está en un grupo, los hijos del grupo.
+        string? groupId = card.GroupId;
+        var siblings = groupId is not null && Find(zones, groupId) is { } group ? group.Widget.Children : zones[card.Zone];
+        int index = siblings.ToList().FindIndex(w => w.Id == card.WidgetId);
         int zoneIndex = Array.IndexOf(AllZones, card.Zone);
         switch (key)
         {
             case Key.Up when index > 0:
-                MoveWidget(card.WidgetId, card.Zone, index - 1, keepFocus: true);
+                if (groupId is null) MoveWidget(card.WidgetId, card.Zone, index - 1, keepFocus: true);
+                else MoveInGroup(card.WidgetId, groupId, index - 1);
                 break;
-            case Key.Down when index < zones[card.Zone].Count - 1:
-                MoveWidget(card.WidgetId, card.Zone, index + 2, keepFocus: true);
+            case Key.Down when index < siblings.Count - 1:
+                if (groupId is null) MoveWidget(card.WidgetId, card.Zone, index + 2, keepFocus: true);
+                else MoveInGroup(card.WidgetId, groupId, index + 2);
                 break;
             case Key.Left or Key.Right:
                 int next = zoneIndex + (key == Key.Left ? -1 : 1);
-                if (next < 0 || next >= AllZones.Length || !ZoneLayout.CanAdd(zones, AllZones[next], card.WidgetType)) break;
-                MoveWidget(card.WidgetId, AllZones[next], Math.Min(index, zones[AllZones[next]].Count), keepFocus: true);
+                if (next < 0 || next >= AllZones.Length || !CanMoveCard(card.WidgetId, AllZones[next])) break;
+                // Un widget de un grupo sale del grupo (queda al final de la otra zona).
+                MoveWidget(card.WidgetId, AllZones[next], groupId is null ? Math.Min(index, zones[AllZones[next]].Count) : zones[AllZones[next]].Count, keepFocus: true);
                 break;
             default:
                 return;
         }
         e.Handled = true;
+    }
+
+    private void MoveInGroup(string id, string groupId, int slot)
+    {
+        Ctx.Update(s => s with { Zones = ZoneLayout.MoveIntoGroupToSlot(s.Zones, id, groupId, slot) });
+        Refresh();
+        Cards().FirstOrDefault(c => c.WidgetId == id)?.Focus();
+    }
+
+    // ¿Puede ir el widget (con lo que lleve adentro, si es un grupo) a esa zona?
+    private bool CanMoveCard(string id, BarZone zone)
+    {
+        ZoneSettings zones = Ctx.Current.Zones;
+        return Find(zones, id) is { } found && ZoneLayout.Flatten([found.Widget]).All(w => ZoneLayout.CanAdd(zones, zone, w.Type));
     }
 
     // ---- Ajustes del widget elegido ----
@@ -447,6 +559,15 @@ public partial class WidgetsPage : Page
                 break;
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
+                break;
+            case WidgetTypes.Group:
+                SettingsHost.Children.Add(new TextBlock
+                {
+                    Text = L.T("Arrastrá widgets adentro del grupo para juntarlos en una cápsula. Al quitar el grupo, sus widgets quedan en la zona.",
+                        "Drag widgets into the group to gather them in a capsule. When you remove the group, its widgets stay in the zone."),
+                    Style = (Style)FindResource("Secondary"),
+                    TextWrapping = TextWrapping.Wrap,
+                });
                 break;
             default:
             {

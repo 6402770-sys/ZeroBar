@@ -280,7 +280,7 @@ public sealed class BarController
     private void SyncTray()
     {
         foreach (var panel in _panels.Values)
-            foreach (TrayView view in panel.Children.OfType<TrayView>()) view.Sync();
+            foreach (TrayView view in panel.AllViews().OfType<TrayView>()) view.Sync();
     }
 
     /// <summary>
@@ -291,7 +291,7 @@ public sealed class BarController
     private void SyncStartAnchor()
     {
         foreach (var panel in _panels.Values)
-            foreach (StartView view in panel.Children.OfType<StartView>()) view.RefreshAnchor();
+            foreach (StartView view in panel.AllViews().OfType<StartView>()) view.RefreshAnchor();
     }
 
     /// <summary>

@@ -7,15 +7,15 @@ namespace ZeroBar.Core.Layout;
 public static class WidgetTypes
 {
     public const string Start = "start", Tasks = "tasks", Tray = "tray", Clock = "clock", Volume = "volume",
-        Network = "network", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", PowerPlan = "powerplan", Language = "language", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", PowerMenu = "power", Switcher = "switcher", Apps = "apps", Control = "control", Custom = "custom", Servers = "servers", Notifications = "notifications", Updates = "updates", Wallpaper = "wallpaper", VsCode = "vscode", Spacer = "spacer", Separator = "separator";
+        Network = "network", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", PowerPlan = "powerplan", Language = "language", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", PowerMenu = "power", Switcher = "switcher", Apps = "apps", Control = "control", Custom = "custom", Servers = "servers", Notifications = "notifications", Updates = "updates", Wallpaper = "wallpaper", VsCode = "vscode", Group = "group", Spacer = "spacer", Separator = "separator";
 
     public static IReadOnlyList<string> All { get; } =
-        [Start, Tasks, Tray, Clock, Volume, Network, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, PowerPlan, Language, WinTitle, WinControls, RecycleBin, Desktops, Weather, Pomodoro, Notes, DoNotDisturb, PowerMenu, Switcher, Apps, Control, Custom, Servers, Notifications, Updates, Wallpaper, VsCode, Spacer, Separator];
+        [Start, Tasks, Tray, Clock, Volume, Network, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, PowerPlan, Language, WinTitle, WinControls, RecycleBin, Desktops, Weather, Pomodoro, Notes, DoNotDisturb, PowerMenu, Switcher, Apps, Control, Custom, Servers, Notifications, Updates, Wallpaper, VsCode, Group, Spacer, Separator];
 
     public static bool IsKnown(string? type) => type is not null && All.Contains(type);
 
-    /// <summary>Un widget va una sola vez por zona, salvo espaciadores y separadores, que pueden repetirse.</summary>
-    public static bool IsRepeatable(string type) => type is Spacer or Separator;
+    /// <summary>Un widget va una sola vez por zona (contando los que están dentro de grupos), salvo espaciadores, separadores y grupos, que pueden repetirse.</summary>
+    public static bool IsRepeatable(string type) => type is Spacer or Separator or Group;
 }
 
 /// <summary>Cómo se muestra el widget de tareas según el espacio disponible.</summary>
@@ -56,7 +56,9 @@ public static class ZoneLayout
 
     /// <summary>
     /// Deja las zonas válidas: null → layout por defecto (zonas null → vacías), quita tipos desconocidos y repetidos
-    /// dentro de una zona, completa ids vacíos y hace únicos los ids repetidos en toda la barra.
+    /// dentro de una zona (contando lo que hay dentro de sus grupos), completa ids vacíos y hace únicos los ids repetidos en toda la barra.
+    /// Solo <c>group</c> conserva <c>Children</c> (un solo nivel: un grupo dentro de un grupo se aplana, sus hijos pasan al grupo de afuera en su lugar);
+    /// <c>tasks</c> nunca queda dentro de un grupo (se saca a la zona, justo después del grupo). Los grupos vacíos se conservan.
     /// </summary>
     public static ZoneSettings Normalize(ZoneSettings? zones)
     {
@@ -70,20 +72,79 @@ public static class ZoneLayout
             foreach (var w in zones[zone] ?? [])
             {
                 if (w is null) continue;
-                string type = w.Type?.Trim().ToLowerInvariant() ?? "";
+                string type = CleanType(w);
                 if (!WidgetTypes.IsKnown(type)) continue;
-                if (!WidgetTypes.IsRepeatable(type) && !typesInZone.Add(type)) continue;
-                string id = string.IsNullOrWhiteSpace(w.Id) || usedIds.Contains(w.Id) ? NewId(type, usedIds) : w.Id;
-                usedIds.Add(id);
-                list.Add(w with { Id = id, Type = type, Settings = w.Settings ?? new Dictionary<string, string>() });
+                if (type != WidgetTypes.Group)
+                {
+                    if (!WidgetTypes.IsRepeatable(type) && !typesInZone.Add(type)) continue;
+                    list.Add(Clean(w, type, usedIds));
+                    continue;
+                }
+
+                var group = Clean(w, type, usedIds);
+                var children = new List<WidgetInstance>();
+                var lifted = new List<WidgetInstance>();
+                foreach (var c in FlattenCandidates(w.Children))
+                {
+                    string childType = CleanType(c);
+                    if (!WidgetTypes.IsKnown(childType)) continue;
+                    if (!WidgetTypes.IsRepeatable(childType) && !typesInZone.Add(childType)) continue;
+                    (childType == WidgetTypes.Tasks ? lifted : children).Add(Clean(c, childType, usedIds));
+                }
+                list.Add(group with { Children = children });
+                list.AddRange(lifted);
             }
             result = result.With(zone, list);
         }
         return result;
     }
 
+    private static string CleanType(WidgetInstance w) => w.Type?.Trim().ToLowerInvariant() ?? "";
+
+    private static IReadOnlyList<WidgetInstance> Kids(WidgetInstance w) => w.Children ?? [];
+
+    // Copia con tipo e id válidos y sin hijos (el que llama los pone si es un grupo).
+    private static WidgetInstance Clean(WidgetInstance w, string type, HashSet<string> usedIds)
+    {
+        string id = string.IsNullOrWhiteSpace(w.Id) || usedIds.Contains(w.Id) ? NewId(type, usedIds) : w.Id;
+        usedIds.Add(id);
+        return w with { Id = id, Type = type, Settings = w.Settings ?? new Dictionary<string, string>(), Children = [] };
+    }
+
+    // Los hijos de un grupo, con los grupos anidados reemplazados por sus propios hijos (en su lugar, a cualquier profundidad).
+    private static IEnumerable<WidgetInstance> FlattenCandidates(IReadOnlyList<WidgetInstance>? children)
+    {
+        foreach (var c in children ?? [])
+        {
+            if (c is null) continue;
+            if (CleanType(c) == WidgetTypes.Group)
+                foreach (var inner in FlattenCandidates(c.Children)) yield return inner;
+            else
+                yield return c;
+        }
+    }
+
+    /// <summary>Todos los widgets de la lista, grupos y los que tienen adentro (cada grupo antes de sus hijos), en orden.</summary>
+    public static IEnumerable<WidgetInstance> Flatten(IEnumerable<WidgetInstance> widgets)
+    {
+        ArgumentNullException.ThrowIfNull(widgets);
+        foreach (var w in widgets)
+        {
+            yield return w;
+            foreach (var child in Kids(w)) yield return child;
+        }
+    }
+
+    /// <summary>Todos los widgets de la barra (zona izquierda, centro, derecha), con los de dentro de los grupos.</summary>
+    public static IEnumerable<WidgetInstance> Flatten(ZoneSettings zones)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        return Zones.SelectMany(z => Flatten(zones[z]));
+    }
+
+    /// <summary>¿Se puede poner un widget de este tipo en la zona? Un tipo no repetible va una vez por zona, también contando lo que hay en sus grupos.</summary>
     public static bool CanAdd(ZoneSettings zones, BarZone zone, string type) =>
-        WidgetTypes.IsKnown(type) && (WidgetTypes.IsRepeatable(type) || zones[zone].All(w => w.Type != type));
+        WidgetTypes.IsKnown(type) && (WidgetTypes.IsRepeatable(type) || Flatten(zones[zone]).All(w => w.Type != type));
 
     /// <summary>Agrega un widget nuevo en <paramref name="index"/> (al final si es null o se pasa). Si no se puede, devuelve las zonas sin cambios.</summary>
     public static ZoneSettings Add(ZoneSettings zones, BarZone zone, string type, int? index = null)
@@ -96,32 +157,156 @@ public static class ZoneLayout
         return zones.With(zone, list);
     }
 
+    /// <summary>
+    /// ¿Se puede poner un widget de este tipo dentro del grupo <paramref name="groupId"/>? No si no es un grupo, ni para <c>tasks</c>
+    /// ni para otro grupo, ni si el tipo no es repetible y ya está en la zona del grupo.
+    /// </summary>
+    public static bool CanAddToGroup(ZoneSettings zones, string groupId, string type)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        return Find(zones, groupId) is { Widget.Type: WidgetTypes.Group } group && CanHold(zones, group.Zone, type);
+    }
+
+    private static bool CanHold(ZoneSettings zones, BarZone groupZone, string type) =>
+        type is not (WidgetTypes.Group or WidgetTypes.Tasks) && CanAdd(zones, groupZone, type);
+
+    /// <summary>Agrega un widget nuevo dentro del grupo en <paramref name="index"/> (al final si es null o se pasa). Si no se puede, devuelve las zonas sin cambios.</summary>
+    public static ZoneSettings AddToGroup(ZoneSettings zones, string groupId, string type, int? index = null)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        if (!CanAddToGroup(zones, groupId, type)) return zones;
+        var zone = Find(zones, groupId)!.Value.Zone;
+        var widget = new WidgetInstance { Id = NewId(type, AllIds(zones)), Type = type };
+        return InsertChild(zones, zone, groupId, widget, index);
+    }
+
+    /// <summary>
+    /// Quita el widget <paramref name="id"/>. Si es un grupo, sus widgets pasan a la zona en el lugar del grupo ("desagrupar"): nunca se pierden.
+    /// Si está dentro de un grupo, sale del grupo.
+    /// </summary>
     public static ZoneSettings Remove(ZoneSettings zones, string id)
     {
         ArgumentNullException.ThrowIfNull(zones);
         var result = zones;
         foreach (var zone in Zones)
-            if (zones[zone].Any(w => w.Id == id))
-                result = result.With(zone, zones[zone].Where(w => w.Id != id).ToList());
+        {
+            var next = Without(zones[zone], id, out _, ungroup: true);
+            if (!ReferenceEquals(next, zones[zone])) result = result.With(zone, next);
+        }
         return result;
     }
 
     /// <summary>
-    /// Mueve el widget <paramref name="id"/> a <paramref name="zone"/> en <paramref name="index"/> (posición en la lista final).
-    /// Si no existe o la zona destino ya tiene ese tipo (y no es repetible), devuelve las zonas sin cambios.
+    /// Mueve el widget <paramref name="id"/> (de una zona o de dentro de un grupo, de donde sale) a <paramref name="zone"/> en
+    /// <paramref name="index"/> (posición en la lista final de la zona). Si no existe o la zona destino ya tiene ese tipo (y no es repetible;
+    /// para un grupo, cualquiera de los que lleva adentro), devuelve las zonas sin cambios.
     /// </summary>
     public static ZoneSettings Move(ZoneSettings zones, string id, BarZone zone, int index)
     {
         ArgumentNullException.ThrowIfNull(zones);
-        var from = Zones.Cast<BarZone?>().FirstOrDefault(z => zones[z!.Value].Any(w => w.Id == id));
-        if (from is null) return zones;
-        var widget = zones[from.Value].First(w => w.Id == id);
-        if (from != zone && !CanAdd(zones, zone, widget.Type)) return zones;
+        if (Find(zones, id) is not { } found) return zones;
+        var (from, widget) = found;
+        if (from != zone && !Flatten([widget]).All(w => CanAdd(zones, zone, w.Type))) return zones;
 
-        var result = zones.With(from.Value, zones[from.Value].Where(w => w.Id != id).ToList());
+        var result = zones.With(from, Without(zones[from], id, out _, ungroup: false));
         var target = result[zone].ToList();
         target.Insert(ClampIndex(index, target.Count), widget);
         return result.With(zone, target);
+    }
+
+    /// <summary>
+    /// Mete el widget <paramref name="id"/> (de una zona, de otra zona o de otro grupo) en el grupo <paramref name="groupId"/> en
+    /// <paramref name="index"/> (posición en los hijos del grupo ya sin el widget). Si no existe, el destino no es un grupo, es un grupo
+    /// (o el mismo), es <c>tasks</c> o su tipo no repetible ya está en la zona del grupo, devuelve las zonas sin cambios.
+    /// </summary>
+    public static ZoneSettings MoveIntoGroup(ZoneSettings zones, string id, string groupId, int index)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        if (Find(zones, groupId) is not { Widget.Type: WidgetTypes.Group } group || Find(zones, id) is not { } item) return zones;
+        if (item.Widget.Type is WidgetTypes.Group or WidgetTypes.Tasks) return zones;
+        if (item.Zone != group.Zone && !CanHold(zones, group.Zone, item.Widget.Type)) return zones;
+
+        var without = zones.With(item.Zone, Without(zones[item.Zone], id, out _, ungroup: false));
+        return InsertChild(without, group.Zone, groupId, item.Widget, index);
+    }
+
+    /// <summary>Como <see cref="MoveIntoGroup"/>, con la posición como la ve quien arrastra: el hueco de inserción contado sobre los hijos del grupo <i>antes</i> de sacar el widget.</summary>
+    public static ZoneSettings MoveIntoGroupToSlot(ZoneSettings zones, string id, string groupId, int slot)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        int fromIndex = Find(zones, groupId) is { } g ? Kids(g.Widget).ToList().FindIndex(w => w.Id == id) : -1;
+        return MoveIntoGroup(zones, id, groupId, fromIndex >= 0 && slot > fromIndex ? slot - 1 : slot);
+    }
+
+    private static ZoneSettings InsertChild(ZoneSettings zones, BarZone zone, string groupId, WidgetInstance widget, int? index) =>
+        zones.With(zone, Replace(zones[zone], groupId, g =>
+        {
+            var kids = Kids(g).ToList();
+            kids.Insert(ClampIndex(index, kids.Count), widget);
+            return g with { Children = kids };
+        }));
+
+    private readonly record struct Found(BarZone Zone, WidgetInstance Widget);
+
+    private static Found? Find(ZoneSettings zones, string id)
+    {
+        foreach (var zone in Zones)
+            if (Flatten(zones[zone]).FirstOrDefault(w => w.Id == id) is { } widget) return new Found(zone, widget);
+        return null;
+    }
+
+    // La lista sin el widget <id> (de la lista o de dentro de un grupo). Con ungroup, si es un grupo sus hijos quedan en su lugar.
+    // Misma instancia si no estaba.
+    private static IReadOnlyList<WidgetInstance> Without(IReadOnlyList<WidgetInstance> list, string id, out WidgetInstance? removed, bool ungroup)
+    {
+        removed = null;
+        List<WidgetInstance>? copy = null;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var w = list[i];
+            if (w.Id == id)
+            {
+                copy ??= list.Take(i).ToList();
+                removed ??= w;
+                if (ungroup && w.Type == WidgetTypes.Group) copy.AddRange(Kids(w));
+                continue;
+            }
+            var kids = Kids(w);
+            if (kids.Count > 0)
+            {
+                var remaining = Without(kids, id, out var inner, ungroup: false);
+                if (!ReferenceEquals(remaining, kids))
+                {
+                    copy ??= list.Take(i).ToList();
+                    removed ??= inner;
+                    copy.Add(w with { Children = remaining });
+                    continue;
+                }
+            }
+            copy?.Add(w);
+        }
+        return copy ?? list;
+    }
+
+    // La lista con <f> aplicada al widget <id> (de la lista o de dentro de un grupo). Misma instancia si no cambió nada.
+    private static IReadOnlyList<WidgetInstance> Replace(IReadOnlyList<WidgetInstance> list, string id, Func<WidgetInstance, WidgetInstance> f)
+    {
+        List<WidgetInstance>? copy = null;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var w = list[i];
+            var next = w;
+            if (w.Id == id) next = f(w);
+            else if (Kids(w).Count > 0)
+            {
+                var kids = Replace(w.Children, id, f);
+                if (!ReferenceEquals(kids, w.Children)) next = w with { Children = kids };
+            }
+            if (ReferenceEquals(next, w)) continue;
+            copy ??= list.ToList();
+            copy[i] = next;
+        }
+        return copy ?? list;
     }
 
     /// <summary>
@@ -141,7 +326,7 @@ public static class ZoneLayout
     public static bool IsPresent(ZoneSettings zones, string type)
     {
         ArgumentNullException.ThrowIfNull(zones);
-        return Zones.Any(z => zones[z].Any(w => w.Type == type));
+        return Flatten(zones).Any(w => w.Type == type);
     }
 
     /// <summary>
@@ -154,30 +339,25 @@ public static class ZoneLayout
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         foreach (var zone in Zones)
         {
-            var list = zones[zone];
-            int index = -1;
-            for (int i = 0; i < list.Count; i++)
-                if (list[i].Id == id) { index = i; break; }
-            if (index < 0) continue;
+            var list = Replace(zones[zone], id, widget =>
+            {
+                var current = widget.Settings ?? new Dictionary<string, string>();
+                bool has = current.TryGetValue(key, out string? existing);
+                if (value is null ? !has : has && existing == value) return widget;
 
-            var widget = list[index];
-            var current = widget.Settings ?? new Dictionary<string, string>();
-            bool has = current.TryGetValue(key, out string? existing);
-            if (value is null ? !has : has && existing == value) return zones;
-
-            var next = new Dictionary<string, string>(current);
-            if (value is null) next.Remove(key);
-            else next[key] = value;
-            var copy = list.ToList();
-            copy[index] = widget with { Settings = next };
-            return zones.With(zone, copy);
+                var next = new Dictionary<string, string>(current);
+                if (value is null) next.Remove(key);
+                else next[key] = value;
+                return widget with { Settings = next };
+            });
+            if (!ReferenceEquals(list, zones[zone])) return zones.With(zone, list);
         }
         return zones;
     }
 
     /// <summary>
-    /// ¿Las dos listas arman las mismas vistas? Mismo id y tipo en el mismo orden y los mismos ajustes (por contenido: la igualdad de
-    /// <c>record</c> compara el diccionario por referencia).
+    /// ¿Las dos listas arman las mismas vistas? Mismo id y tipo en el mismo orden, los mismos ajustes (por contenido: la igualdad de
+    /// <c>record</c> compara el diccionario por referencia) y los mismos hijos (si no, un grupo con otro contenido no reconstruiría la barra).
     /// </summary>
     public static bool SameWidgets(IReadOnlyList<WidgetInstance>? a, IReadOnlyList<WidgetInstance>? b)
     {
@@ -185,7 +365,8 @@ public static class ZoneLayout
         b ??= [];
         if (a.Count != b.Count) return false;
         for (int i = 0; i < a.Count; i++)
-            if (a[i].Id != b[i].Id || a[i].Type != b[i].Type || !SameSettings(a[i].Settings, b[i].Settings)) return false;
+            if (a[i].Id != b[i].Id || a[i].Type != b[i].Type || !SameSettings(a[i].Settings, b[i].Settings)
+                || !SameWidgets(a[i].Children, b[i].Children)) return false;
         return true;
     }
 
@@ -231,7 +412,7 @@ public static class ZoneLayout
     private static int ClampIndex(int? index, int count) => index is int i ? Math.Clamp(i, 0, count) : count;
 
     private static HashSet<string> AllIds(ZoneSettings zones) =>
-        Zones.SelectMany(z => zones[z]).Select(w => w.Id).ToHashSet(StringComparer.Ordinal);
+        Flatten(zones).Select(w => w.Id).ToHashSet(StringComparer.Ordinal);
 
     // Primer id libre: "clock", "clock-2", "clock-3"… Determinista para que los tests y los diffs de settings.json sean estables.
     private static string NewId(string type, HashSet<string> used)
