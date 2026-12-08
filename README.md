@@ -4,9 +4,9 @@ Un reemplazo completo de la barra de tareas de Windows 11, con bordes dinámicos
 
 [English below](#english)
 
-<!-- Captura: barra en modo flotante -->
+![La barra en modo islas: botón Zero, apps, widgets y bandeja](docs/images/bar.png)
 
-<!-- Captura: paneles de reloj/volumen/Wi-Fi -->
+![Configuración de ZeroBar](docs/images/settings.png)
 
 ## Features
 
