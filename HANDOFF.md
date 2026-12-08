@@ -83,6 +83,14 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-07 (26) — LEER PRIMERO: T17 COMPLETO (a-h), todo commiteado sin prueba en vivo; publish hecho, esperando al usuario.
+Commits: T17d/T17f 1d5590d, T17g c7ef795, T17h c73de02. 1448 tests, Release 0 warnings, publish en `artifacts\publish` sin warnings
+(ZeroBar cerrada con `--quit`; la lanza el usuario). Próximo: el usuario prueba TODO T17 en vivo; arreglar lo que reporte.
+Riesgos a mirar: primer plano al activar desde el Selector de ventanas; No molestar desde STA y reglas automáticas; alto del Centro de
+control (~450 px); certificado del Monitor de servidores; glifo de Hibernar; Scoop sin probar; WNF no documentado (Notificaciones);
+VS Code sin datos reales de recientes en esta PC; Fondos (SetWallpaper, rueda, timer); Grupo: bandeja/botón Zero dentro de un grupo,
+arrastre de fichas a grupos en Configuración, contraste de la cápsula (pincel Hover 8 %). Unicidad de widgets: por zona (como siempre).
+
 ### 2026-12-07 (25): T17d/T17f revisadas y commiteadas ("T17d/T17f: …", sin prueba en vivo). 1349 tests, Release 0 warnings.
 Orquestador: WNF con 0 bytes = 0 (no "sin número").
 T17g (Fondos de pantalla + VS Code) revisada y commiteada ("T17g: …"; 1415 tests). Orquestador: el panel de fondos muestra hasta 60 miniaturas
