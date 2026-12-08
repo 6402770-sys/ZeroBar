@@ -112,7 +112,7 @@ commit "T18: vista previa de ventanas" y marcar T18 hecha en PLAN.
 Tras la primera prueba: las minimizadas mostraban el ícono sin intentar; ahora se registra siempre (DWM da la última imagen, como
 Alt+Tab) y el ícono queda para cuando falla o la miniatura es diminuta (< 100 × 60); fallos al log (INFO). Siguiente: lo que pida el
 usuario (opciones: T14b instalador, multimonitor/DPI, arranque de 479 ms, reinicio de Explorer).
-ZeroStart 1.1.1 armada, instalada por el usuario y probada (Win anclada con ZeroBar); commit 0a1adef en ZeroStart, sin release en GitHub.
+ZeroStart 1.1.1 armada, instalada por el usuario y probada (Win anclada con ZeroBar); commit 0a1adef en ZeroStart, release v1.1.1 publicada en GitHub.
 
 ### 2026-12-07 (29): pedido del usuario antes de la vista previa: scrollear con la rueda mientras se arrastra en Configuración → Widgets.
 Causa: el bucle modal de DoDragDrop descarta WM_MOUSEWHEEL. Arreglo SIN commit, publicado: `Platform/Shell/DragWheelHook` (WH_MOUSE del
@@ -367,7 +367,7 @@ Bar/SubmenuPlacement.cs (filemap ya lo lista). Si el usuario aprueba: commit "Me
   proceso, `dotnet publish src/ZeroBar.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/publish`),
   pero lo LANZA EL USUARIO (`Start-Process "...\artifacts\publish\ZeroBar.App.exe"`): lanzado desde las herramientas de Claude corre
   con `%LOCALAPPDATA%` virtualizado. No usar `Assembly.Location` (rompe el publish single-file). Al medir, pausar la música.
-- ZeroStart 1.1.1 (tecla Win anclada al botón) armada e instalada el 2026-12-07 (commit 0a1adef en ZeroStart; release en GitHub sin publicar):
+- ZeroStart 1.1.1 (tecla Win anclada al botón) armada e instalada el 2026-12-07 (commit 0a1adef en ZeroStart; release v1.1.1 publicada en GitHub):
   ZeroStart vuelve a correr la versión instalada.
 - **Próximos pasos, en orden** (acordado con el usuario: bugs → menús → resto): 1) animación al reordenar tareas (pedido 3);
   2) vista previa de ventanas al pasar el mouse (miniaturas DWM); 3) T14b instalador (Inno Setup por usuario como ZeroStart, página
