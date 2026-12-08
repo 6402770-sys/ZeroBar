@@ -49,6 +49,7 @@ public partial class App : Application
     private PomodoroService? _pomodoro;
     private NotesStore? _notes;
     private DoNotDisturbWatcher? _dnd;
+    private ZeroBar.App.Settings.SettingsContext? _settingsCtx; // el de la ventana de Configuración abierta
     private NotificationCountWatcher? _notifications;
     private UpdateService? _updates;
     private WallpaperService? _wallpaper;
@@ -127,7 +128,7 @@ public partial class App : Application
         };
         _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _foreground, _recycleBin, _desktops, _weather, _pomodoro, _notes, _dnd, _notifications, _updates, _wallpaper, _network, _power, _wifi, _media,
             openSettings: () => OpenSettings(SettingsPage.General),
-            openWidgetSettings: () => OpenSettings(SettingsPage.Widgets),
+            openWidgetSettings: id => OpenSettings(SettingsPage.Widgets, id),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
         // Recorte de memoria 30 s después de la última interacción (SPEC §Presupuesto); también tras el arranque y al cerrar ventanas propias.
         _trimmer = new MemoryTrimmer(Dispatcher);
@@ -168,12 +169,14 @@ public partial class App : Application
     /// Abre la ventana de Configuración: una sola instancia (si ya existe se trae al frente, restaurada si estaba minimizada). Se crea al
     /// abrirla y se suelta al cerrarla. Hilo de UI.
     /// </summary>
-    private void OpenSettings(SettingsPage page)
+    /// <param name="focusWidget">Widget a dejar elegido en la página Widgets (lo pide un widget sin configurar al hacerle clic).</param>
+    private void OpenSettings(SettingsPage page, string? focusWidget = null)
     {
         if (_quitting != 0 || _settings is null) return;
         if (_settingsWindow is { } open)
         {
             open.BringToFront();
+            if (focusWidget is not null) _settingsCtx?.RequestFocusWidget(focusWidget); // antes de navegar: si la página se crea ahora, lo toma al crearse
             if (page != SettingsPage.General) open.NavigateTo(page);
             return;
         }
@@ -188,12 +191,18 @@ public partial class App : Application
             restoreAndExit: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("configuración: restaurar la barra de Windows"))),
             theme: _theme!, monitor: new PrimaryMonitor(),
             fileIcon: (path, size) => _tasks is { } tasks ? tasks.LoadFileIconAsync(path, size) : Task.FromResult<System.Windows.Media.ImageSource?>(null));
+        if (focusWidget is not null) ctx.RequestFocusWidget(focusWidget); // la página Widgets lo toma al crearse
+        _settingsCtx = ctx;
         window = new SettingsWindow(ctx, page);
         _settingsWindow = window;
         _trimmer?.Busy();
         window.Closed += (_, _) =>
         {
-            if (ReferenceEquals(_settingsWindow, window)) _settingsWindow = null;
+            if (ReferenceEquals(_settingsWindow, window))
+            {
+                _settingsWindow = null;
+                _settingsCtx = null;
+            }
             TrimIfNoWindows();
         };
         window.Show();

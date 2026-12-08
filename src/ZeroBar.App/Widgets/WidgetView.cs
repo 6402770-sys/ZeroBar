@@ -74,8 +74,8 @@ public sealed class WidgetServices
     /// <summary>Fondos de pantalla (T17g): un servicio por proceso (IDesktopWallpaper en un hilo STA con plazo); sin timers ni vigilantes.</summary>
     public required WallpaperService Wallpaper { get; init; }
 
-    /// <summary>Abre Configuración en la página Widgets (si ya está abierta, la lleva ahí). Lo usa Aplicaciones sin ítems (T17b).</summary>
-    public required Action OpenWidgetSettings { get; init; }
+    /// <summary>Abre Configuración en la página Widgets (si ya está abierta, la lleva ahí) con ese widget elegido y sus ajustes a la vista. Lo usan los widgets sin configurar (Aplicaciones, Comando personalizado, Monitor de servidores).</summary>
+    public required Action<string> OpenWidgetSettings { get; init; }
 
     /// <summary>Escribe opciones del widget con ese id en un solo cambio de configuración (valor nulo = quitar la clave). Reconstruye las vistas del widget.</summary>
     public required Action<string, IReadOnlyList<(string Key, string? Value)>> SetWidgetSettings { get; init; }

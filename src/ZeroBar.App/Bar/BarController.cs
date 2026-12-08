@@ -63,7 +63,7 @@ public sealed class BarController
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
         TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, AudioEndpointWatcher mic, BrightnessService brightness, BluetoothWatcher bluetooth, PowerPlanWatcher powerPlan, InputLanguageWatcher language, ForegroundWindowWatcher foreground, RecycleBinWatcher recycleBin, VirtualDesktopWatcher desktops, WeatherService weather, PomodoroService pomodoro, NotesStore notes, DoNotDisturbWatcher doNotDisturb, NotificationCountWatcher notifications, UpdateService updates, WallpaperService wallpaper, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
-        MediaWatcher media, Action openSettings, Action openWidgetSettings, Action restoreTaskbar)
+        MediaWatcher media, Action openSettings, Action<string> openWidgetSettings, Action restoreTaskbar)
     {
         _window = window;
         _host = host;

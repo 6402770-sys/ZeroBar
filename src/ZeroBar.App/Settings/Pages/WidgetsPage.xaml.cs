@@ -55,6 +55,23 @@ public partial class WidgetsPage : Page
         InitializeComponent();
         BuildColumns();
         Refresh();
+        FocusRequested();
+        Loaded += (_, _) =>
+        {
+            Ctx.FocusWidgetRequested -= FocusRequested;
+            Ctx.FocusWidgetRequested += FocusRequested;
+            FocusRequested(); // un pedido que llegó entre que se creó la página y se cargó
+        };
+        Unloaded += (_, _) => Ctx.FocusWidgetRequested -= FocusRequested;
+    }
+
+    /// <summary>Un widget sin configurar pidió que lo eligieran (clic en la barra): se elige su ficha, se muestran sus ajustes y se lleva a la vista.</summary>
+    private void FocusRequested()
+    {
+        if (Ctx.TakeFocusWidget() is not { } id || Find(Ctx.Current.Zones, id) is null) return;
+        SelectWidget(id);
+        if (Cards().FirstOrDefault(c => c.WidgetId == id) is { } card)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => card.BringIntoView());
     }
 
     // ---- Columnas ----

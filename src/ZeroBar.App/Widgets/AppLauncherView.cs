@@ -36,7 +36,7 @@ internal sealed class AppLauncherView : WidgetView
             Border empty = Cells.Cell(ButtonWidth, context.CellHeight, Cells.Glyph(AppLauncherText.CatalogGlyph, 16));
             empty.Opacity = 0.5;
             empty.ToolTip = AppLauncherText.EmptyTip(L.Current);
-            Cells.OnClick(empty, context.Services.OpenWidgetSettings);
+            Cells.OnClick(empty, () => context.Services.OpenWidgetSettings(instance.Id));
             row.Children.Add(empty);
         }
         else

@@ -102,6 +102,13 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-07 (28): prueba del resto de T17. Aprobados: Selector de ventanas, Centro de control, VS Code ("creo que funciona bien"); Apagado
+asumido OK. Aplicaciones, Comando personalizado y Monitor de servidores sin configurar "solo mandan a Widgets" (se abría la página sin elegir
+el widget). Arreglo SIN commit, publicado: `WidgetServices.OpenWidgetSettings(id)` → `App.OpenSettings(Widgets, id)` →
+`SettingsContext.RequestFocusWidget` (pendiente + evento) → `WidgetsPage` elige la ficha, muestra sus ajustes y la lleva a la vista (al
+crearse, al cargarse y si ya estaba abierta). Si el usuario pide configurarlos desde el panel (como Fondos), es trabajo aparte.
+APROBADO por el usuario y commiteado ("Widgets sin configurar: …"). El usuario pidió que el orquestador pruebe en vivo los tres (no sabe para qué son).
+
 ### 2026-12-07 (26) — LEER PRIMERO: T17 COMPLETO (a-h), todo commiteado sin prueba en vivo; publish hecho, esperando al usuario.
 Commits: T17d/T17f 1d5590d, T17g c7ef795, T17h c73de02. 1448 tests, Release 0 warnings, publish en `artifacts\publish` sin warnings
 (ZeroBar cerrada con `--quit`; la lanza el usuario). Próximo: el usuario prueba TODO T17 en vivo; arreglar lo que reporte.

@@ -63,6 +63,27 @@ public sealed class SettingsContext(SettingsStore store, Dispatcher dispatcher, 
         }
     }
 
+    /// <summary>Widget que la página Widgets tiene que dejar elegido al mostrarse (lo pide un widget sin configurar al hacerle clic). Lo consume <see cref="TakeFocusWidget"/>.</summary>
+    private string? _focusWidgetId;
+
+    /// <summary>Se pidió elegir un widget (<see cref="RequestFocusWidget"/>); la página Widgets abierta lo toma con <see cref="TakeFocusWidget"/>.</summary>
+    public event Action? FocusWidgetRequested;
+
+    /// <summary>Pide que la página Widgets muestre elegido el widget <paramref name="id"/> (con sus ajustes), ahora si está abierta o al crearse.</summary>
+    public void RequestFocusWidget(string id)
+    {
+        _focusWidgetId = id;
+        FocusWidgetRequested?.Invoke();
+    }
+
+    /// <summary>El widget pendiente de elegir, una sola vez (null si no hay).</summary>
+    public string? TakeFocusWidget()
+    {
+        string? id = _focusWidgetId;
+        _focusWidgetId = null;
+        return id;
+    }
+
     /// <summary>Cierra la ventana y la vuelve a abrir en <paramref name="page"/> (para que tome el idioma nuevo).</summary>
     public void Reopen(SettingsPage page) => reopen(page);
 

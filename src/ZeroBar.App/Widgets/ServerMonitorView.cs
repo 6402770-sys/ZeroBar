@@ -63,7 +63,7 @@ internal sealed class ServerMonitorView : SampledCellView
 
     protected override void OnClick()
     {
-        if (_flyout is null) Context.Services.OpenWidgetSettings();
+        if (_flyout is null) Context.Services.OpenWidgetSettings(Instance.Id);
         else _flyout.Toggle();
     }
 

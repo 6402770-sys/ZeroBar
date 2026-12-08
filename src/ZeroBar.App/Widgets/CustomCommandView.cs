@@ -73,7 +73,7 @@ internal sealed class CustomCommandView : SampledCellView
 
     protected override void OnClick()
     {
-        if (_command is null) Context.Services.OpenWidgetSettings();
+        if (_command is null) Context.Services.OpenWidgetSettings(Instance.Id);
         else Run();
     }
 
