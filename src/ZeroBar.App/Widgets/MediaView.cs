@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using ZeroBar.App.Theming;
 using ZeroBar.App.Widgets.Flyouts;
@@ -52,6 +53,7 @@ internal sealed class MediaView : WidgetView
     private readonly StackPanel _row;
     private readonly Border _info, _cover, _previous, _play, _next;
     private readonly TextBlock _note, _title, _artist, _playGlyph;
+    private readonly StackPanel _texts;
     private readonly ScaleTransform[] _scales = new ScaleTransform[Visualizer.Bars];
     private readonly double[] _heights = new double[Visualizer.Bars];
     private readonly DispatcherTimer _timer;
@@ -104,7 +106,7 @@ internal sealed class MediaView : WidgetView
         _artist = Cells.Label("", 11);
         _artist.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Gray);
         _artist.TextTrimming = TextTrimming.CharacterEllipsis;
-        var texts = new StackPanel { Width = TextWidth, VerticalAlignment = VerticalAlignment.Center };
+        var texts = _texts = new StackPanel { Width = TextWidth, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(_title);
         if (context.BarHeight >= 44) texts.Children.Add(_artist);
 
@@ -336,5 +338,15 @@ internal sealed class MediaView : WidgetView
         Visualizer.Step(_heights, _audio.ReadPeak(), seconds, delta);
         _vizAtRest = false;
         for (int i = 0; i < _heights.Length; i++) _scales[i].ScaleY = _heights[i];
+    }
+
+    /// <summary>
+    /// Sombra de legibilidad en la portada, el texto y los tres botones, pero no en el visualizer: con la sombra encima, sus 20 cuadros
+    /// por segundo volvían a renderizar todo el bloque a través del efecto (medido con música: ~2,5× la CPU de Sólido).
+    /// </summary>
+    public override void SetLegibilityShadow(Effect? shadow)
+    {
+        foreach (UIElement part in new UIElement[] { _cover, _texts, _previous, _play, _next })
+            if (!ReferenceEquals(part.Effect, shadow)) part.Effect = shadow;
     }
 }

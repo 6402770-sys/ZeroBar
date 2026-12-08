@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Effects;
 using ZeroBar.App.Theming;
 using ZeroBar.Core.Settings;
 
@@ -55,4 +56,10 @@ internal sealed class GroupView : WidgetView
 
     /// <summary>Las vistas de los widgets de adentro, en orden.</summary>
     public IReadOnlyList<WidgetView> Views => _views;
+
+    /// <summary>La sombra va en cada vista de adentro, no en el grupo: así la cápsula no se sombrea y la multimedia elige sus partes.</summary>
+    public override void SetLegibilityShadow(Effect? shadow)
+    {
+        foreach (var view in _views) view.SetLegibilityShadow(shadow);
+    }
 }

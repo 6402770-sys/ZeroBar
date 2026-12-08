@@ -91,7 +91,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Pedido del usuario: Acrílico/Mica no le convencen; quiere ver el fondo. Decisiones del usuario: se SUMA `Backdrop.Transparent`
   (no se quitan los otros) y es el default de fábrica; tinte `TransparentOpacity` 20 % (0–80); sombra de legibilidad en el contenido.
   ZeroStart tiene su propia opacidad (45 %). Detalle en PLAN §Decisiones 2026-12-08 y SPEC.
-- Hecho: Transparente = camino de Sólido (sin `BackdropWindow`) con otra opacidad; `DropShadowEffect` congelado en los 3 `ZonePanel`;
+- Hecho: Transparente = camino de Sólido (sin `BackdropWindow`) con otra opacidad; `DropShadowEffect` congelado por vista de widget (no en el visualizer de multimedia: en el `ZonePanel` costaba ~2,5× CPU con música);
   slider único en Apariencia (cambia rango/binding según el fondo). 1520 tests en verde, Debug/Release sin warnings.
 - Falta: prueba en vivo (requiere cerrar la ZeroBar instalada, correr la de desarrollo con `"backdrop": "Transparent"` en
   `%LOCALAPPDATA%\Zero\theme.json` — hoy dice "Solid" — y restaurar después), medir CPU con la sombra con música sonando (visualizer 20 Hz), release.

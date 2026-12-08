@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Effects;
 using ZeroBar.Core.Settings;
 using ZeroBar.Platform.Status;
 
@@ -133,6 +134,16 @@ public sealed class WidgetServices
 /// </summary>
 public abstract class WidgetView : Border
 {
+    /// <summary>
+    /// Sombra de legibilidad del fondo Transparente (null = sin sombra). Por defecto va en toda la vista; una vista con algo que se
+    /// redibuja seguido (el visualizer de <see cref="MediaView"/>) la pone solo en sus partes quietas, porque un efecto vuelve a
+    /// renderizar todo lo que tiene debajo en cada cuadro. Asignar la misma instancia no hace nada.
+    /// </summary>
+    public virtual void SetLegibilityShadow(Effect? shadow)
+    {
+        if (!ReferenceEquals(Effect, shadow)) Effect = shadow;
+    }
+
     protected WidgetView(WidgetInstance instance, WidgetContext context)
     {
         Instance = instance;

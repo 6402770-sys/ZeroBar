@@ -190,8 +190,8 @@ public sealed class BarController
 
         Backdrop backdrop = ResolveBackdrop(_theme.Palette(a), a, scale, out bool freshBackdrop);
         BarPalette palette = _theme.Palette(a, backdrop); // el relleno depende del fondo que se dibuja de verdad
-        ApplyLegibilityShadow(backdrop);
         EnsureWidgets(_settings.Current.Zones, a.Height);
+        ApplyLegibilityShadow(backdrop); // después de armar los widgets: las vistas nuevas también la reciben
         SyncTasks();
         SyncTray();
         ZoneWidths widths = MeasureZones();
@@ -590,15 +590,17 @@ public sealed class BarController
     }
 
     /// <summary>
-    /// Sombra de legibilidad solo con el fondo Transparente: un efecto congelado, el mismo en los tres <see cref="ZonePanel"/> (el contenido
-    /// de las zonas; los <see cref="SurfaceView"/> que pintan fondo y contorno no la llevan). Se quita en cualquier otro fondo y se cambia
-    /// al pasar de oscuro a claro. Asignar la misma instancia no hace nada, así que no cuesta nada repetirlo en cada render.
+    /// Sombra de legibilidad solo con el fondo Transparente: un efecto congelado, la misma instancia en cada vista de widget
+    /// (<see cref="WidgetView.SetLegibilityShadow"/>; los <see cref="SurfaceView"/> que pintan fondo y contorno no la llevan). Por vista y
+    /// no por zona: un efecto sobre toda la zona la volvía a renderizar entera con cada cuadro del visualizer. Se quita en cualquier otro
+    /// fondo y se cambia al pasar de oscuro a claro. Asignar la misma instancia no hace nada, así que repetirlo en cada render no cuesta.
     /// </summary>
     private void ApplyLegibilityShadow(Backdrop effective)
     {
         var shadow = effective == Backdrop.Transparent ? BarResources.LegibilityShadowFor(_theme.IsDark) : null;
         foreach (ZonePanel panel in _panels.Values)
-            if (!ReferenceEquals(panel.Effect, shadow)) panel.Effect = shadow;
+            foreach (WidgetView view in panel.Children.OfType<WidgetView>())
+                view.SetLegibilityShadow(shadow);
     }
 
     private void ReleaseBackdrop()
