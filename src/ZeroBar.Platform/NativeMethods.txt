@@ -245,3 +245,12 @@ SHCNRF_SOURCE
 WindowsCreateString
 WindowsDeleteString
 WindowsGetStringRawBuffer
+UpdateSession
+IUpdateSession
+IUpdateSearcher
+ISearchResult
+IUpdateCollection
+IUpdate
+IStringCollection
+SysFreeString
+SysAllocString

@@ -42,6 +42,8 @@ public static class WidgetFactory
         WidgetTypes.Control => new ControlCenterView(instance, context),
         WidgetTypes.Custom => new CustomCommandView(instance, context),
         WidgetTypes.Servers => new ServerMonitorView(instance, context),
+        WidgetTypes.Notifications => new NotificationsView(instance, context),
+        WidgetTypes.Updates => new UpdatesView(instance, context),
         _ => null,
     };
 }

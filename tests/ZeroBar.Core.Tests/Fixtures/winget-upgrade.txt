@@ -1,0 +1,11 @@
+﻿Name                                                         Id                            Version       Available      Source
+------------------------------------------------------------------------------------------------------------------------------
+App Installer                                                Microsoft.AppInstaller        1.29.379.0    1.29.380       winget
+Chromium                                                     Hibbiki.Chromium              158.0.8127.37 158.0.8127.108 winget
+Git                                                          Git.Git                       2.56.1        2.56.1.2       winget
+GitHub CLI                                                   GitHub.cli                    2.106.0       2.106.1        winget
+Internet Download Manager                                    Tonec.InternetDownloadManager 6.43.19       6.43.20        winget
+Microsoft Visual C++ v14 Redistributable (x64) - 14.50.35719 Microsoft.VCRedist.2015+.x64  14.50.35719.0 14.52.37029.0  winget
+Microsoft Visual C++ v14 Redistributable (x86) - 14.50.35719 Microsoft.VCRedist.2015+.x86  14.50.35719.0 14.52.37029.0  winget
+Terminal Windows                                             Microsoft.WindowsTerminal     1.24.11911.0  1.25.3131.0    winget
+8 upgrades available.

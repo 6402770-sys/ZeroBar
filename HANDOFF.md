@@ -83,6 +83,30 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-07 (25): T17d/T17f revisadas y commiteadas ("T17d/T17f: …", sin prueba en vivo). 1349 tests, Release 0 warnings.
+Orquestador: WNF con 0 bytes = 0 (no "sin número"). En curso: T17g (Fondos de pantalla + VS Code). Después T17h Agrupador → publish → prueba del usuario.
+
+### 2026-12-07 (24) — LEER PRIMERO: estado de T17 al acercarse el límite.
+Commiteados (sin prueba en vivo): T17a f163f74 (Apagado + Selector de ventanas), T17b f521141 (Aplicaciones), T17c e4d7720 (Centro de
+control), T17e 3214a9f (Comando personalizado + Monitor de servidores). 1263 tests, Release 0 warnings.
+**En curso al cortar: T17d (Notificaciones) + T17f (Actualizaciones) en UN worker savvy-careful**, brief según los spikes
+(`docs/SPIKE-notifications.md` y `docs/SPIKE-updates.md`, todavía sin trackear: van en ese commit). Al retomar: `git status`; si hay
+cambios de `notifications`/`updates` → build Release (0 warnings) + tests, revisar contra el brief:
+- Notificaciones: `Platform/Status/NotificationCount.cs` con WNF por `[LibraryImport]` (5ª excepción en CLAUDE.md, "Cuatro" → "Cinco"),
+  suscripción solo con oyentes, falla → `Available=false`; celda glifo + total (acento si hay sin ver), clic `ms-actioncenter:`.
+- Actualizaciones: WU por CsWin32 (offline de rutina, online solo "Buscar ahora"), winget CLI parseado por columnas (fixture en tests),
+  Scoop por manifests (si no está instalado, se omite en silencio); servicio de proceso cada 6 h solo con vista activa (primera 2 min tras
+  arrancar); el número cuenta software, drivers opcionales aparte sin contar; panel por fuente con botones que abren terminal VISIBLE;
+  fila en SPEC §Presupuesto.
+Si quedó a medias o roto, terminarlo con un worker. Commit: "T17d/T17f: widgets Notificaciones y Actualizaciones (sin prueba en vivo)"
+incluyendo los dos SPIKE; marcar T17d/T17f hechas en PLAN.
+Después: T17g (Fondos de pantalla con IDesktopWallpaper desde una carpeta por intervalo/clic + VS Code recientes con Microsoft.Data.Sqlite
+leyendo `state.vscdb` → `history.recentlyOpenedPathsList`; el paquete NO está agregado aún) → T17h Agrupador (zonas anidadas; pesado, al
+final) → build + tests completos → cerrar ZeroBar (`--quit`) y publish a `artifacts\publish` → el usuario prueba TODO en vivo.
+Riesgos a contarle al probar: primer plano tras activar desde el Selector de ventanas; No molestar desde STA y reglas automáticas; alto
+del Centro de control (~450 px); callback de certificado del Monitor de servidores; glifo de Hibernar; Scoop sin probar; WNF no documentado.
+T16 (llevar los widgets existentes a paridad con YASB + gráficos) es "para después": no empezarlo sin pedido.
+
 ### 2026-12-07 (23) — LEER ESTO: T17 en curso (widgets de uso general de YASB; plan y decisiones en PLAN §T17).
 **Instrucción del usuario:** implementar TODO T17 seguido, sin parar a probar cada lote; él prueba en vivo al final. Por eso: cada lote
 revisado (build Release 0 warnings + tests) se commitea con "(sin prueba en vivo)" en el mensaje, para poder retomar si corta el límite;

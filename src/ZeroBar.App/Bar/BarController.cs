@@ -62,7 +62,7 @@ public sealed class BarController
     private (Backdrop Requested, Backdrop Effective, string? Reason)? _loggedBackdrop;
 
     public BarController(BarWindow window, ShellHost host, SettingsStore settings, ThemeService theme, IPrimaryMonitor monitor,
-        TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, AudioEndpointWatcher mic, BrightnessService brightness, BluetoothWatcher bluetooth, PowerPlanWatcher powerPlan, InputLanguageWatcher language, ForegroundWindowWatcher foreground, RecycleBinWatcher recycleBin, VirtualDesktopWatcher desktops, WeatherService weather, PomodoroService pomodoro, NotesStore notes, DoNotDisturbWatcher doNotDisturb, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
+        TasksModel tasks, TrayModel tray, AudioEndpointWatcher audio, AudioEndpointWatcher mic, BrightnessService brightness, BluetoothWatcher bluetooth, PowerPlanWatcher powerPlan, InputLanguageWatcher language, ForegroundWindowWatcher foreground, RecycleBinWatcher recycleBin, VirtualDesktopWatcher desktops, WeatherService weather, PomodoroService pomodoro, NotesStore notes, DoNotDisturbWatcher doNotDisturb, NotificationCountWatcher notifications, UpdateService updates, NetworkStatusWatcher network, PowerStatusWatcher power, WifiService wifi,
         MediaWatcher media, Action openSettings, Action openWidgetSettings, Action restoreTaskbar)
     {
         _window = window;
@@ -92,6 +92,8 @@ public sealed class BarController
             Pomodoro = pomodoro,
             Notes = notes,
             DoNotDisturb = doNotDisturb,
+            Notifications = notifications,
+            Updates = updates,
             OpenWidgetSettings = openWidgetSettings,
             SetWidgetSettings = (id, pairs) => _settings.Update(s => s with { Zones = pairs.Aggregate(s.Zones, (z, kv) => ZoneLayout.SetWidgetSetting(z, id, kv.Key, kv.Value)) }),
             Network = network,
