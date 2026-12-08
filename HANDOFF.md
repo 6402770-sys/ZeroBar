@@ -111,7 +111,8 @@ TasksView. Sin verificar en vivo: que DWM dibuje las miniaturas, foco (no debe r
 commit "T18: vista previa de ventanas" y marcar T18 hecha en PLAN.
 Tras la primera prueba: las minimizadas mostraban el ícono sin intentar; ahora se registra siempre (DWM da la última imagen, como
 Alt+Tab) y el ícono queda para cuando falla o la miniatura es diminuta (< 100 × 60); fallos al log (INFO). Siguiente: lo que pida el
-usuario (opciones: T14b instalador, multimonitor/DPI, arranque de 479 ms, reinicio de Explorer, ZeroStart 1.1.1).
+usuario (opciones: T14b instalador, multimonitor/DPI, arranque de 479 ms, reinicio de Explorer).
+ZeroStart 1.1.1 armada, instalada por el usuario y probada (Win anclada con ZeroBar); commit 0a1adef en ZeroStart, sin release en GitHub.
 
 ### 2026-12-07 (29): pedido del usuario antes de la vista previa: scrollear con la rueda mientras se arrastra en Configuración → Widgets.
 Causa: el bucle modal de DoDragDrop descarta WM_MOUSEWHEEL. Arreglo SIN commit, publicado: `Platform/Shell/DragWheelHook` (WH_MOUSE del
@@ -366,8 +367,8 @@ Bar/SubmenuPlacement.cs (filemap ya lo lista). Si el usuario aprueba: commit "Me
   proceso, `dotnet publish src/ZeroBar.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/publish`),
   pero lo LANZA EL USUARIO (`Start-Process "...\artifacts\publish\ZeroBar.App.exe"`): lanzado desde las herramientas de Claude corre
   con `%LOCALAPPDATA%` virtualizado. No usar `Assembly.Location` (rompe el publish single-file). Al medir, pausar la música.
-- ZeroStart corre desde `..\ZeroStart\src\ZeroStart.App\bin\Release\...\ZeroStart.App.exe --background` (la 1.1.0 instalada no tiene la
-  tecla Win anclada): falta release 1.1.1 (solo si el usuario la pide) y volver a la instalada.
+- ZeroStart 1.1.1 (tecla Win anclada al botón) armada e instalada el 2026-12-07 (commit 0a1adef en ZeroStart; release en GitHub sin publicar):
+  ZeroStart vuelve a correr la versión instalada.
 - **Próximos pasos, en orden** (acordado con el usuario: bugs → menús → resto): 1) animación al reordenar tareas (pedido 3);
   2) vista previa de ventanas al pasar el mouse (miniaturas DWM); 3) T14b instalador (Inno Setup por usuario como ZeroStart, página
   para el ajuste del botón Zero, zip portable + .sha256, README "Instalación"); 4) widget de notificaciones (factibilidad de
