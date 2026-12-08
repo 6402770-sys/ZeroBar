@@ -121,6 +121,7 @@ public sealed record AppearanceSettings
     public const int MinIslandGap = 4, MaxIslandGap = 24;
     public const int MaxOutlineWidth = 2;
     public const int MinBackgroundOpacity = 40;
+    public const int MaxTransparentOpacity = 80;
 
     /// <summary>Valor de <see cref="OutlineColor"/> que usa el acento del tema.</summary>
     public const string AccentColor = "Accent";
@@ -147,6 +148,9 @@ public sealed record AppearanceSettings
     /// <summary>Opacidad del relleno (Solid) o del tinte (Acrylic/Mica). El tipo de fondo está en el tema compartido.</summary>
     public int BackgroundOpacity { get; set; } = 92;
 
+    /// <summary>Opacidad del tinte del fondo Transparente (0–<see cref="MaxTransparentOpacity"/> %): 0 = se ve todo a través.</summary>
+    public int TransparentOpacity { get; set; } = 20;
+
     /// <summary>true: las ventanas maximizadas paran antes del margen. false: se reserva solo hasta el borde interno de la barra.</summary>
     public bool ReserveMargin { get; set; } = true;
 
@@ -169,6 +173,7 @@ public sealed record AppearanceSettings
         OutlineColor = NormalizeColor(OutlineColor, fallback: "#FFFFFF"),
         OutlineOpacity = Math.Clamp(OutlineOpacity, 0, 100),
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, MinBackgroundOpacity, 100),
+        TransparentOpacity = Math.Clamp(TransparentOpacity, 0, MaxTransparentOpacity),
     };
 
     private static string NormalizeColor(string? value, string fallback)

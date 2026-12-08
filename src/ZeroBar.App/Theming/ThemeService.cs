@@ -20,7 +20,7 @@ public sealed class ThemeService
 {
     private bool _applied;
     private bool _wpfUi; // los recursos de Wpf.Ui ya están (App.EnsureControlStyles): antes, tocarlos costaba ~70 ms del arranque
-    private Backdrop _lastBackdrop = Backdrop.Solid;
+    private Backdrop _lastBackdrop = Backdrop.Transparent;
 
     public ZeroTheme Theme { get; private set; } = ZeroTheme.Default;
     public bool IsDark { get; private set; } = true;
@@ -33,8 +33,9 @@ public sealed class ThemeService
     /// <summary>Cambió el modo resuelto, el acento resuelto, el fondo o la transparencia del sistema (hilo de UI).</summary>
     public event Action? Changed;
 
-    /// <summary>Paleta para los ajustes de apariencia dados.</summary>
-    public BarPalette Palette(AppearanceSettings appearance) => BarPaletteResolver.Resolve(IsDark, Accent, appearance);
+    /// <summary>Paleta para los ajustes de apariencia dados y el fondo que se dibuja de verdad (el relleno depende de él).</summary>
+    public BarPalette Palette(AppearanceSettings appearance, Backdrop effective = Backdrop.Solid) =>
+        BarPaletteResolver.Resolve(IsDark, Accent, appearance, effective);
 
     /// <summary>Vuelve a leer <c>theme.json</c> (ausente o corrupto = defaults) y lo del sistema.</summary>
     public void Reload()

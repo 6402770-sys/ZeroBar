@@ -55,7 +55,7 @@ public sealed class BarController
     private int _token, _pending;
     private (double Monitor, double Window)? _loggedScales;
 
-    // Acrílico/Mica: la ventana de composición de atrás existe solo mientras el fondo efectivo no es Solid.
+    // Acrílico/Mica: la ventana de composición de atrás existe solo mientras el fondo efectivo es Acrílico o Mica (no con Sólido ni Transparente).
     private BackdropWindow? _backdrop;
     private bool _micaAvailable = BackdropCompositor.IsMicaSupported;
     private bool _compositionBroken, _shutdown;
@@ -188,8 +188,9 @@ public sealed class BarController
         double scale = VisualTreeHelper.GetDpi(_window).DpiScaleX;
         LogScales(monitor.Scale, scale);
 
-        BarPalette palette = _theme.Palette(a);
-        Backdrop backdrop = ResolveBackdrop(palette, a, scale, out bool freshBackdrop);
+        Backdrop backdrop = ResolveBackdrop(_theme.Palette(a), a, scale, out bool freshBackdrop);
+        BarPalette palette = _theme.Palette(a, backdrop); // el relleno depende del fondo que se dibuja de verdad
+        ApplyLegibilityShadow(backdrop);
         EnsureWidgets(_settings.Current.Zones, a.Height);
         SyncTasks();
         SyncTray();
@@ -205,8 +206,9 @@ public sealed class BarController
         bool wasAnimating = _pending > 0; // llegó un cambio con otra animación a mitad
         int token = ++_token;
         _pending = 0;
-        // Sólido: WPF dibuja relleno y contorno. Acrílico/Mica: WPF no dibuja nada (el transparente sí recibe clics) y todo va en composición.
-        var paint = backdrop == Backdrop.Solid
+        // Sólido y Transparente: WPF dibuja relleno y contorno (Transparente con el relleno a baja opacidad, incluso alfa 0: el pincel sigue
+        // recibiendo clics). Acrílico/Mica: WPF no dibuja nada (el transparente sí recibe clics) y todo va en composición.
+        var paint = backdrop is Backdrop.Solid or Backdrop.Transparent
             ? new Paint(BarResources.ToBrush(palette.Background), BarResources.ToBrush(palette.Outline), a.OutlineWidth)
             : new Paint(Brushes.Transparent, Brushes.Transparent, 0);
         // La composición recibe los mismos cambios, en el mismo momento que las animaciones de WPF. Una ventana de fondo recién creada
@@ -521,7 +523,7 @@ public sealed class BarController
         }
     }
 
-    // ---- Fondo: Sólido (WPF) o Acrílico/Mica (ventana de composición de atrás) ----
+    // ---- Fondo: Sólido y Transparente (WPF) o Acrílico/Mica (ventana de composición de atrás) ----
 
     /// <summary>
     /// Decide el fondo efectivo (función pura <see cref="BackdropResolver"/> + lo que se descubre al crear la composición) y deja la
@@ -536,10 +538,11 @@ public sealed class BarController
         Backdrop effective = decision.Effective;
         string? reason = decision.FallbackReason;
 
-        if (effective != Backdrop.Solid && _shutdown) (effective, reason) = (Backdrop.Solid, "la barra se está cerrando");
-        if (effective != Backdrop.Solid && _compositionBroken) (effective, reason) = (Backdrop.Solid, "la composición falló antes en esta sesión");
+        // Solo Acrílico y Mica usan la ventana de composición; Transparente se dibuja con WPF como Sólido (otra opacidad).
+        if (effective is Backdrop.Acrylic or Backdrop.Mica && _shutdown) (effective, reason) = (Backdrop.Solid, "la barra se está cerrando");
+        if (effective is Backdrop.Acrylic or Backdrop.Mica && _compositionBroken) (effective, reason) = (Backdrop.Solid, "la composición falló antes en esta sesión");
 
-        if (effective == Backdrop.Solid)
+        if (effective is Backdrop.Solid or Backdrop.Transparent)
         {
             ReleaseBackdrop();
         }
@@ -584,6 +587,18 @@ public sealed class BarController
                 : $"fondo: {requested} pedido, se dibuja {effective} porque {reason}");
         }
         return effective;
+    }
+
+    /// <summary>
+    /// Sombra de legibilidad solo con el fondo Transparente: un efecto congelado, el mismo en los tres <see cref="ZonePanel"/> (el contenido
+    /// de las zonas; los <see cref="SurfaceView"/> que pintan fondo y contorno no la llevan). Se quita en cualquier otro fondo y se cambia
+    /// al pasar de oscuro a claro. Asignar la misma instancia no hace nada, así que no cuesta nada repetirlo en cada render.
+    /// </summary>
+    private void ApplyLegibilityShadow(Backdrop effective)
+    {
+        var shadow = effective == Backdrop.Transparent ? BarResources.LegibilityShadowFor(_theme.IsDark) : null;
+        foreach (ZonePanel panel in _panels.Values)
+            if (!ReferenceEquals(panel.Effect, shadow)) panel.Effect = shadow;
     }
 
     private void ReleaseBackdrop()

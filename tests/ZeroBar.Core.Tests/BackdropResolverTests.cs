@@ -37,6 +37,28 @@ public class BackdropResolverTests
         Assert.Contains("transparencia", d.FallbackReason);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // Transparente no depende de Mica
+    public void Transparent_is_kept_when_system_transparency_is_on(bool mica)
+    {
+        var d = BackdropResolver.Resolve(Backdrop.Transparent, systemTransparencyEnabled: true, mica);
+        Assert.Equal(Backdrop.Transparent, d.Effective);
+        Assert.Null(d.FallbackReason);
+        Assert.False(d.FellBack);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Transparent_with_system_transparency_off_falls_back_to_solid_with_the_same_reason_as_acrylic(bool mica)
+    {
+        var d = BackdropResolver.Resolve(Backdrop.Transparent, systemTransparencyEnabled: false, mica);
+        Assert.Equal(Backdrop.Solid, d.Effective);
+        Assert.Contains("transparencia", d.FallbackReason);
+        Assert.Equal(BackdropResolver.Resolve(Backdrop.Acrylic, false, mica).FallbackReason, d.FallbackReason);
+    }
+
     [Fact]
     public void Mica_without_support_falls_back_to_solid_with_its_own_reason()
     {

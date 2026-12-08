@@ -47,15 +47,21 @@ public static class BarPaletteResolver
     public static Argb ResolveAccent(string? themeAccent, Argb systemAccent) =>
         Argb.TryParseHex(themeAccent, out Argb c) ? c : systemAccent;
 
-    public static BarPalette Resolve(bool dark, Argb accent, AppearanceSettings appearance)
+    /// <summary>
+    /// <paramref name="effective"/> es el fondo que se dibuja de verdad (<see cref="BackdropResolver"/>): con
+    /// <see cref="Backdrop.Transparent"/> el relleno lleva <see cref="AppearanceSettings.TransparentOpacity"/> (puede ser alfa 0: el color
+    /// sigue ahí, así la superficie recibe clics); con los demás, <see cref="AppearanceSettings.BackgroundOpacity"/>.
+    /// </summary>
+    public static BarPalette Resolve(bool dark, Argb accent, AppearanceSettings appearance, Backdrop effective = Backdrop.Solid)
     {
         var a = (appearance ?? new AppearanceSettings()).Normalized();
         Argb text = dark ? DarkText : LightText;
         Argb outline = a.OutlineColor == AppearanceSettings.AccentColor || !Argb.TryParseHex(a.OutlineColor, out Argb own) ? accent : own;
         Argb textRgb = text.WithAlpha(255);
+        int fillPercent = effective == Backdrop.Transparent ? a.TransparentOpacity : a.BackgroundOpacity;
         return new BarPalette(
             dark,
-            Background: (dark ? DarkBackground : LightBackground).WithPercent(a.BackgroundOpacity),
+            Background: (dark ? DarkBackground : LightBackground).WithPercent(fillPercent),
             Text: text,
             Accent: accent,
             Outline: outline.WithPercent(a.OutlineOpacity),

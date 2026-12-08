@@ -123,6 +123,85 @@ public class BarPaletteTests
     }
 
     [Fact]
+    public void Default_transparent_opacity_is_20_and_the_solid_one_stays_92()
+    {
+        var a = new AppearanceSettings();
+        Assert.Equal(20, a.TransparentOpacity);
+        Assert.Equal(92, a.BackgroundOpacity);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(20, 20)]
+    [InlineData(80, 80)]
+    [InlineData(81, 80)]
+    [InlineData(500, 80)]
+    public void Transparent_opacity_is_clamped_to_0_80(int value, int expected)
+    {
+        Assert.Equal(expected, new AppearanceSettings { TransparentOpacity = value }.Normalized().TransparentOpacity);
+    }
+
+    [Fact]
+    public void Transparent_palette_background_is_the_theme_color_at_the_transparent_opacity()
+    {
+        var a = new AppearanceSettings { TransparentOpacity = 20, BackgroundOpacity = 92 };
+
+        var dark = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
+        Assert.Equal(new Argb(Argb.PercentToAlpha(20), 0x1C, 0x1E, 0x24), dark.Background);
+        Assert.Equal(51, dark.Background.A);
+
+        var light = BarPaletteResolver.Resolve(false, Accent, a, Backdrop.Transparent);
+        Assert.Equal(new Argb(51, 0xF3, 0xF3, 0xF3), light.Background);
+    }
+
+    [Fact]
+    public void Transparent_palette_at_zero_percent_keeps_the_color_with_alpha_0()
+    {
+        // Alfa 0 pero con color (nunca "sin pincel"): el relleno sigue recibiendo clics.
+        var p = BarPaletteResolver.Resolve(true, Accent, new AppearanceSettings { TransparentOpacity = 0 }, Backdrop.Transparent);
+        Assert.Equal(new Argb(0, 0x1C, 0x1E, 0x24), p.Background);
+    }
+
+    [Fact]
+    public void Transparent_palette_clamps_out_of_range_opacity()
+    {
+        var p = BarPaletteResolver.Resolve(true, Accent, new AppearanceSettings { TransparentOpacity = 200 }, Backdrop.Transparent);
+        Assert.Equal(Argb.PercentToAlpha(AppearanceSettings.MaxTransparentOpacity), p.Background.A);
+    }
+
+    [Theory]
+    [InlineData(Backdrop.Solid)]
+    [InlineData(Backdrop.Acrylic)]
+    [InlineData(Backdrop.Mica)]
+    public void Other_backdrops_keep_using_the_background_opacity(Backdrop effective)
+    {
+        var a = new AppearanceSettings { TransparentOpacity = 20, BackgroundOpacity = 92 };
+        var p = BarPaletteResolver.Resolve(true, Accent, a, effective);
+        Assert.Equal(new Argb(235, 0x1C, 0x1E, 0x24), p.Background);
+        Assert.Equal(179, p.Tint.A);
+    }
+
+    [Fact]
+    public void Transparent_only_changes_the_background_not_the_rest_of_the_palette()
+    {
+        var a = new AppearanceSettings();
+        var solid = BarPaletteResolver.Resolve(true, Accent, a);
+        var transparent = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
+        Assert.Equal(solid with { Background = transparent.Background }, transparent);
+    }
+
+    [Fact]
+    public void Legibility_shadow_is_black_in_dark_and_white_in_light()
+    {
+        var dark = LegibilityShadow.For(dark: true);
+        Assert.Equal((Argb.Opaque(0, 0, 0), 0.75, 4d, 1d, 270d), (dark.Color, dark.Opacity, dark.BlurRadius, dark.ShadowDepth, dark.Direction));
+
+        var light = LegibilityShadow.For(dark: false);
+        Assert.Equal((Argb.Opaque(255, 255, 255), 0.8, 4d, 1d, 270d), (light.Color, light.Opacity, light.BlurRadius, light.ShadowDepth, light.Direction));
+    }
+
+    [Fact]
     public void Tint_does_not_change_the_outline()
     {
         var a = new AppearanceSettings { BackgroundOpacity = 50 };

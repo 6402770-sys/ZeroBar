@@ -38,7 +38,8 @@ src/ZeroBar.Core/Geometry/AutoHidePolicy.cs — auto-ocultar puro (T5c): cuándo
 src/ZeroBar.Core/Theme/DesktopPreview.cs — gradiente del escritorio de la vista previa (acento oscurecido → aclarado), copiado de ZeroStart
 src/ZeroBar.Core/Theme/Argb.cs — color ARGB sin WPF (hex, ABGR del registro, alfa por porcentaje)
 src/ZeroBar.Core/Theme/BarPalette.cs — paleta pura: claro/oscuro, acento y colores derivados de los ajustes (BarPaletteResolver)
-src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
+src/ZeroBar.Core/Theme/LegibilityShadow.cs — parámetros puros de la sombra del contenido con el fondo Transparente (negra en oscuro, blanca en claro)
+src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Transparent/Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes e hijos por contenido), compresión de tasks (FitTasks). Grupos (T17h): Normalize aplana un nivel y saca tasks, Flatten, Remove desagrupa, Move/SetWidgetSetting/IsPresent/CanAdd ven los hijos, MoveIntoGroup(ToSlot), AddToGroup, CanAddToGroup
 src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums y width (T15c)
 src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)

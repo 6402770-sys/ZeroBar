@@ -42,14 +42,15 @@ public sealed class BarPreviewView : FrameworkElement
 
     /// <summary>
     /// Ajustes y colores nuevos. <paramref name="effective"/> es el fondo que la barra dibuja de verdad (con la transparencia del sistema
-    /// ya considerada): Sólido = relleno de la paleta; Acrílico y Mica = su tinte.
+    /// ya considerada): Sólido y Transparente = relleno de la paleta (que ya viene resuelta para ese fondo, así que Transparente lleva su
+    /// opacidad baja y deja ver el escritorio); Acrílico y Mica = su tinte.
     /// </summary>
     public void Show(AppearanceSettings appearance, ZoneSettings zones, MonitorInfo monitor, BarPalette palette, Backdrop effective)
     {
         _appearance = appearance.Normalized();
         _zones = zones;
         _monitor = monitor;
-        _fill = BarResources.ToBrush(effective == Backdrop.Solid ? palette.Background : palette.Tint);
+        _fill = BarResources.ToBrush(effective is Backdrop.Solid or Backdrop.Transparent ? palette.Background : palette.Tint);
         _outline = BarResources.ToBrush(palette.Outline);
         _marker = BarResources.ToBrush(palette.Text.WithPercent(30));
         _preview = null; // se recalcula con el ancho de la próxima medición

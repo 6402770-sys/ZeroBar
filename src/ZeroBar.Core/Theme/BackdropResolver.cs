@@ -7,9 +7,9 @@ public sealed record BackdropDecision(Backdrop Effective, string? FallbackReason
 }
 
 /// <summary>
-/// Fondo efectivo de la barra (docs/SPIKE-render.md §Fondos). Función pura: Acrílico y Mica caen a Sólido si el sistema tiene la
-/// transparencia apagada (el backdrop del host saldría opaco) o, solo Mica, si no está disponible (Windows 10 o el compositor no
-/// da el pincel).
+/// Fondo efectivo de la barra (docs/SPIKE-render.md §Fondos). Función pura: Transparente, Acrílico y Mica caen a Sólido si el
+/// sistema tiene la transparencia apagada (la barra saldría opaca o el backdrop del host también) y, solo Mica, si no está disponible
+/// (Windows 10 o el compositor no da el pincel). Transparente no depende de Mica.
 /// </summary>
 public static class BackdropResolver
 {

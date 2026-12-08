@@ -103,7 +103,10 @@ La barra nativa **siempre** vuelve si ZeroBar deja de correr:
 ### Tema compartido Zero
 `%LOCALAPPDATA%\Zero\theme.json`, escrito de forma atómica por cualquiera de las dos apps y vigilado por ambas
 (FileSystemWatcher con debounce de 200 ms). Contiene solo lo común:
-`{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Solid|Acrylic|Mica" }`.
+`{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Transparent|Solid|Acrylic|Mica" }`.
+`backdrop` ausente o con un valor desconocido = `Transparent` (el fondo de fábrica desde 2026-12-08); un archivo con
+`Solid`, `Acrylic` o `Mica` se respeta tal cual. `Transparent` = sin backdrop del sistema: la barra deja ver lo de atrás con
+un tinte del color del tema. Igual que Acrílico y Mica, cae a Sólido si la transparencia de Windows está desactivada.
 Cada app conserva sus settings propios en `%LOCALAPPDATA%\ZeroBar\settings.json` / `...\ZeroStart\settings.json`.
 
 ### Modelo de la barra
@@ -127,7 +130,7 @@ cada zona; sale el rect de cada superficie visible, el rect que se reserva como 
 | Margen | 0–24 px (lateral y al borde de la pantalla, por separado en "Avanzado") | 8 |
 | Separación entre islas | 4–24 px | 8 |
 | Contorno | 0–2 px, color (acento o propio) y opacidad | 1 px, blanco 8 % |
-| Fondo | `Solid`, `Acrylic`, `Mica` según el spike T2; opacidad 40–100 % | Solid 92 % |
+| Fondo | `Transparent` (se ve a través, sin desenfoque; tinte de `transparentOpacity` 0–80 %, con sombra de legibilidad en el contenido: negra en oscuro, blanca en claro) · `Solid` · `Acrylic` · `Mica`; el tipo va en `theme.json`. Opacidad de `Solid` (y base del tinte de Acrílico/Mica) `backgroundOpacity` 40–100 % | Transparent 20 % (Solid 92 %) |
 | Reservar el margen | sí: las ventanas maximizadas paran antes del margen · no: solo se reserva el alto de la barra | sí |
 | Auto-ocultar | `Never` · `Always` · `WhenTouched` (se oculta cuando una ventana maximizada o cercana la toca; vuelve al llevar el mouse al borde) | Never |
 | Animaciones | ancho y aparición en 150 ms ease-out; respetan "Efectos de animación" de Windows | sí |
@@ -160,7 +163,7 @@ Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decis
   `BarGeometry`), Modo (4 tiles: Pegada, Flotante, Islas, Dinámica), Posición (Abajo / Arriba), sliders de alto, radio, margen
   lateral, margen al borde y separación entre islas, contorno (grosor, color, opacidad), opacidad del fondo, reservar espacio,
   auto-ocultar (Nunca / Siempre / Cuando una ventana la toca), animaciones, y una tarjeta del tema compartido (`theme.json`:
-  claro/oscuro/sistema, acento, fondo Sólido/Acrílico/Mica). **Widgets**: tres columnas con fichas (agarradera, ícono, nombre, ×
+  claro/oscuro/sistema, acento, fondo Transparente/Sólido/Acrílico/Mica; el slider de opacidad del fondo edita `transparentOpacity` con Transparente y `backgroundOpacity` con los demás). **Widgets**: tres columnas con fichas (agarradera, ícono, nombre, ×
   para quitar), arrastrar dentro y entre columnas, zona vacía con "Soltá widgets acá"; catálogo "Agregar widget" (los que ya están
   muestran check y no se agregan; espaciador y separador se repiten); al elegir una ficha, sus ajustes abajo: Multimedia →
   visualizer sí/no (`visualizer`: `on`/`off`); Reloj → fecha automática/siempre/nunca (`date`: `auto`/`always`/`never`); CPU/RAM →

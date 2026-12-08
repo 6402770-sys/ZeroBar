@@ -32,6 +32,7 @@ public sealed class SettingsStoreTests : IDisposable
         (a.Height, a.CornerRadius, a.SideMargin, a.EdgeMargin, a.IslandGap).Should().Be((44, 12, 8, 8, 8));
         (a.OutlineWidth, a.OutlineColor, a.OutlineOpacity).Should().Be((1, "#FFFFFF", 8));
         a.BackgroundOpacity.Should().Be(92);
+        a.TransparentOpacity.Should().Be(20);
         a.ReserveMargin.Should().BeTrue();
         a.AutoHide.Should().Be(AutoHideMode.Never);
         a.Animations.Should().BeTrue();
@@ -120,7 +121,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         var s = StoreWith("""
             { "appearance": { "mode": "Wobbly", "position": 3, "autoHide": "always", "height": 500, "cornerRadius": -3,
-              "islandGap": 0, "backgroundOpacity": 5, "outlineColor": "#abcdef" },
+              "islandGap": 0, "backgroundOpacity": 5, "transparentOpacity": 95, "outlineColor": "#abcdef" },
               "general": { "language": "fr" },
               "zones": { "left": null, "center": [ { "id": "x", "type": "tasks" }, { "type": "tasks" } ] } }
             """).Load();
@@ -132,6 +133,7 @@ public sealed class SettingsStoreTests : IDisposable
         s.Appearance.CornerRadius.Should().Be(0);
         s.Appearance.IslandGap.Should().Be(4);
         s.Appearance.BackgroundOpacity.Should().Be(40);
+        s.Appearance.TransparentOpacity.Should().Be(80);
         s.Appearance.OutlineColor.Should().Be("#ABCDEF");
         s.General.Language.Should().Be("System");
         s.Zones.Left.Should().BeEmpty();

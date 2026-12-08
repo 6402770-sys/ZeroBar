@@ -24,7 +24,50 @@ public sealed class ZeroThemeTests : IDisposable
 
     [Fact]
     public void Missing_file_gives_defaults() =>
-        ZeroTheme.Load(FilePath).Should().Be(new ZeroTheme { Mode = ThemeMode.System, Accent = "System", Backdrop = Backdrop.Solid });
+        ZeroTheme.Load(FilePath).Should().Be(new ZeroTheme { Mode = ThemeMode.System, Accent = "System", Backdrop = Backdrop.Transparent });
+
+    [Fact]
+    public void Default_backdrop_is_transparent() => ZeroTheme.Default.Backdrop.Should().Be(Backdrop.Transparent);
+
+    [Theory]
+    [InlineData("Transparent", Backdrop.Transparent)]
+    [InlineData("transparent", Backdrop.Transparent)]
+    [InlineData(" Transparent ", Backdrop.Transparent)]
+    [InlineData("Solid", Backdrop.Solid)]       // un theme.json existente se respeta
+    [InlineData("Acrylic", Backdrop.Acrylic)]
+    [InlineData("Mica", Backdrop.Mica)]
+    [InlineData("Glass", Backdrop.Transparent)] // desconocido: el default nuevo
+    [InlineData("", Backdrop.Transparent)]
+    [InlineData("1", Backdrop.Transparent)]
+    public void Backdrop_text_is_parsed_and_unknown_gives_transparent(string text, Backdrop expected)
+    {
+        Write($$"""{ "backdrop": "{{text}}" }""");
+        ZeroTheme.Load(FilePath).Backdrop.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Absent_or_non_string_backdrop_gives_transparent()
+    {
+        Write("""{ "mode": "Dark" }""");
+        ZeroTheme.Load(FilePath).Backdrop.Should().Be(Backdrop.Transparent);
+
+        Write("""{ "backdrop": 2 }""");
+        ZeroTheme.Load(FilePath).Backdrop.Should().Be(Backdrop.Transparent);
+    }
+
+    [Theory]
+    [InlineData(Backdrop.Transparent, "Transparent")]
+    [InlineData(Backdrop.Solid, "Solid")]
+    [InlineData(Backdrop.Acrylic, "Acrylic")]
+    [InlineData(Backdrop.Mica, "Mica")]
+    public void Save_writes_the_backdrop_name_and_round_trips(Backdrop backdrop, string text)
+    {
+        new ZeroTheme { Backdrop = backdrop }.Save(FilePath);
+
+        using (var doc = JsonDocument.Parse(File.ReadAllText(FilePath)))
+            doc.RootElement.GetProperty("backdrop").GetString().Should().Be(text);
+        ZeroTheme.Load(FilePath).Backdrop.Should().Be(backdrop);
+    }
 
     [Theory]
     [InlineData("{ broken")]
@@ -41,7 +84,7 @@ public sealed class ZeroThemeTests : IDisposable
     public void Each_field_falls_back_on_its_own()
     {
         Write("""{ "version": 7, "mode": "dark", "accent": "red", "backdrop": "Glass" }""", bom: true);
-        ZeroTheme.Load(FilePath).Should().Be(new ZeroTheme { Mode = ThemeMode.Dark, Accent = "System", Backdrop = Backdrop.Solid });
+        ZeroTheme.Load(FilePath).Should().Be(new ZeroTheme { Mode = ThemeMode.Dark, Accent = "System", Backdrop = Backdrop.Transparent });
 
         Write("""{ "accent": " #1a2b3c ", "backdrop": "Mica", "mode": 2 }""");
         ZeroTheme.Load(FilePath).Should().Be(new ZeroTheme { Mode = ThemeMode.System, Accent = "#1A2B3C", Backdrop = Backdrop.Mica });

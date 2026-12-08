@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using ZeroBar.Core.Theme;
 
 namespace ZeroBar.App.Theming;
@@ -29,6 +30,29 @@ public static class BarResources
         var brush = new SolidColorBrush(ToColor(c));
         brush.Freeze();
         return brush;
+    }
+
+    private static readonly DropShadowEffect?[] Shadows = new DropShadowEffect?[2];
+
+    /// <summary>
+    /// Sombra de legibilidad del fondo Transparente (<see cref="LegibilityShadow"/>), congelada y única por tema (oscuro/claro): se reusa
+    /// la misma instancia en todas las zonas. Hilo de UI.
+    /// </summary>
+    public static DropShadowEffect LegibilityShadowFor(bool dark)
+    {
+        ref DropShadowEffect? slot = ref Shadows[dark ? 1 : 0];
+        if (slot is not null) return slot;
+        LegibilityShadow s = LegibilityShadow.For(dark);
+        var effect = new DropShadowEffect
+        {
+            Color = ToColor(s.Color),
+            Opacity = s.Opacity,
+            BlurRadius = s.BlurRadius,
+            ShadowDepth = s.ShadowDepth,
+            Direction = s.Direction,
+        };
+        effect.Freeze();
+        return slot = effect;
     }
 
     public static void Apply(BarPalette palette)

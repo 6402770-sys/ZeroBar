@@ -6,11 +6,12 @@ namespace ZeroBar.Core.Theme;
 
 public enum ThemeMode { System, Light, Dark }
 
-public enum Backdrop { Solid, Acrylic, Mica }
+/// <summary>Transparente = sin backdrop del sistema: la barra se ve a través y solo lleva un tinte (SPEC §Tema compartido Zero).</summary>
+public enum Backdrop { Transparent, Solid, Acrylic, Mica }
 
 /// <summary>
 /// Tema compartido por ZeroBar y ZeroStart: <c>%LOCALAPPDATA%\Zero\theme.json</c> (SPEC §Tema compartido Zero),
-/// <c>{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Solid|Acrylic|Mica" }</c>.
+/// <c>{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Transparent|Solid|Acrylic|Mica" }</c>.
 /// Lectura tolerante campo por campo: archivo ausente, corrupto o con valores desconocidos da los defaults de lo que falle
 /// (nunca lanza ni renombra el archivo, que es de las dos apps). Escritura atómica que conserva las propiedades que esta
 /// versión no conoce (las puede haber agregado la otra app).
@@ -29,7 +30,7 @@ public sealed record ZeroTheme
     /// <summary>"#RRGGBB" (mayúsculas) o <see cref="SystemAccent"/>.</summary>
     public string Accent { get; init; } = SystemAccent;
 
-    public Backdrop Backdrop { get; init; } = Backdrop.Solid;
+    public Backdrop Backdrop { get; init; } = Backdrop.Transparent;
 
     private static readonly JsonDocumentOptions DocOptions = new()
     {
@@ -95,7 +96,7 @@ public sealed record ZeroTheme
         {
             Mode = EnumText.Parse(GetString(root, "mode"), ThemeMode.System),
             Accent = TryNormalizeHexColor(GetString(root, "accent"), out string hex) ? hex : SystemAccent,
-            Backdrop = EnumText.Parse(GetString(root, "backdrop"), Backdrop.Solid),
+            Backdrop = EnumText.Parse(GetString(root, "backdrop"), Backdrop.Transparent),
         };
     }
 

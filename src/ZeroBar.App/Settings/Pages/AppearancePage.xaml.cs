@@ -30,6 +30,7 @@ public partial class AppearancePage : Page
     ];
 
     private readonly bool _loading = true;
+    private bool _syncing;
     private readonly MonitorInfo _monitor;
 
     public SettingsContext Ctx { get; }
@@ -50,7 +51,6 @@ public partial class AppearancePage : Page
         GapSlider.Value = a.IslandGap;
         OutlineWidthSlider.Value = a.OutlineWidth;
         OutlineOpacitySlider.Value = a.OutlineOpacity;
-        BackgroundOpacitySlider.Value = a.BackgroundOpacity;
         OutlineChoice outline = AppearanceChoices.OutlineOf(a.OutlineColor);
         OutlineCustomItem.Visibility = outline == OutlineChoice.Custom ? Visibility.Visible : Visibility.Collapsed;
         SelectByTag(OutlineColorBox, outline.ToString());
@@ -62,6 +62,7 @@ public partial class AppearancePage : Page
         SelectByTag(ThemeBox, theme.Mode.ToString());
         SelectByTag(BackdropBox, theme.Backdrop.ToString());
         BuildAccents(theme.Accent);
+        SyncOpacitySlider();
 
         Preview.SetDesktop(DesktopBrush.Create(ctx.Theme.Accent));
         _loading = false;
@@ -100,7 +101,33 @@ public partial class AppearancePage : Page
     private void Gap_Changed(object? sender, int v) => Change(a => a with { IslandGap = v });
     private void OutlineWidth_Changed(object? sender, int v) => Change(a => a with { OutlineWidth = v });
     private void OutlineOpacity_Changed(object? sender, int v) => Change(a => a with { OutlineOpacity = v });
-    private void BackgroundOpacity_Changed(object? sender, int v) => Change(a => a with { BackgroundOpacity = v });
+    /// <summary>
+    /// Un solo slider para las dos opacidades: con el fondo Transparente (el elegido, no el efectivo) edita <c>TransparentOpacity</c>
+    /// (0–80); con los demás, <c>BackgroundOpacity</c> (40–100). <see cref="SyncOpacitySlider"/> cambia rango y valor al cambiar de fondo.
+    /// </summary>
+    private void BackgroundOpacity_Changed(object? sender, int v)
+    {
+        if (_syncing) return; // cambiar el rango puede acotar el valor y avisar sin que el usuario haya movido nada
+        if (IsTransparentBackdrop) Change(a => a with { TransparentOpacity = v });
+        else Change(a => a with { BackgroundOpacity = v });
+    }
+
+    private bool IsTransparentBackdrop => Ctx.Theme.Theme.Backdrop == Backdrop.Transparent;
+
+    private void SyncOpacitySlider()
+    {
+        AppearanceSettings a = Ctx.Current.Appearance.Normalized();
+        bool transparent = IsTransparentBackdrop;
+        _syncing = true;
+        try
+        {
+            // Los dos rangos (0–80 y 40–100) se solapan: asignar primero el mínimo y después el máximo nunca los cruza.
+            BackgroundOpacitySlider.Minimum = transparent ? 0 : AppearanceSettings.MinBackgroundOpacity;
+            BackgroundOpacitySlider.Maximum = transparent ? AppearanceSettings.MaxTransparentOpacity : 100;
+            BackgroundOpacitySlider.Value = transparent ? a.TransparentOpacity : a.BackgroundOpacity;
+        }
+        finally { _syncing = false; }
+    }
 
     private void OutlineColor_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -151,14 +178,18 @@ public partial class AppearancePage : Page
 
     // ---- Vista previa ----
 
-    private void OnThemeChanged() => RefreshPreview();
+    private void OnThemeChanged()
+    {
+        SyncOpacitySlider(); // el fondo pudo cambiar (acá o desde ZeroStart)
+        RefreshPreview();
+    }
 
     private void RefreshPreview()
     {
         AppearanceSettings a = Ctx.Current.Appearance.Normalized();
         ThemeService theme = Ctx.Theme;
         Backdrop effective = BackdropResolver.Resolve(theme.Backdrop, theme.TransparencyEnabled, micaAvailable: true).Effective;
-        Preview.Show(a, Ctx.Current.Zones, _monitor, theme.Palette(a), effective);
+        Preview.Show(a, Ctx.Current.Zones, _monitor, theme.Palette(a, effective), effective);
     }
 
     private static MonitorInfo ReadMonitor(SettingsContext ctx)

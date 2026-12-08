@@ -83,6 +83,19 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: fondo Transparente (commit "Fondo Transparente"; probado en vivo; SIN release)
+- Prueba en vivo 2026-12-08 (build Release de desarrollo, luego restaurada la instalada y los 3 json del backup, hash idéntico):
+  píxel vacío de la barra con fondo casi negro = (4,4,5) al 0 %, (9,9,11) al 20 %, (23,25,30) al 80 % (cuentas correctas);
+  sobre fondo verde de Wallpaper Engine se ve a través, íconos y reloj legibles. CPU del proceso principal en 20 s: Sólido 47 ms,
+  Transparente 78 ms (ruido por uso del usuario; sin música sonando). Sin errores en zerobar.log. El onboarding apareció con la build de dev.
+- Pedido del usuario: Acrílico/Mica no le convencen; quiere ver el fondo. Decisiones del usuario: se SUMA `Backdrop.Transparent`
+  (no se quitan los otros) y es el default de fábrica; tinte `TransparentOpacity` 20 % (0–80); sombra de legibilidad en el contenido.
+  ZeroStart tiene su propia opacidad (45 %). Detalle en PLAN §Decisiones 2026-12-08 y SPEC.
+- Hecho: Transparente = camino de Sólido (sin `BackdropWindow`) con otra opacidad; `DropShadowEffect` congelado en los 3 `ZonePanel`;
+  slider único en Apariencia (cambia rango/binding según el fondo). 1520 tests en verde, Debug/Release sin warnings.
+- Falta: prueba en vivo (requiere cerrar la ZeroBar instalada, correr la de desarrollo con `"backdrop": "Transparent"` en
+  `%LOCALAPPDATA%\Zero\theme.json` — hoy dice "Solid" — y restaurar después), medir CPU con la sombra con música sonando (visualizer 20 Hz), release.
+
 ### 2026-12-08: release v0.1.1 publicada en GitHub (pedido del usuario)
 - https://github.com/6402770-sys/ZeroBar/releases/tag/v0.1.1 (Latest; tag en 44fb1fc): Setup, zip y .sha256 de `dist\`. Notas
   bilingües como la 0.1.0: corrección de la barra nativa que reaparecía + scripts de desarrollo. `main` pusheado.

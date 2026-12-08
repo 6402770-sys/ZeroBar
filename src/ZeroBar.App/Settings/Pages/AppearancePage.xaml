@@ -240,9 +240,10 @@
                              AutomationProperties.Name="{l:T 'Acento del sistema', 'System accent'}" Checked="Accent_Checked" />
             </StackPanel>
         </s:SettingCard>
-        <s:SettingCard Title="{l:T 'Fondo', 'Backdrop'}" Description="{l:T 'Acrílico y Mica usan la transparencia de Windows: si está desactivada, la barra se ve Sólida.', 'Acrylic and Mica use Windows transparency: if it is off, the bar looks Solid.'}">
+        <s:SettingCard Title="{l:T 'Fondo', 'Backdrop'}" Description="{l:T 'Transparente, Acrílico y Mica usan la transparencia de Windows: si está desactivada, la barra se ve Sólida.', 'Transparent, Acrylic and Mica use Windows transparency: if it is off, the bar looks Solid.'}">
             <ComboBox x:Name="BackdropBox" MinWidth="180" SelectionChanged="Backdrop_Changed"
                       AutomationProperties.Name="{l:T 'Fondo', 'Backdrop'}">
+                <ComboBoxItem Tag="Transparent" Content="{l:T 'Transparente', 'Transparent'}" />
                 <ComboBoxItem Tag="Solid" Content="{l:T 'Sólido', 'Solid'}" />
                 <ComboBoxItem Tag="Acrylic" Content="{l:T 'Acrílico', 'Acrylic'}" />
                 <ComboBoxItem Tag="Mica" Content="Mica" />
