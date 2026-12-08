@@ -28,7 +28,7 @@ public sealed class ShellHost
     private readonly IPrimaryMonitor _monitor;
     private readonly TaskbarStateFile _stateFile;
     private readonly AppBarRegistration _appBar = new();
-    private readonly TaskbarShowWatcher _watcher = new(NativeTaskbar.Hide);
+    private readonly TaskbarShowWatcher _watcher;
     // Diagnóstico: más de 20 cambios de orden Z de la barra en 2 s es una pelea con otra ventana (se avisa una vez por ráfaga).
     private readonly BurstDetector _zOrderBurst = new(20, TimeSpan.FromSeconds(2));
     // Detecta la barra nueva sin esperar a TaskbarCreated (llega 6 a 11 s tarde): espera la muerte del Explorador vigilado y, solo
@@ -51,7 +51,33 @@ public sealed class ShellHost
         _monitor = monitor;
         _stateFile = stateFile;
         _restartWatcher = new ExplorerRestartWatcher(action => _dispatcher.BeginInvoke(action));
+        _watcher = new TaskbarShowWatcher(NativeTaskbar.Hide, ScheduleOnce);
         _settings.Changed += OnSettingsChanged;
+    }
+
+    /// <summary>
+    /// Aviso de un solo disparo en el hilo de UI (fin de una pausa del re-ocultado): un <see cref="DispatcherTimer"/> que se detiene
+    /// al disparar, no sondeo. Liberar lo devuelto lo detiene; desde otro hilo (<see cref="RestoreAll"/>) lo hace por el dispatcher.
+    /// </summary>
+    private IDisposable ScheduleOnce(TimeSpan delay, Action action)
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = delay };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            action();
+        };
+        timer.Start();
+        return new OneShot(timer, _dispatcher);
+    }
+
+    private sealed class OneShot(DispatcherTimer timer, Dispatcher dispatcher) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (dispatcher.CheckAccess()) timer.Stop();
+            else dispatcher.BeginInvoke(new Action(timer.Stop)); // no bloquea: RestoreAll puede correr con la UI ocupada o ya cerrada
+        }
     }
 
     /// <summary>

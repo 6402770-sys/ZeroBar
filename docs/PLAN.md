@@ -197,8 +197,8 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
 - 2026-12-05 (T4): estado original de la nativa en `%LOCALAPPDATA%\ZeroBar\taskbar-state.json` (se escribe solo si no
   existe; lo borran solo la salida limpia, el watchdog y `--restore-taskbar` tras restaurar bien; los caminos de crash
   restauran pero no lo borran). Si no se puede guardar, no se oculta la nativa. Solo se oculta el `Shell_TrayWnd`
-  principal. Re-ocultado por `EVENT_OBJECT_SHOW` del proceso del Explorador, máx. 10 en 5 s (después se rinde y lo
-  loguea). Watchdog con doble salto (`--watchdog-launch` → `--watchdog`, sin padre vivo); no hace nada si ya corre otra
+  principal. Re-ocultado por `EVENT_OBJECT_SHOW` del proceso del Explorador, máx. 10 en 5 s (después pausa y vuelve:
+  ver la entrada «re-ocultado» de 2026-12-08). Watchdog con doble salto (`--watchdog-launch` → `--watchdog`, sin padre vivo); no hace nada si ya corre otra
   instancia o si no hay archivo de estado. La toma de control corre tras el primer render con `Loaded` + `ContextIdle`
   (`ContentRendered` no se dispara en una ventana sin contenido). `ShellManager` se crea después de ocultar y registrar el
   AppBar. Pantalla completa: la barra baja al fondo si hay una app en el monitor principal (`FullScreenApps`). `ZB_CRASH`
@@ -214,6 +214,16 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   primer acierto se suelta y `ShellHost.AdoptNewTray` hace lo mismo que con `TaskbarCreated` (ocultar, AppBar, layout, watcher);
   cuando ese mensaje llega ya no es un reinicio (misma barra y pid) y solo reafirma una vez el ocultado y el AppBar. Si en
   30 s no aparece barra, el hook se suelta y manda `TaskbarCreated`. `RestoreAll` desmonta espera y hook antes de devolver la nativa.
+- 2026-12-08 (re-ocultado): el watcher ya no se rinde. Bug visto en el log: tras reiniciar el Explorador, él mismo mostró su barra
+  ~10 veces en 0.5 s mientras se inicializaba, el watcher superó el límite, se rindió y la nativa (en auto-ocultar) quedó
+  deslizándose al tocar el borde inferior toda la sesión. Ahora `Core/Shell/RehideThrottle` (pura, testeada) decide: 5 s de gracia
+  tras cada `Attach` (se re-oculta sin contar contra el límite: el Explorador iniciándose no es otra herramienta peleando); luego
+  máx. 10 re-ocultados en 5 s y, al pasarse, una pausa de 2 s, 5 s, 15 s y 30 s (tope) según la insistencia, en la que los avisos
+  se ignoran; al empezar y al terminar la pausa se vuelve a ocultar una vez y el conteo empieza de cero. Más de 60 s de calma tras una pausa
+  devuelven la escalera a 2 s. El fin de pausa es un aviso de un solo disparo (`DispatcherTimer` que se detiene al disparar,
+  inyectado desde `ShellHost`; no es sondeo). `Detach` cancela el aviso pendiente y sube un contador de generación, así que un
+  aviso que dispare igual no hace nada; todo bajo un candado porque `RestoreAll` puede correr fuera del hilo de UI y nada debe
+  re-ocultar la nativa después de restaurarla. Probado en vivo por el usuario (reinicio del Explorador + cursor en el borde inferior).
 - 2026-12-05 (T5a): `Bar/BarWindow` (vidrio de DWM, sin layered) + `Bar/BarController` (superficies, contenido anclado,
   región y animación). `ShellHost` sigue siendo el único que mueve la ventana y el AppBar; avisa con `LayoutApplied` y
   la barra se redibuja. Un cambio de ajustes que no mueve ventana/reservado/borde no repite `ABM_SETPOS`. Animación

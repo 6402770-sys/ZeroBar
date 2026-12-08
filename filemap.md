@@ -49,6 +49,7 @@ src/ZeroBar.Core/Shell/TaskbarStateFile.cs — estado original de la barra nativ
 src/ZeroBar.Core/Shell/SingleInstance.cs — mutex de instancia única Local\ZeroBar.Instance
 src/ZeroBar.Core/Shell/SafeSteps.cs — corre pasos nombrados, cada uno en su try/catch
 src/ZeroBar.Core/Shell/RateLimiter.cs — ventana deslizante (límite de re-ocultados)
+src/ZeroBar.Core/Shell/RehideThrottle.cs — cadencia pura del re-ocultado: gracia de 5 s tras Attach, 10 en 5 s, pausas 2/5/15/30 s (nunca se rinde), reset tras 60 s de calma
 src/ZeroBar.Core/Shell/TaskbarPolicy.cs — decisiones puras: qué estado restaurar y si un TaskbarCreated es un reinicio del Explorador
 src/ZeroBar.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroBar" (comando sin argumentos; qué hacer: nada / escribir / borrar)
 src/ZeroBar.Core/Tasks/TaskModels.cs — modelos del widget de tareas: PinnedApp, ResolvedPin, TaskWindow, TaskButton, IconPixels
@@ -68,7 +69,7 @@ src/ZeroBar.Platform/ — código nativo: CsWin32 y ManagedShell
 src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
 src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
 src/ZeroBar.Platform/Shell/AppBarRegistration.cs — AppBar propio (ABM_NEW/QUERYPOS/SETPOS/REMOVE) con el rect reservado
-src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVENT_OBJECT_SHOW con límite de frecuencia
+src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVENT_OBJECT_SHOW con pausas escalonadas (RehideThrottle) y fin de pausa de un solo disparo; Detach lo invalida
 src/ZeroBar.Platform/Shell/ExplorerRestartWatcher.cs — espera la muerte del Explorador vigilado (sin polling) y, solo desde entonces y hasta 30 s, un hook global temporal de EVENT_OBJECT_SHOW que avisa del Shell_TrayWnd nuevo antes de TaskbarCreated
 src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T5c): hooks de eventos acotados + EnumWindows por tanda; avisa si alguna ventana toca la barra
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
@@ -293,7 +294,7 @@ src/ZeroBar.App/Shell/MemoryTrimmer.cs — GC compactante + recorte del working 
 src/ZeroBar.App/Shell/CrashSimulator.cs — solo Debug: ZB_CRASH=1|2|3 simula crashes a los 3 s
 src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
-tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore (Apply/Flush), ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
+tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore (Apply/Flush), ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, RehideThrottle, TaskbarPolicy, Tasks)
 tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
 tests/ZeroBar.Core.Tests/PreviewLayoutTests.cs — pruebas de T18: FitThumbnail (proporción, centrado, tamaños 0), Place (arriba/abajo, límites del área de trabajo), UseList y el ajuste preview
 tests/ZeroBar.Core.Tests/JumpListTests.cs — pruebas de jump lists con bytes armados a mano: ShellLinkSize, Parse, hash/AUMID candidatos, PackageAssets y filas del menú

@@ -83,6 +83,20 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-08: la barra nativa volvía al tocar el borde inferior (APROBADO por el usuario en vivo con el publish, commiteado)
+La versión instalada (0.1.0) no lo tiene hasta armar un Setup nuevo (`installer\build.ps1`).
+- Causa (log real): tras un reinicio del Explorador, él mismo mostró su barra ~10 veces en 0.5 s; `TaskbarShowWatcher` pasó el límite
+  10/5 s, se rindió para siempre y la nativa quedó en auto-ocultar visible al pasar el cursor abajo.
+- Arreglo (worker savvy-careful + 2 ajustes del orquestador): `Core/Shell/RehideThrottle` (gracia 5 s tras Attach, pausas 2/5/15/30 s,
+  nunca se rinde; 9 tests), watcher con fin de pausa de un disparo (`ShellHost.ScheduleOnce`), re-oculta al empezar y al terminar la
+  pausa, `Detach` cancela e invalida (generación + candado). Detalle en PLAN §Decisiones «2026-12-08 (re-ocultado)». Release 0 warnings, 1486 tests.
+- Prueba en vivo pendiente: reiniciar el Explorador con ZeroBar corriendo y comprobar que la nativa no aparece al tocar el borde.
+  Primera prueba del usuario (17:27) corrió la INSTALADA 0.1.0 (log con el mensaje viejo "se deja de re-ocultar"), no el arreglo.
+  Publish hecho en `artifacts\publish`: cerrar la instalada con `--quit` y lanzar `artifacts\publish\ZeroBar.App.exe`. En el log nuevo
+  debe verse "inicio de la pausa" / "fin de la pausa" en vez de "se deja de re-ocultar". Nota del log: la Herramienta Recortes (pantalla
+  completa) también hace que el Explorador vuelva a mostrar su barra; el re-ocultado lo cubre.
+  Al aprobar: commit "Re-ocultado de la barra nativa sin rendirse".
+
 ### 2026-12-07 (27): prueba del usuario, primera vuelta. Grupo y Actualizaciones OK. Dos arreglos SIN commit, publicados, esperando prueba:
 - Notificaciones: el clic ahora alterna. `NativeWindow.IsNotificationCenterForeground` (CoreWindow de ShellExperienceHost, verificado con un
   probe) se lee en PreviewMouseLeftButtonDown; si estaba abierto, `BringBarToForeground` (el panel se cierra al perder el foco) en vez de reabrir.
