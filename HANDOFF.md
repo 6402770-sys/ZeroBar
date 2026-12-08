@@ -84,7 +84,11 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Próximo paso
 
 ### 2026-12-07 (25): T17d/T17f revisadas y commiteadas ("T17d/T17f: …", sin prueba en vivo). 1349 tests, Release 0 warnings.
-Orquestador: WNF con 0 bytes = 0 (no "sin número"). En curso: T17g (Fondos de pantalla + VS Code). Después T17h Agrupador → publish → prueba del usuario.
+Orquestador: WNF con 0 bytes = 0 (no "sin número").
+T17g (Fondos de pantalla + VS Code) revisada y commiteada ("T17g: …"; 1415 tests). Orquestador: el panel de fondos muestra hasta 60 miniaturas
+("y N más en la carpeta"; la rueda/Aleatorio/automático usan toda la carpeta). Sin probar: recientes de VS Code con datos reales (esta PC no
+tiene la clave), SetWallpaper, rueda, timer. **Próximo: T17h Agrupador = cápsula dentro de la zona (decisión del usuario, PLAN §T17).**
+Después → publish → prueba del usuario.
 
 ### 2026-12-07 (24) — LEER PRIMERO: estado de T17 al acercarse el límite.
 Commiteados (sin prueba en vivo): T17a f163f74 (Apagado + Selector de ventanas), T17b f521141 (Aplicaciones), T17c e4d7720 (Centro de

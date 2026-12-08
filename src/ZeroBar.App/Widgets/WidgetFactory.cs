@@ -44,6 +44,8 @@ public static class WidgetFactory
         WidgetTypes.Servers => new ServerMonitorView(instance, context),
         WidgetTypes.Notifications => new NotificationsView(instance, context),
         WidgetTypes.Updates => new UpdatesView(instance, context),
+        WidgetTypes.Wallpaper => new WallpaperView(instance, context),
+        WidgetTypes.VsCode => new VsCodeView(instance, context),
         _ => null,
     };
 }

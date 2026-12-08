@@ -51,6 +51,7 @@ public partial class App : Application
     private DoNotDisturbWatcher? _dnd;
     private NotificationCountWatcher? _notifications;
     private UpdateService? _updates;
+    private WallpaperService? _wallpaper;
     private NetworkStatusWatcher? _network;
     private WifiService? _wifi;
     private PowerStatusWatcher? _power;
@@ -112,6 +113,7 @@ public partial class App : Application
         _dnd = new DoNotDisturbWatcher(post); // No molestar (T15d3): evento público de WinRT solo con el widget cargado; la API interna solo al leer el perfil o alternar
         _notifications = new NotificationCountWatcher(post); // Notificaciones (T17d): suscripción WNF solo con el widget cargado
         _updates = new UpdateService(post); // Actualizaciones (T17f): comprueba cada 6 h solo con la vista cargada y la barra visible; en línea solo a pedido
+        _wallpaper = new WallpaperService(); // Fondos de pantalla (T17g): hilo COM propio solo al primer uso; sin timers
         _network = new NetworkStatusWatcher(post);
         _power = new PowerStatusWatcher(post);
         _wifi = new WifiService();
@@ -123,7 +125,7 @@ public partial class App : Application
             if (shell.NotificationArea is { } area) _tray?.Attach(area);
             else Log.Warn("bandeja: ManagedShell no trae el área de notificación; el widget queda vacío");
         };
-        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _foreground, _recycleBin, _desktops, _weather, _pomodoro, _notes, _dnd, _notifications, _updates, _network, _power, _wifi, _media,
+        _bar = new BarController(_window, _host, _settings, _theme, monitor, _tasks, _tray, _audio, _mic, _brightness, _bluetooth, _powerPlan, _language, _foreground, _recycleBin, _desktops, _weather, _pomodoro, _notes, _dnd, _notifications, _updates, _wallpaper, _network, _power, _wifi, _media,
             openSettings: () => OpenSettings(SettingsPage.General),
             openWidgetSettings: () => OpenSettings(SettingsPage.Widgets),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
@@ -328,6 +330,7 @@ public partial class App : Application
             ("soltar No molestar", () => _dnd?.Dispose()),
             ("soltar las notificaciones", () => _notifications?.Dispose()),
             ("soltar las actualizaciones", () => _updates?.Dispose()),
+            ("soltar los fondos de pantalla", () => _wallpaper?.Dispose()),
             ("soltar la red", () => _network?.Dispose()),
             ("soltar el Wi-Fi", () => _wifi?.Dispose()),
             ("soltar la batería", () => _power?.Dispose()),

@@ -437,6 +437,14 @@ public partial class WidgetsPage : Page
             case WidgetTypes.Servers:
                 BuildServersSettings(widget, id);
                 break;
+            case WidgetTypes.Wallpaper:
+                BuildWallpaperSettings(widget, id);
+                break;
+            case WidgetTypes.VsCode:
+                SettingsHost.Children.Add(ChoiceCard(
+                    L.T("Cantidad máxima", "Maximum items"), id, VsCodeText.MaxKey, WidgetOptions.VsCodeMax(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    [.. VsCodeText.MaxChoices.Select(n => (n.ToString(System.Globalization.CultureInfo.InvariantCulture), n.ToString(System.Globalization.CultureInfo.InvariantCulture)))]));
+                break;
             case WidgetTypes.Weather:
                 BuildWeatherSettings(widget, id);
                 break;
@@ -694,6 +702,52 @@ public partial class WidgetsPage : Page
         SettingsHost.Children.Add(ChoiceCard(
             L.T("Intervalo", "Interval"), id, ServerMonitorText.IntervalKey, WidgetOptions.ServerInterval(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
             [.. ServerMonitorText.Intervals.Select(s => (s.ToString(System.Globalization.CultureInfo.InvariantCulture), ServerMonitorText.IntervalLabel(s)))]));
+    }
+
+    // ---- Fondos de pantalla (T17g) ----
+
+    private void BuildWallpaperSettings(WidgetInstance widget, string id)
+    {
+        string current = WidgetOptions.WallpaperFolder(widget);
+        var box = new Wpf.Ui.Controls.TextBox { MinWidth = 220, MaxLength = 260, Text = current, PlaceholderText = WallpaperText.DefaultFolder() };
+        System.Windows.Automation.AutomationProperties.SetName(box, L.T("Carpeta", "Folder"));
+        var pick = new Wpf.Ui.Controls.Button { Content = L.T("Elegir…", "Choose…"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, Margin = new Thickness(8, 0, 0, 0) };
+        var save = new Wpf.Ui.Controls.Button { Content = L.T("Guardar", "Save"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary, Margin = new Thickness(8, 0, 0, 0) };
+        void Save()
+        {
+            string text = box.Text.Trim();
+            if (text.Length == 0) text = WallpaperText.DefaultFolder();
+            if (text == current) return;
+            current = text;
+            Ctx.Update(s => s with { Zones = ZoneLayout.SetWidgetSetting(s.Zones, id, WallpaperText.FolderKey, text) });
+        }
+        save.Click += (_, _) => Save();
+        pick.Click += (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Carpeta de fondos de pantalla", "Wallpaper folder") };
+            if (System.IO.Directory.Exists(box.Text.Trim())) dialog.InitialDirectory = box.Text.Trim();
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+            box.Text = dialog.FolderName;
+            Save();
+        };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            Save();
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(box);
+        row.Children.Add(pick);
+        row.Children.Add(save);
+        SettingsHost.Children.Add(new SettingCard { Title = L.T("Carpeta", "Folder"), Description = L.T("Se usan las imágenes de esta carpeta (sin subcarpetas)", "Uses the images in this folder (no subfolders)"), Content = row });
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Cambiar solo", "Change automatically"), id, WallpaperText.IntervalKey, WidgetOptions.WallpaperInterval(widget).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            [.. WallpaperText.IntervalChoices.Select(m => (m.ToString(System.Globalization.CultureInfo.InvariantCulture), WallpaperText.IntervalLabel(m, L.Current)))]));
+        SettingsHost.Children.Add(ChoiceCard(
+            L.T("Orden", "Order"), id, WallpaperText.OrderKey, WallpaperText.OrderValue(WidgetOptions.WallpaperOrderOf(widget)),
+            (WallpaperText.OrderValue(WallpaperOrder.Random), WallpaperText.OrderLabel(WallpaperOrder.Random, L.Current)),
+            (WallpaperText.OrderValue(WallpaperOrder.Sequential), WallpaperText.OrderLabel(WallpaperOrder.Sequential, L.Current))));
     }
 
     // ---- Clima: ciudad (buscador de Open-Meteo) y unidades ----

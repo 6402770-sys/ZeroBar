@@ -133,6 +133,20 @@ public static class WidgetOptions
     /// <summary>Monitor de servidores: segundos entre comprobaciones. Default 60.</summary>
     public static int ServerInterval(WidgetInstance instance) => ServerMonitorText.ParseInterval(ReadRaw(instance, ServerMonitorText.IntervalKey));
 
+    // ---- Fondos de pantalla y VS Code (T17g) ----
+
+    /// <summary>Fondos de pantalla: la carpeta de imágenes (default: Imágenes del usuario).</summary>
+    public static string WallpaperFolder(WidgetInstance instance) => ReadRaw(instance, WallpaperText.FolderKey) ?? WallpaperText.DefaultFolder();
+
+    /// <summary>Fondos de pantalla: minutos entre cambios automáticos (0 = nunca, default).</summary>
+    public static int WallpaperInterval(WidgetInstance instance) => WallpaperText.ParseInterval(ReadRaw(instance, WallpaperText.IntervalKey));
+
+    /// <summary>Fondos de pantalla: aleatorio (default) o en orden.</summary>
+    public static WallpaperOrder WallpaperOrderOf(WidgetInstance instance) => WallpaperText.ParseOrder(ReadRaw(instance, WallpaperText.OrderKey));
+
+    /// <summary>VS Code: cantidad máxima de recientes (default 15).</summary>
+    public static int VsCodeMax(WidgetInstance instance) => VsCodeText.ParseMax(ReadRaw(instance, VsCodeText.MaxKey));
+
     // ---- Clima: ciudad y unidades ----
 
     public const string CityKey = "city", LatKey = "lat", LonKey = "lon", TzKey = "tz", UnitsKey = "units";

@@ -71,6 +71,9 @@ public sealed class WidgetServices
     /// <summary>Actualizaciones (T17f): un servicio por proceso (Windows Update, winget, Scoop); comprueba solo con alguna vista activa (cargada y barra visible) y a pedido del panel.</summary>
     public required UpdateService Updates { get; init; }
 
+    /// <summary>Fondos de pantalla (T17g): un servicio por proceso (IDesktopWallpaper en un hilo STA con plazo); sin timers ni vigilantes.</summary>
+    public required WallpaperService Wallpaper { get; init; }
+
     /// <summary>Abre Configuración en la página Widgets (si ya está abierta, la lleva ahí). Lo usa Aplicaciones sin ítems (T17b).</summary>
     public required Action OpenWidgetSettings { get; init; }
 

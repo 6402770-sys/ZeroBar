@@ -1,0 +1,16 @@
+{
+  "entries": [
+    { "folderUri": "file:///c%3A/proj/x" },
+    { "fileUri": "file:///c%3A/Users/ana/Documents/notas%20de%20prueba.md" },
+    { "workspace": { "id": "a1b2c3", "configPath": "file:///d%3A/work/mi-app.code-workspace" } },
+    { "folderUri": "vscode-remote://ssh-remote%2Bdev-box/home/ana/api", "remoteAuthority": "ssh-remote+dev-box" },
+    { "folderUri": "vscode-remote://wsl%2BUbuntu/home/ana/site" },
+    { "folderUri": "file://server/share/docs" },
+    { "label": "sin uri" },
+    "texto suelto",
+    { "folderUri": 42 },
+    { "folderUri": "sin-esquema" },
+    { "workspace": { "id": "zz" } },
+    { "folderUri": "file:///c%3A/proj/ultimo/", "label": "etiqueta" }
+  ]
+}

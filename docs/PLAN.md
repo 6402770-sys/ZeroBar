@@ -43,7 +43,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T17d | Widget Notificaciones (factibilidad primero) | heavy → careful | T17a | hecha (sin prueba en vivo) |
 | T17e | Widgets: Custom (comando), Monitor de servidores | medium | T17a | hecha (sin prueba en vivo) |
 | T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → careful | T17a | hecha (sin prueba en vivo) |
-| T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | pendiente |
+| T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | hecha (sin prueba en vivo) |
 | T17h | Grouper (zonas anidadas: diseño + modelo + Configuración) | heavy | T17a–g | pendiente |
 
 ### T1 Scaffold (light)
@@ -147,6 +147,9 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   o por widgets existentes: Launchpad, Quick Launch, Home, Weather (WeatherAPI), Media Lite, Audio Visualizer, Taskbar, Systray.
   Polling nuevo (Custom, Monitor de servidores, Actualizaciones, Fondos) solo con la vista cargada y la barra visible, con mínimos
   en SPEC §Presupuesto al hacerlos.
+  T17h (decisión del usuario 2026-12-07): el Agrupador es una **cápsula dentro de la zona** (como YASB): contenedor con fondo gris
+  sutil y esquinas redondeadas que junta varios widgets; solo visual, todos los modos, no toca BarGeometry. Descartados: isla propia
+  y grupo plegable.
 - **Partición real** (2026-12-07): T15b en dos workers (b1 Micrófono+Brillo, b2 Bluetooth+Plan+Idioma); T15c = c1 Título, Controles
   y Papelera (medium) + c2 Escritorios virtuales (heavy: API interna no documentada, degradar sin romper).
 

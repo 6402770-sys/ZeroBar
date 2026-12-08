@@ -209,6 +209,7 @@ public static class BarPreviewLayout
         WidgetTypes.Servers => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Notifications => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Updates => new(52, PreviewMarkerKind.Block),
+        WidgetTypes.Wallpaper or WidgetTypes.VsCode => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),
         WidgetTypes.Stats => new(56, PreviewMarkerKind.Block),
         WidgetTypes.Disk or WidgetTypes.Gpu => new(56, PreviewMarkerKind.Block),
