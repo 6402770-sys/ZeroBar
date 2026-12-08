@@ -102,6 +102,15 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-08 (33) — LEER PRIMERO: ZeroBar PUBLICADO. Repo público https://github.com/6402770-sys/ZeroBar (rama `main`; la local `master` se
+renombró a `main`) y release v0.1.0 (Setup, zip y .sha256; notas en `dist\notes.md`, ignorado). Pedido del usuario: "hacé las capturas y
+publicá ZeroBar en mi github… no me preguntes por permisos". Hecho: capturas en `docs/images/` (bar.png recortada a la barra, sin nada
+personal; settings.png de la página General, abierta por el pipe `show-settings` y cerrada por UI Automation), README con vista previa,
+catálogo de widgets y la red que usan Clima/Servidores/Actualizaciones/Custom (antes decía "no envía nada por la red"). Revisado antes de
+publicar: sin secretos ni datos personales en archivos ni en el historial (autor = noreply de GitHub; las capturas de spikes/ son fondos
+sintéticos). Multimonitor/DPI verificados por el usuario (PLAN §Decisiones). ZeroStart: README enlaza a ZeroBar, todo pusheado.
+Desde ahora: commits locales por tarea y push solo con pedido del usuario (igual que ZeroStart). Nada pendiente del plan.
+
 ### 2026-12-07 (32): arranque. `StartupTrace` (desglose en el log) + Wpf.Ui fuera del arranque (`App.EnsureControlStyles`, `ThemeService.EnableWpfUi`, App.xaml sin recursos): primer render ~485 → ~440 ms, medido por el usuario; menús verificados por el usuario. Commiteado. La versión instalada (0.1.0) no lo tiene hasta reinstalar con un Setup nuevo (`installerbuild.ps1`).
 
 ### 2026-12-07 (31) — LEER PRIMERO: pedido "primero lo más fácil": tabla del PLAN, T14b instalador, reinicio del Explorador. APROBADO por el usuario en vivo ("Todo anduvo") y commiteado.
