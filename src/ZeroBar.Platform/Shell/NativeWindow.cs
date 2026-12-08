@@ -58,6 +58,51 @@ public static class NativeWindow
         return $"0x{hwnd:X} clase '{(length > 0 ? new string(buffer, 0, length) : "?")}' pid {pid}";
     }
 
+    /// <summary>
+    /// ¿El panel del Centro de notificaciones (y calendario) de Windows está en primer plano? Es una <c>Windows.UI.Core.CoreWindow</c> del
+    /// proceso <c>ShellExperienceHost</c> (verificado en 26300; el título está traducido, así que no se mira). Solo lee datos del sistema.
+    /// </summary>
+    public static unsafe bool IsNotificationCenterForeground()
+    {
+        HWND h = PInvoke.GetForegroundWindow();
+        if (h == HWND.Null) return false;
+        char* buffer = stackalloc char[64];
+        int length = PInvoke.GetClassName(h, buffer, 64);
+        if (length <= 0 || !new ReadOnlySpan<char>(buffer, length).SequenceEqual("Windows.UI.Core.CoreWindow")) return false;
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(h, &pid);
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            return process.ProcessName.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return false; // el proceso ya terminó
+        }
+    }
+
+    /// <summary>
+    /// Cierra el Centro de notificaciones con su atajo, Win+N (lo alterna). Es la única forma probada en 26300: el panel es de
+    /// ShellExperienceHost (AppContainer) y no se cierra al quitarle el primer plano (SetForegroundWindow y AttachThreadInput fallan contra él),
+    /// ni con <c>ms-actioncenter:</c> otra vez, ni con un WM_KEYDOWN Esc posteado. Solo se llama tras un clic del usuario en el widget y con el
+    /// centro en primer plano; las cuatro teclas van en un solo <c>SendInput</c> para que Win nunca quede apretada. false si no entró todo.
+    /// </summary>
+    public static unsafe bool SendWinN()
+    {
+        INPUT* inputs = stackalloc INPUT[4];
+        static INPUT Key(VIRTUAL_KEY key, bool up) => new()
+        {
+            type = INPUT_TYPE.INPUT_KEYBOARD,
+            Anonymous = { ki = new KEYBDINPUT { wVk = key, dwFlags = up ? KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP : 0 } },
+        };
+        inputs[0] = Key(VIRTUAL_KEY.VK_LWIN, false);
+        inputs[1] = Key(VIRTUAL_KEY.VK_N, false);
+        inputs[2] = Key(VIRTUAL_KEY.VK_N, true);
+        inputs[3] = Key(VIRTUAL_KEY.VK_LWIN, true);
+        return PInvoke.SendInput(4, inputs, sizeof(INPUT)) == 4;
+    }
+
     /// <summary>Rect de la ventana en píxeles físicos de pantalla (<c>GetWindowRect</c>).</summary>
     public static PixelRect GetBounds(nint hwnd)
     {

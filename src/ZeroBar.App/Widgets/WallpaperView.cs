@@ -86,12 +86,15 @@ internal sealed class WallpaperView : ClickableCellView
     private WallpaperFolderState _state = WallpaperFolderState.Ok;
     private bool _loaded;
 
+    /// <summary>Id del widget cuyo panel hay que reabrir cuando la vista nueva esté cargada (se eligió otra carpeta y la vista se reconstruyó). Solo hilo de UI.</summary>
+    private static string? s_reopenId;
+
     public WallpaperView(WidgetInstance instance, WidgetContext context)
         : base(instance, context, 32, Cells.Glyph(WallpaperText.CatalogGlyph, 16))
     {
         _controller = new WallpaperController(context.Services.Wallpaper, WidgetOptions.WallpaperFolder(instance), WidgetOptions.WallpaperOrderOf(instance));
         _intervalMinutes = WidgetOptions.WallpaperInterval(instance);
-        _flyout = new FlyoutHost(context, Cell, new WallpaperPanel(_controller, context.Services.OpenWidgetSettings));
+        _flyout = new FlyoutHost(context, Cell, new WallpaperPanel(_controller, ChooseFolder));
         UpdateTip();
         Cell.MouseEnter += (_, _) => _ = RefreshAsync();
         Cell.MouseWheel += OnWheel;
@@ -105,6 +108,11 @@ internal sealed class WallpaperView : ClickableCellView
             _loaded = true;
             _ = RefreshAsync();
             Arm();
+            if (s_reopenId == Instance.Id)
+            {
+                s_reopenId = null;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (_loaded) _flyout.Open(); });
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -143,6 +151,20 @@ internal sealed class WallpaperView : ClickableCellView
     }
 
     protected override void OnClick() => _flyout.Toggle();
+
+    /// <summary>
+    /// "Elegir carpeta" del panel: el selector de carpetas de Windows ahí mismo (el panel ya se cerró). Elegir otra guarda el ajuste del widget; la vista
+    /// se reconstruye con la carpeta nueva y reabre el panel. Cancelar o elegir la misma no cambia nada.
+    /// </summary>
+    private void ChooseFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Carpeta de fondos de pantalla", "Wallpaper folder") };
+        if (Directory.Exists(_controller.Folder)) dialog.InitialDirectory = _controller.Folder;
+        if (dialog.ShowDialog() != true) return;
+        if (string.Equals(dialog.FolderName, _controller.Folder, StringComparison.OrdinalIgnoreCase)) { _flyout.Open(); return; }
+        s_reopenId = Instance.Id;
+        Context.Services.SetWidgetSettings(Instance.Id, [(WallpaperText.FolderKey, dialog.FolderName)]);
+    }
 
     // ---- Cambio automático ----
 

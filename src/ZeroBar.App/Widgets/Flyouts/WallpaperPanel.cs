@@ -19,10 +19,10 @@ namespace ZeroBar.App.Widgets.Flyouts;
 /// grilla de miniaturas 16:9 de 3 columnas (separación de 4) en un <see cref="ThinScrollViewer"/> de hasta 360. El fondo actual lleva un borde de 2 con el
 /// acento; el clic en una miniatura lo pone (el panel sigue abierto y el borde se mueve). Pie: "Aleatorio" y "Abrir carpeta". Las miniaturas se
 /// decodifican fuera del hilo de UI (hasta 3 a la vez, al doble del ancho mostrado) mientras se ve un recuadro gris; los archivos ilegibles quedan grises.
-/// Con la carpeta ausente o vacía se ve el mensaje y "Elegir carpeta" (Configuración → Widgets). La carpeta se vuelve a leer en cada apertura y al
+/// Con la carpeta ausente o vacía se ve el mensaje y "Elegir carpeta" (el selector de carpetas de Windows). La carpeta se vuelve a leer en cada apertura y al
 /// cerrar se sueltan las miniaturas.
 /// </summary>
-internal sealed class WallpaperPanel(WallpaperController controller, Action openSettings) : FlyoutContent
+internal sealed class WallpaperPanel(WallpaperController controller, Action chooseFolder) : FlyoutContent
 {
     private const double MaxListHeight = 360, Gap = 4, ThumbBorder = 2;
     private const int Columns = 3, MaxParallelDecodes = 3, MaxThumbnails = 60; // 60 miniaturas ≈ 4 MB; el resto de la carpeta sigue en la rueda, "Aleatorio" y el cambio automático
@@ -112,7 +112,7 @@ internal sealed class WallpaperPanel(WallpaperController controller, Action open
         Border choose = FlyoutHost.CreateTextButton(L.T("Elegir carpeta", "Choose folder"), () =>
         {
             _host?.Close();
-            openSettings();
+            text.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, chooseFolder); // el diálogo modal, con el panel ya cerrado
         });
         choose.HorizontalAlignment = HorizontalAlignment.Left;
         choose.Margin = new Thickness(0, 12, 0, 0);

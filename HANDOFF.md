@@ -83,6 +83,25 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-07 (27): prueba del usuario, primera vuelta. Grupo y Actualizaciones OK. Dos arreglos SIN commit, publicados, esperando prueba:
+- Notificaciones: el clic ahora alterna. `NativeWindow.IsNotificationCenterForeground` (CoreWindow de ShellExperienceHost, verificado con un
+  probe) se lee en PreviewMouseLeftButtonDown; si estaba abierto, `BringBarToForeground` (el panel se cierra al perder el foco) en vez de reabrir.
+- Fondos: "Elegir carpeta" del panel abre `OpenFolderDialog` ahí mismo (después de cerrar el panel), guarda con `SetWidgetSettings` y reabre
+  el panel en la vista reconstruida (`s_reopenId`, como Clima). Antes llevaba a Configuración → Widgets.
+Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
+- (27b) Fondos aprobado por el usuario. Notificaciones NO cerraba (primera versión). Segunda versión publicada: "abierto" = al entrar el mouse a la
+  celda, al apretar, o lo abrimos nosotros sin salir de la celda; si sigue en primer plano → BringBarToForeground; si Windows ya lo cerró
+  → nada. Una línea por clic en el log: `notificaciones: clic (centro abierto al entrar …, al apretar …, ahora …)`. Si sigue sin andar,
+  pedir `Get-Content $env:LOCALAPPDATA\ZeroBar\zerobar.log -Tail 80 | Select-String notificaciones`: "ahora True" y no cierra = la
+  activación no lo cierra (buscar otra forma); "al apretar False" = Windows lo cerró antes.
+- (27c) El log del usuario dio "al apretar True, ahora True" en cada clic: la detección anda, el cierre no. Probes del orquestador: el centro
+  NO se cierra con `ms-actioncenter:` de nuevo, ni con WM_KEYDOWN Esc posteado, y SetForegroundWindow/AttachThreadInput fallan contra
+  ShellExperienceHost. Tercera versión publicada: si estaba abierto al apretar y sigue en primer plano → `NativeWindow.SendWinN()` (Win+N en
+  un solo SendInput, primer SendInput del producto; la regla de PLAN es solo para pruebas). Detección solo al apretar (se sacó la de "al entrar").
+  Riesgo a mirar: que el Win sintético no dispare el Inicio de ZeroStart (tecla Win anclada).
+- (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
+  (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
+
 ### 2026-12-07 (26) — LEER PRIMERO: T17 COMPLETO (a-h), todo commiteado sin prueba en vivo; publish hecho, esperando al usuario.
 Commits: T17d/T17f 1d5590d, T17g c7ef795, T17h c73de02. 1448 tests, Release 0 warnings, publish en `artifacts\publish` sin warnings
 (ZeroBar cerrada con `--quit`; la lanza el usuario). Próximo: el usuario prueba TODO T17 en vivo; arreglar lo que reporte.

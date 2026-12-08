@@ -256,3 +256,5 @@ SysFreeString
 SysAllocString
 IDesktopWallpaper
 DesktopWallpaper
+SendInput
+INPUT

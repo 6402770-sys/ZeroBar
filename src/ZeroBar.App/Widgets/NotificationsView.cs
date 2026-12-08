@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using ZeroBar.App.Theming;
+using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Status;
@@ -20,6 +21,7 @@ internal sealed class NotificationsView : ClickableCellView
     private readonly NotificationCountWatcher _notifications;
     private readonly TextBlock _glyph, _count;
     private NotificationSnapshot? _shown;
+    private bool _openAtPress;
 
     public NotificationsView(WidgetInstance instance, WidgetContext context) : this(instance, context, Cells.Glyph(NotificationText.CatalogGlyph, 16), Cells.Label("", 12)) { }
 
@@ -31,6 +33,8 @@ internal sealed class NotificationsView : ClickableCellView
         _notifications = context.Services.Notifications;
         Apply(_notifications.Current, notifyWidth: false); // el primer ancho ya sale con el número
         Cell.MouseEnter += (_, _) => SetTip(NotificationText.Tooltip(_notifications.Current, L.Current));
+        // La barra es WS_EX_NOACTIVATE: al apretar, el centro suele seguir en primer plano. Se anota antes del clic para alternar como la barra de Windows.
+        Cell.PreviewMouseLeftButtonDown += (_, _) => _openAtPress = NativeWindow.IsNotificationCenterForeground();
         Loaded += (_, _) =>
         {
             _notifications.Changed -= OnChanged;
@@ -67,5 +71,20 @@ internal sealed class NotificationsView : ClickableCellView
         if (changed && notifyWidth) Context.Services.RequestRender();
     }
 
-    protected override void OnClick() => ShellLauncher.OpenUri(ShellLauncher.NotificationCenterUri);
+    /// <summary>
+    /// Alterna el centro de notificaciones como la barra de Windows: si estaba en primer plano al apretar (la barra es WS_EX_NOACTIVATE, así que
+    /// sigue estándolo), lo cierra con Win+N (<see cref="NativeWindow.SendWinN"/>: no se cierra de ninguna otra forma); si no, lo abre con
+    /// <c>ms-actioncenter:</c>.
+    /// </summary>
+    protected override void OnClick()
+    {
+        bool wasOpen = _openAtPress;
+        _openAtPress = false;
+        if (wasOpen && NativeWindow.IsNotificationCenterForeground())
+        {
+            if (!NativeWindow.SendWinN()) Log.Warn("notificaciones: SendInput no mandó Win+N; el centro queda abierto");
+            return;
+        }
+        ShellLauncher.OpenUri(ShellLauncher.NotificationCenterUri);
+    }
 }
