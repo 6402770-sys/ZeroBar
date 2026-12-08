@@ -45,6 +45,7 @@ Flujo /savvy-flow: el orquestador planifica, diseña y revisa; los workers savvy
 | T17f | Widget Actualizaciones (Windows Update, winget, Scoop) | heavy → careful | T17a | hecha (sin prueba en vivo) |
 | T17g | Widgets: Fondos de pantalla, VS Code (con Microsoft.Data.Sqlite) | medium | T17a | hecha (sin prueba en vivo) |
 | T17h | Grouper (cápsula dentro de la zona: modelo + barra + Configuración) | careful | T17a–g | hecha (sin prueba en vivo) |
+| T18 | Vista previa de ventanas al pasar el mouse por un botón de tareas (miniaturas DWM) | careful | T6 | hecha (probada en vivo) |
 
 ### T1 Scaffold (light)
 `ZeroBar.sln` con `src/ZeroBar.Core`, `src/ZeroBar.Platform`, `src/ZeroBar.App` (WinExe, WPF) y
@@ -150,6 +151,11 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   T17h (decisión del usuario 2026-12-07): el Agrupador es una **cápsula dentro de la zona** (como YASB): contenedor con fondo gris
   sutil y esquinas redondeadas que junta varios widgets; solo visual, todos los modos, no toca BarGeometry. Descartados: isla propia
   y grupo plegable.
+  T18 (maqueta aprobada por el usuario 2026-12-07): vista previa con miniaturas DWM en vivo en lugar del tooltip, para apps con
+  ventanas. 400 ms de hover; panel con el marco de los flyouts; una tarjeta de 196 px por ventana (encabezado de 28 con ícono 16,
+  título 12 y × roja al hover; miniatura de ~104 de alto); minimizada = ícono de 32; más de 6 = lista. Clic activa, × cierra
+  (WM_CLOSE). Se cierra 300 ms después de salir del botón y del panel, o con clic, arrastre o menú. Opción "Vista previa de
+  ventanas" en el widget Tareas (default sí).
 - **Partición real** (2026-12-07): T15b en dos workers (b1 Micrófono+Brillo, b2 Bluetooth+Plan+Idioma); T15c = c1 Título, Controles
   y Papelera (medium) + c2 Escritorios virtuales (heavy: API interna no documentada, degradar sin romper).
 

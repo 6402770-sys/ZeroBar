@@ -263,3 +263,9 @@ UnhookWindowsHookEx
 CallNextHookEx
 GetCurrentThreadId
 MOUSEHOOKSTRUCTEX
+DwmRegisterThumbnail
+DwmUnregisterThumbnail
+DwmUpdateThumbnailProperties
+DwmQueryThumbnailSourceSize
+DWM_THUMBNAIL_PROPERTIES
+DWM_TNP_*

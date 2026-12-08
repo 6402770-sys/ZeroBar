@@ -46,9 +46,14 @@ internal sealed class TasksView : WidgetView
     private bool _popupHeld;
     private long _popupClosedAt;
 
+    // Vista previa de ventanas (T18): null si el ajuste está apagado (los botones llevan su tooltip de siempre).
+    private readonly TaskPreviewController? _preview;
+
     public TasksView(WidgetInstance instance, WidgetContext context) : base(instance, context)
     {
         _model = context.Services.Tasks;
+        if (WidgetOptions.TaskPreview(instance))
+            _preview = new TaskPreviewController(_model, context.Services, this, key => _views.GetValueOrDefault(key));
         Child = _row;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -57,6 +62,9 @@ internal sealed class TasksView : WidgetView
 
     /// <summary>Lo que necesita para <see cref="ZoneLayout.FitTasks(BarGeometryInput, BarZone, double, TasksMeasure)"/>: un botón por app, solo íconos.</summary>
     public TasksMeasure MeasureInfo => TaskMetrics.Measure(_all.Count);
+
+    /// <summary>La vista previa de ventanas de este widget; null si el ajuste está apagado.</summary>
+    internal TaskPreviewController? Preview => _preview;
 
     /// <summary>
     /// Toma la lista vigente del modelo (la barra lo llama en cada dibujo, antes de medir) y pone el chevron del desborde según el
@@ -89,6 +97,7 @@ internal sealed class TasksView : WidgetView
         _model.Changed -= OnModelChanged;
         EndDropPending();
         if (_model.RectProvider == (Func<long, PixelRect?>)ButtonRectFor) _model.RectProvider = null;
+        _preview?.Shutdown();
         if (_popup is not null) _popup.IsOpen = false;
         SetPopupHeld(false);
     }
@@ -123,6 +132,7 @@ internal sealed class TasksView : WidgetView
     {
         if (SameStructure(buttons)) UpdateInPlace(buttons);
         else Rebuild(buttons);
+        _preview?.Refresh(buttons);
     }
 
     private void UpdateInPlace(IReadOnlyList<TaskButton> buttons)
@@ -270,6 +280,7 @@ internal sealed class TasksView : WidgetView
     private void ToggleOverflow()
     {
         if (_overflowButton is null) return;
+        _preview?.Dismiss();
         // Con StaysOpen = false un clic en el botón con el popup abierto lo cierra al apretar y, al soltar, lo volvería a abrir.
         if (_popup is { IsOpen: false } && Environment.TickCount64 - _popupClosedAt < 250) return;
         if (_popup is { IsOpen: true })
@@ -436,6 +447,14 @@ internal sealed class TaskButtonView : Border
 
     public TaskButton Button => _button;
 
+    /// <summary>Este botón muestra la vista previa de ventanas en lugar del tooltip: es de la fila (no del desborde), tiene ventanas y el ajuste está encendido.</summary>
+    internal bool CanPreview => PreviewEnabledFor(_button);
+
+    private bool PreviewEnabledFor(TaskButton? button) => !_inPopup && _owner?.Preview is not null && button is { Windows.Count: > 0 };
+
+    /// <summary>Apretado, arrastrando o con el menú abierto: no es momento de abrir la vista previa.</summary>
+    internal bool PreviewBlocked => _pressed || _dragging || _middlePressed || _menuHeld || _menuPending;
+
     /// <summary>Pone el estado vigente del botón (ícono, raya, tooltip, fondo). Si cambia la fijada que se estaba arrastrando, corta el arrastre.</summary>
     public void Bind(TaskButton button, ImageSource? icon)
     {
@@ -455,7 +474,7 @@ internal sealed class TaskButtonView : Border
             else _stripe.SetResourceReference(Border.BackgroundProperty, key);
         }
 
-        string tip = button.ToolTip;
+        string tip = PreviewEnabledFor(button) ? "" : button.ToolTip; // con vista previa no hay tooltip (la reemplaza)
         if ((ToolTip as string ?? "") != tip) ToolTip = tip.Length == 0 ? null : tip;
         UpdateBackground();
     }
@@ -473,12 +492,14 @@ internal sealed class TaskButtonView : Border
     {
         base.OnMouseEnter(e);
         _press.SetOver(true);
+        _owner?.Preview?.HoverEnter(this);
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
         _press.Leave();
+        _owner?.Preview?.HoverLeave(this);
     }
 
     // ---- Clics y arrastre ----
@@ -502,6 +523,7 @@ internal sealed class TaskButtonView : Border
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
+        _owner?.Preview?.Dismiss();
         _pressed = true;
         _dragging = false;
         if (CanDrag && Parent is Panel row) _startX = e.GetPosition(row).X;
@@ -520,6 +542,7 @@ internal sealed class TaskButtonView : Border
         {
             if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance) return;
             _dragging = true;
+            _owner?.Preview?.Dismiss();
             _press.Suppressed = true; // al empezar a arrastrar el ícono vuelve a escala 1 al instante
             Panel.SetZIndex(this, 1);
             Motion.Set(_drag, TranslateTransform.XProperty, _drag.X); // corta una animación en curso: de acá en más X va directo
@@ -612,6 +635,7 @@ internal sealed class TaskButtonView : Border
     {
         base.OnMouseDown(e);
         if (e.ChangedButton != MouseButton.Middle) return;
+        _owner?.Preview?.Dismiss();
         _middlePressed = true;
         CaptureMouse();
         e.Handled = true;
@@ -704,6 +728,7 @@ internal sealed class TaskButtonView : Border
     {
         if (_menuPending) return;
         _menuPending = true;
+        _owner?.Preview?.Dismiss();
         try
         {
             TaskButton button = _button;

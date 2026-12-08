@@ -102,6 +102,17 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-07 (30): T18 vista previa de ventanas, APROBADA por el usuario en vivo y commiteada ("T18: vista previa de ventanas").
+Maqueta aprobada (PLAN §T18). Worker savvy-careful; revisada por el orquestador. 1473 tests, Release 0 warnings, publish hecho (ZeroBar
+cerrada con `--quit`; la lanza el usuario). Archivos: `App/Widgets/TaskPreview.cs` (controlador + ventana opaca no layered, NOACTIVATE,
+topmost, esquinas DWM), `Platform/Shell/WindowThumbnail.cs` (DwmRegisterThumbnail), `Core/Tasks/PreviewLayout.cs` (+ tests),
+`Glass.ApplyRoundedFrame`, `WidgetOptions.TaskPreview` (clave `preview`, default on) y su tarjeta en Configuración → Tareas, ganchos en
+TasksView. Sin verificar en vivo: que DWM dibuje las miniaturas, foco (no debe robarlo), DPI/posición, esquinas. Si el usuario aprueba:
+commit "T18: vista previa de ventanas" y marcar T18 hecha en PLAN.
+Tras la primera prueba: las minimizadas mostraban el ícono sin intentar; ahora se registra siempre (DWM da la última imagen, como
+Alt+Tab) y el ícono queda para cuando falla o la miniatura es diminuta (< 100 × 60); fallos al log (INFO). Siguiente: lo que pida el
+usuario (opciones: T14b instalador, multimonitor/DPI, arranque de 479 ms, reinicio de Explorer, ZeroStart 1.1.1).
+
 ### 2026-12-07 (29): pedido del usuario antes de la vista previa: scrollear con la rueda mientras se arrastra en Configuración → Widgets.
 Causa: el bucle modal de DoDragDrop descarta WM_MOUSEWHEEL. Arreglo SIN commit, publicado: `Platform/Shell/DragWheelHook` (WH_MOUSE del
 propio hilo, solo durante el arrastre, [UnmanagedCallersOnly]) + `WidgetsPage.ScrollOnWheel` (ScrollViewer ancestro, WheelScrollLines × 16

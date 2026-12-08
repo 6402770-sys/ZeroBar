@@ -520,6 +520,22 @@ public partial class WidgetsPage : Page
                 });
                 break;
             }
+            case WidgetTypes.Tasks:
+            {
+                var toggle = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = WidgetOptions.TaskPreview(widget) };
+                System.Windows.Automation.AutomationProperties.SetName(toggle, L.T("Vista previa de ventanas", "Window preview"));
+                void Changed(object? s, RoutedEventArgs e) =>
+                    SetSetting(id, WidgetOptions.PreviewKey, WidgetOptions.PreviewValue(toggle.IsChecked == true));
+                toggle.Checked += Changed;
+                toggle.Unchecked += Changed;
+                SettingsHost.Children.Add(new SettingCard
+                {
+                    Title = L.T("Vista previa de ventanas", "Window preview"),
+                    Description = L.T("Miniaturas al pasar el mouse por una app abierta", "Thumbnails when hovering an open app"),
+                    Content = toggle,
+                });
+                break;
+            }
             case WidgetTypes.Clock:
                 SettingsHost.Children.Add(ChoiceCard(
                     L.T("Fecha", "Date"), id, WidgetOptions.DateKey, WidgetOptions.ClockDateValue(WidgetOptions.ClockDate(widget)),

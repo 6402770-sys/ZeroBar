@@ -24,6 +24,15 @@ public static class WidgetOptions
 
     public static string VisualizerValue(bool on) => on ? "on" : "off";
 
+    // ---- Tareas: vista previa de ventanas ----
+
+    public const string PreviewKey = "preview";
+
+    /// <summary>Tareas: ¿se muestra la vista previa con miniaturas al pasar el mouse por una app abierta? Default sí; apagada, el botón muestra el tooltip de siempre.</summary>
+    public static bool TaskPreview(WidgetInstance instance) => Read(instance, PreviewKey) is not "off";
+
+    public static string PreviewValue(bool on) => on ? "on" : "off";
+
     // ---- Reloj: fecha ----
 
     /// <summary>Reloj: cuándo muestra la fecha. Default <see cref="ClockDateMode.Auto"/> (con la barra de 44 px o más).</summary>

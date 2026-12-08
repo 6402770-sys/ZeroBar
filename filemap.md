@@ -54,6 +54,7 @@ src/ZeroBar.Core/Tasks/AppIdentity.cs — identidad de una app (AUMID efectivo, 
 src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y después las abiertas, un botón por app
 src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar) y menú de clic derecho de un botón; PinFor y LaunchTarget
 src/ZeroBar.Core/Tasks/PinList.cs — operaciones puras sobre las fijadas (normalizar, agregar, quitar, mover, destino del arrastre)
+src/ZeroBar.Core/Tasks/PreviewLayout.cs — cuentas puras de la vista previa de ventanas (T18): tarjetas o lista (más de 6), cómo entra la miniatura en su hueco (FitThumbnail) y dónde va el panel (Place: centrado en el botón, arriba o abajo de la barra, dentro del área de trabajo)
 src/ZeroBar.Core/Tasks/TaskServices.cs — interfaces ITaskWindows e IAppShell y TaskMetrics (celdas de 40, desborde de 32, reparto visibles/escondidos)
 src/ZeroBar.Core/Tasks/JumpListFile.cs — recorre un .customDestinations-ms (encabezado, categorías personalizada/conocida/tareas, entradas CLSID + blob, marca 0xBABFFBAB) y mide un ShellLink (MS-SHLLINK)
 src/ZeroBar.Core/Tasks/JumpListAppId.cs — hash CRC-64 del AUMID = nombre del archivo de CustomDestinations, AUMID implícito de un exe (carpetas conocidas → GUID), AUMID de un acceso directo del Inicio (FromShortcuts) y AUMID candidatos de un botón
@@ -70,7 +71,8 @@ src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
 src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
 src/ZeroBar.Platform/Shell/DragWheelHook.cs — hook WH_MOUSE del propio hilo solo mientras dura un DoDragDrop: avisa la rueda (el bucle de arrastre de OLE la descarta) para scrollear la página Widgets arrastrando
-src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema (CsWin32)
+src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema; ApplyRoundedFrame: esquinas de Windows 11 y sin borde del sistema para ventanas opacas (CsWin32)
+src/ZeroBar.Platform/Shell/WindowThumbnail.cs — miniatura en vivo de DWM de otra ventana (T18): DwmRegisterThumbnail / QuerySourceSize / UpdateProperties / Unregister (IDisposable), IsMinimized (CsWin32)
 src/ZeroBar.Platform/Startup/RunKey.cs — escribe/borra HKCU...RunZeroBar según StartupEntry
 src/ZeroBar.Platform/Composition/BackdropCompositor.cs — Windows.UI.Composition detrás de la barra (T5b): cola de despacho y Compositor únicos, DesktopWindowTarget, backdrop + tinte + contorno por superficie y animación de Offset/Size/Opacity (datos planos, sin WPF)
 src/ZeroBar.Platform/Composition/Accent.cs — única excepción de P/Invoke a mano: SetWindowCompositionAttribute (ACCENT_ENABLE_HOSTBACKDROP)
@@ -249,6 +251,7 @@ src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3
 src/ZeroBar.App/Widgets/Flyouts/ThinScrollViewer.cs — lista con barra de desplazamiento fina propia superpuesta (pulgar 4 px, hover, arrastre, rueda de 3 filas animada); la usan Wi-Fi y Volumen
 src/ZeroBar.App/Widgets/Flyouts/FlatCheckBox.cs — casilla plana propia (caja 18×18, acento al marcar, Pop del check, Toggled solo por el usuario); "Conectar automáticamente" del panel de Wi-Fi
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
+src/ZeroBar.App/Widgets/TaskPreview.cs — vista previa de ventanas de Tareas (T18): TaskPreviewController (espera de 400 ms, cierre 300 ms, un panel por TasksView, retiene la barra) y TaskPreviewWindow (ventana WPF opaca NOACTIVATE con tarjetas, miniaturas DWM, lista si hay más de 6)
 src/ZeroBar.App/Widgets/TrayView.cs — widget de bandeja (T8): TrayView (chevron, íconos de la barra, desplegable con popup, resolución del soltado), ITrayDragOwner y TrayCellView (reenvío de clics y hover a la app dueña, arrastre con fantasma)
 src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde); publica su anclaje en StartAnchorCache tras cada render; clic derecho abre QuickLinksMenu
 src/ZeroBar.App/Tasks/TasksModel.cs — estado del widget de tareas: fijadas (settings o Windows), resolución e íconos con generación, ventanas abiertas, botones y acciones
@@ -288,6 +291,7 @@ src/ZeroBar.App/app.manifest — DPI PerMonitorV2
 src/ZeroBar.App/runtimeconfig.template.json — ajustes de GC
 tests/ZeroBar.Core.Tests/ — pruebas xUnit de Core (humo, BarGeometry, AutoHidePolicy, RegionPlan, SurfaceTransitions, BarPalette, BackdropResolver, ZoneLayout, SettingsStore (Apply/Flush), ZeroTheme, PipeProtocol, LaunchMode, TaskbarStateFile, SafeSteps, RateLimiter, TaskbarPolicy, Tasks)
 tests/ZeroBar.Core.Tests/TasksTests.cs — pruebas del widget de tareas: AppIdentity, TaskList, TaskActions, PinList, TaskMetrics y BarSettings.Pinned
+tests/ZeroBar.Core.Tests/PreviewLayoutTests.cs — pruebas de T18: FitThumbnail (proporción, centrado, tamaños 0), Place (arriba/abajo, límites del área de trabajo), UseList y el ajuste preview
 tests/ZeroBar.Core.Tests/JumpListTests.cs — pruebas de jump lists con bytes armados a mano: ShellLinkSize, Parse, hash/AUMID candidatos, PackageAssets y filas del menú
 tests/ZeroBar.Core.Tests/TrayTests.cs — pruebas de la bandeja: normalización de rutas, emparejamiento por GUID y por ruta, filtro de GUID del sistema, medidas, claves, Split, mover, hueco de soltado y TraySettings
 tests/ZeroBar.Core.Tests/StartAnchorTests.cs — pruebas de StartAnchor
