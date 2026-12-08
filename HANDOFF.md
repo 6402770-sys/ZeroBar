@@ -102,6 +102,8 @@ Al aprobar: commit "Arreglos T17: notificaciones alterna, fondos elige carpeta".
 - (27d) APROBADO por el usuario ("Ahora sí funciona") y commiteado ("Arreglos T17: …"). Próximo: seguir con la prueba en vivo del resto de T17
   (lista de riesgos en la (26)); el usuario ya aprobó Grupo, Actualizaciones, Fondos y Notificaciones.
 
+### 2026-12-07 (32): arranque. `StartupTrace` (desglose en el log) + Wpf.Ui fuera del arranque (`App.EnsureControlStyles`, `ThemeService.EnableWpfUi`, App.xaml sin recursos): primer render ~485 → ~440 ms, medido por el usuario; menús verificados por el usuario. Commiteado. La versión instalada (0.1.0) no lo tiene hasta reinstalar con un Setup nuevo (`installerbuild.ps1`).
+
 ### 2026-12-07 (31) — LEER PRIMERO: pedido "primero lo más fácil": tabla del PLAN, T14b instalador, reinicio del Explorador. APROBADO por el usuario en vivo ("Todo anduvo") y commiteado.
 - Tabla del PLAN corregida (T13 hecha, T14a hecha, T14b nueva).
 - T14b (orquestador): `installer/ZeroBar.iss` + `installer/build.ps1` (de ZeroStart; PLAN §T14). `--restore-taskbar` antes de instalar y

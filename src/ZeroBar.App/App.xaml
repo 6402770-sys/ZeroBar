@@ -1,15 +1,10 @@
 <Application x:Class="ZeroBar.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              ShutdownMode="OnExplicitShutdown">
-    <!-- Solo para el estilo de Wpf.Ui del menú contextual (como ZeroStart); ThemeService fija claro/oscuro y acento al arrancar. -->
+    <!-- Sin recursos: el tema y los estilos de Wpf.Ui (menús, paneles, Configuración) los agrega App.EnsureControlStyles después del
+         primer render; cargarlos acá costaba ~150 ms del arranque (medido 2026-12-07). -->
     <Application.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ui:ThemesDictionary Theme="Dark" />
-                <ui:ControlsDictionary />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
+        <ResourceDictionary />
     </Application.Resources>
 </Application>

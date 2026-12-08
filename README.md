@@ -78,7 +78,7 @@ Medido con el exe publicado (Release, ReadyToRun), en reposo y con la barra visi
 | CPU en reposo | 0,025 % de la máquina | ~0 % |
 | Working set tras 30 s sin interacción | 22-30 MB | ≤ 60 MB |
 | Private bytes | 84-88 MB | ≤ 90 MB |
-| Arranque hasta el primer render | 479 ms | ≤ 500 ms |
+| Arranque hasta el primer render | ~440 ms | ≤ 500 ms |
 
 Con música sonando, el visualizer del widget de multimedia se redibuja a 20 Hz: la CPU sube a ~0,3 % y el working set crece mientras suena.
 

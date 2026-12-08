@@ -19,6 +19,7 @@ namespace ZeroBar.App.Theming;
 public sealed class ThemeService
 {
     private bool _applied;
+    private bool _wpfUi; // los recursos de Wpf.Ui ya están (App.EnsureControlStyles): antes, tocarlos costaba ~70 ms del arranque
     private Backdrop _lastBackdrop = Backdrop.Solid;
 
     public ZeroTheme Theme { get; private set; } = ZeroTheme.Default;
@@ -57,11 +58,19 @@ public sealed class ThemeService
         TransparencyEnabled = transparency;
         if (!changed) return;
 
-        ApplyToWpfUi(dark, accent);
+        if (_wpfUi) ApplyToWpfUi(dark, accent);
         BarResources.Apply(BarPaletteResolver.Resolve(dark, accent, new AppearanceSettings()));
         _applied = true;
         Log.Info($"tema: {(dark ? "oscuro" : "claro")}, acento {accent}, fondo {Theme.Backdrop}, transparencia del sistema {(transparency ? "activada" : "desactivada")}");
         Changed?.Invoke();
+    }
+
+    /// <summary>Los diccionarios de Wpf.Ui ya están cargados: se les aplica el tema vigente y, de acá en más, cada cambio.</summary>
+    public void EnableWpfUi()
+    {
+        if (_wpfUi) return;
+        _wpfUi = true;
+        ApplyToWpfUi(IsDark, Accent);
     }
 
     /// <summary>Tema y acento de Wpf.Ui (para el menú contextual): el acento es el de la barra, no necesariamente el de Windows.</summary>

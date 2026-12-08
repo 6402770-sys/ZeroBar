@@ -68,6 +68,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        StartupTrace.Mark("OnStartup");
         Log.Info("ZeroBar arrancando");
         InstallExitPaths();
         // Diagnóstico de cuelgues de otras apps que esperan al hilo de UI (bandeja, AppBar, ITaskbarList): tareas lentas al log.
@@ -78,13 +79,16 @@ public partial class App : Application
         BarSettings settings = _settings.Load();
         L.Set(L.Resolve(settings.General.Language, CultureInfo.CurrentUICulture));
         StartupSync.Sync(settings.General.LaunchAtStartup);
+        StartupTrace.Mark("ajustes");
 
         _theme = new ThemeService();
         _theme.Reload();
+        StartupTrace.Mark("tema");
 
         var monitor = new PrimaryMonitor();
         _host = new ShellHost(Dispatcher, _settings, monitor, new TaskbarStateFile());
         _window = new BarWindow(_host);
+        StartupTrace.Mark("ventana");
         // Sin MainWindow: Wpf.Ui (ApplicationThemeManager.Apply, en cada cambio de tema) le pone a la ventana principal su fondo de
         // aplicación opaco (#202020 / #FAFAFA) y le toca el backdrop de DWM, lo que tapaba el Acrílico. La barra no lo necesita
         // (ShutdownMode es explícito).
@@ -119,6 +123,7 @@ public partial class App : Application
         _power = new PowerStatusWatcher(post);
         _wifi = new WifiService();
         _media = new MediaWatcher(post, _appShell); // multimedia (T10a): escucha al sistema solo mientras el widget o su panel lo escuchan
+        StartupTrace.Mark("servicios");
         _host.ShellStarted += shell =>
         {
             if (shell.Tasks is { } tasks) _tasks?.AttachWindows(tasks);
@@ -130,6 +135,7 @@ public partial class App : Application
             openSettings: () => OpenSettings(SettingsPage.General),
             openWidgetSettings: id => OpenSettings(SettingsPage.Widgets, id),
             restoreTaskbar: () => Dispatcher.BeginInvoke(new Action(() => BeginShutdown("menú: restaurar la barra de Windows"))));
+        StartupTrace.Mark("controlador");
         // Recorte de memoria 30 s después de la última interacción (SPEC §Presupuesto); también tras el arranque y al cerrar ventanas propias.
         _trimmer = new MemoryTrimmer(Dispatcher);
         _bar.BusyChanged += busy => { if (busy) _trimmer.Busy(); else if (_settingsWindow is null && _onboardingWindow is null) _trimmer.Idle(); };
@@ -138,12 +144,18 @@ public partial class App : Application
         _live = new ConfigWatcher(Dispatcher, _settings, reloadTheme: _theme.Reload, settingsReloaded: ApplyReloadedSettings);
         _live.Start();
         // Tras el primer render: Loaded + ContextIdle (ContentRendered no se dispara en una ventana sin contenido).
-        _window.Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(OnFirstRender), DispatcherPriority.ContextIdle);
+        _window.Loaded += (_, _) =>
+        {
+            StartupTrace.Mark("Loaded");
+            Dispatcher.BeginInvoke(new Action(OnFirstRender), DispatcherPriority.ContextIdle);
+        };
 
         _pipeCts = new CancellationTokenSource();
         _ = ControlPipe.RunServerAsync(OnPipeCommand, _pipeCts.Token);
 
+        StartupTrace.Mark("Show");
         _window.Show();
+        StartupTrace.Mark("Show listo");
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -173,6 +185,7 @@ public partial class App : Application
     private void OpenSettings(SettingsPage page, string? focusWidget = null)
     {
         if (_quitting != 0 || _settings is null) return;
+        EnsureControlStyles();
         if (_settingsWindow is { } open)
         {
             open.BringToFront();
@@ -219,14 +232,43 @@ public partial class App : Application
         _bar?.RequestRender();
     }
 
+    private bool _controlStyles;
+
+    /// <summary>
+    /// Tema y estilos de controles de Wpf.Ui (menús contextuales, Configuración, bienvenida). Cargarlos en App.xaml y aplicarles el tema
+    /// costaba ~150 ms antes del primer render (medido 2026-12-07) y la barra no los usa: se agregan en reposo tras el primer render, o antes si algo los pide.
+    /// </summary>
+    internal void EnsureControlStyles()
+    {
+        if (_controlStyles) return;
+        _controlStyles = true;
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
+            Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+            _theme?.EnableWpfUi();
+            Log.Info($"estilos de Wpf.Ui cargados ({clock.ElapsedMilliseconds} ms)");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("no se pudieron cargar los estilos de Wpf.Ui", ex);
+        }
+    }
+
     private void OnFirstRender()
     {
         if (_quitting != 0) return;
         Log.Info($"primer render ({(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms desde el inicio del proceso)");
+        StartupTrace.Mark("primer render");
         try
         {
             _host!.Start(_window!.Handle);
+            StartupTrace.Mark("shell");
             _tasks?.ReloadPins();
+            StartupTrace.Mark("fijadas");
+            StartupTrace.Flush();
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(EnsureControlStyles));
             _trimmer?.Idle(); // primer recorte 30 s después del arranque
             if (!_settings!.Current.General.OnboardingShown)
                 Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(ShowOnboarding));
@@ -246,6 +288,7 @@ public partial class App : Application
     private void ShowOnboarding()
     {
         if (_quitting != 0 || _settings is null || _onboardingWindow is not null) return;
+        EnsureControlStyles();
         var window = new OnboardingWindow(_settings, () => OpenSettings(SettingsPage.General));
         _onboardingWindow = window;
         _trimmer?.Busy();

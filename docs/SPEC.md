@@ -37,7 +37,7 @@ se desactiva o se desinstala.
 | CPU en reposo con los widgets por defecto | ~0 % (todo por eventos; el reloj hace un tick alineado al minuto) |
 | CPU con el widget de CPU/RAM activo | ≤ 0,2 % (un muestreo cada 2 s, solo si el widget está en la barra) |
 | RAM en reposo (> 30 s sin interacción) | ≤ 60 MB de working set y ≤ 90 MB de private bytes (T13c: 22-30 MB y 84-88 MB sin música; con música sonando el visualizer los sube, ver PLAN) |
-| Arranque hasta barra visible | ≤ 500 ms hasta el primer render (era 400; aceptado provisorio en T13c: se midieron 479 ms, a investigar; ReadyToRun; la barra se muestra antes de crear `ShellManager`, bandeja y tareas llegan después del primer render) |
+| Arranque hasta barra visible | ≤ 500 ms hasta el primer render (era 400; en T13c se midieron 479 ms; 2026-12-07: ~440 ms tras sacar Wpf.Ui (tema y estilos) del arranque, el resto es la carga de WPF; `StartupTrace` deja el desglose en el log; ReadyToRun; la barra se muestra antes de crear `ShellManager`, bandeja y tareas llegan después del primer render) |
 | Animación de ancho (modo Dinámica / Islas) | 150 ms, sin caer frames, sin blur por software |
 | Visualizer de multimedia | Muestreo de 20 Hz (timer de 50 ms) solo mientras suena algo; detenido en pausa, sin sesión, con animaciones apagadas, con la vista descargada o con la barra auto-ocultada |
 | Widgets de PLAN §T15 | Disco cada 60 s; GPU y tráfico cada 2 s; resto por eventos (clima cada 30 min); todo solo con la vista cargada y la barra visible; nivel del micrófono: 20 Hz (timer de 50 ms) y flujo de captura solo con el panel abierto; brillo sin timers (lecturas al cargar, al abrir el panel y tras escribir) |

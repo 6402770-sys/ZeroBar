@@ -173,6 +173,7 @@ src/ZeroBar.App/Loc.cs — extensión XAML {l:T 'es', 'en'}
 src/ZeroBar.App/AppIcon.cs — ícono de la app (Assets/zerostart.ico) al tamaño pedido; lo usa la ventana de Configuración
 src/ZeroBar.App/Program.cs — entrada propia: modos de rescate sin WPF y arranque de la barra
 src/ZeroBar.App/App.xaml.cs — arranque, caminos de salida (limpio, excepciones, fin de sesión) y pipe de control
+src/ZeroBar.App/StartupTrace.cs — marcas de tiempo del arranque: una línea "arranque (ms …)" al log en el primer render
 src/ZeroBar.App/Bar/BarWindow.xaml(.cs) — ventana definitiva de la barra (T5a): WPF sin AllowsTransparency + vidrio de DWM, dos capas (superficies y contenido), hook de ImmersiveColorSet; evento PositionChanged (WM_WINDOWPOSCHANGED)
 src/ZeroBar.App/Bar/BackdropWindow.cs — ventana de atrás con Acrílico/Mica (T5b): Window de WPF vacío, dueña de la barra, sigue su rect y orden Z, misma región
 src/ZeroBar.App/Bar/AutoHideController.cs — auto-ocultar (T5c): desliza el contenido de WPF y la composición hacia el borde, región por fase, mouse (franja + WM_MOUSELEAVE con gracia), menú que la retiene, WhenTouched

@@ -166,6 +166,7 @@ Un lote por worker, de a uno; el usuario prueba cada lote antes de commitear.
   y Papelera (medium) + c2 Escritorios virtuales (heavy: API interna no documentada, degradar sin romper).
 
 ## Decisiones
+- 2026-12-07 (arranque): `StartupTrace` loguea el desglose del arranque (una línea al primer render). Medido: ~190 ms hasta `App` por cargar y aplicar Wpf.Ui (ThemesDictionary + ControlsDictionary + ApplicationThemeManager). Wpf.Ui ya no está en App.xaml: lo carga `App.EnsureControlStyles` en reposo tras el primer render (o antes si se abre Configuración o la bienvenida) y `ThemeService.EnableWpfUi` le aplica el tema desde entonces. Primer render: ~485 → ~440 ms; parte del costo se corrió a crear la ventana (carga de WPF). Bajar más pediría rediseñar el arranque de widgets: no se hace.
 - 2026-12-05: base ManagedShell (usuario). ZeroBar reemplaza por completo la barra nativa; los bordes dinámicos son
   solo de ZeroBar, sin modo "solo bordes" sobre la nativa (usuario). Código de ZeroStart copiado, no compartido.
 - 2026-12-05 (T2a, `docs/SPIKE-managedshell.md`): ManagedShell en parte. Se usan `Tasks`, `NotificationArea` y

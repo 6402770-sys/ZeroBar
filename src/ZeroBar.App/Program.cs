@@ -47,8 +47,10 @@ public static class Program
             return 0;
         }
 
+        StartupTrace.Mark("main");
         var app = new App();
         app.InitializeComponent();
+        StartupTrace.Mark("app");
         int code = app.Run();
         GC.KeepAlive(instance);
         return code;
