@@ -83,7 +83,12 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-08: fondo Transparente (commit "Fondo Transparente"; probado en vivo; SIN release)
+### 2026-12-08: release v0.2.0 PUBLICADA (fondo Transparente)
+- https://github.com/6402770-sys/ZeroBar/releases/tag/v0.2.0: Setup, zip y .sha256 de `dist\` (notas en `dist\notes.md`). `Directory.Build.props` 0.2.0.
+  NO instalada en la máquina del usuario (sigue la 0.1.1 hasta que corra el Setup). Pareja: ZeroStart v1.2.0.
+- Antes de la release, prueba con música: la sombra en el `ZonePanel` costaba ~2,5× CPU; pasó a ir por widget (commit 9215fbd).
+
+### 2026-12-08: fondo Transparente (commits "Fondo Transparente" y 9215fbd; probado en vivo)
 - Prueba en vivo 2026-12-08 (build Release de desarrollo, luego restaurada la instalada y los 3 json del backup, hash idéntico):
   píxel vacío de la barra con fondo casi negro = (4,4,5) al 0 %, (9,9,11) al 20 %, (23,25,30) al 80 % (cuentas correctas);
   sobre fondo verde de Wallpaper Engine se ve a través, íconos y reloj legibles. CPU del proceso principal en 20 s: Sólido 47 ms,
