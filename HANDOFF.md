@@ -83,7 +83,8 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-08: release v0.3.0 (paneles transparentes con opacidad configurable)
+### 2026-12-08: release v0.3.0 PUBLICADA e instalada (paneles transparentes con opacidad configurable)
+- https://github.com/6402770-sys/ZeroBar/releases/tag/v0.3.0 (Setup, zip, .sha256; notas en `dist\notes.md`). Instalada con Setup silencioso. Pareja: ZeroStart v1.3.0.
 - Pedido del usuario: los paneles de los widgets (multimedia, Wi-Fi, volumen…) también transparentes, más opacos que la barra, y
   poder subir/bajar su opacidad: toggle "Igual en todos los paneles" o un valor por widget. Decisiones en PLAN §Decisiones 2026-12-08.
 - `AppearanceSettings.FlyoutOpacity` (80 %, 30–100), `FlyoutOpacitySame` (true), `FlyoutOpacityByWidget` (tipo → %); solo con fondo
