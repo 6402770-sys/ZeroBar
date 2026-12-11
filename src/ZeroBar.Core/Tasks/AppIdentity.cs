@@ -20,6 +20,9 @@ public static class AppIdentity
         return p.ToLowerInvariant();
     }
 
+    /// <summary>Ruta que identifica a la app: la normalizada, sin la carpeta de la versión (<see cref="VersionedExe"/>).</summary>
+    public static string ExeKey(string? path) => VersionedExe.LauncherOf(NormalizePath(path));
+
     /// <summary>
     /// AUMID efectivo: el explícito o, para el Explorador (<c>…\windows\explorer.exe</c>), el suyo conocido. Vacío si no tiene.
     /// </summary>
@@ -36,7 +39,7 @@ public static class AppIdentity
         ArgumentNullException.ThrowIfNull(window);
         string aumid = EffectiveAumid(window.AppUserModelId, window.ExePath);
         if (aumid.Length > 0) return "aumid:" + aumid.ToLowerInvariant();
-        string exe = NormalizePath(window.ExePath);
+        string exe = ExeKey(window.ExePath);
         return exe.Length > 0 ? "exe:" + exe : "hwnd:" + window.Handle;
     }
 
@@ -46,7 +49,7 @@ public static class AppIdentity
         ArgumentNullException.ThrowIfNull(pin);
         string aumid = EffectiveAumid(pin.AppUserModelId, pin.TargetPath);
         if (aumid.Length > 0) return "aumid:" + aumid.ToLowerInvariant();
-        string target = NormalizePath(pin.TargetPath);
+        string target = ExeKey(pin.TargetPath);
         if (target.Length > 0) return "exe:" + target;
         return "pin:" + NormalizePath(pin.App.Path) + "|" + pin.App.Name.ToLowerInvariant();
     }
@@ -61,7 +64,25 @@ public static class AppIdentity
         ArgumentNullException.ThrowIfNull(window);
         string pa = EffectiveAumid(pin.AppUserModelId, pin.TargetPath), wa = EffectiveAumid(window.AppUserModelId, window.ExePath);
         if (pa.Length > 0 && wa.Length > 0) return string.Equals(pa, wa, StringComparison.OrdinalIgnoreCase);
-        string target = NormalizePath(pin.TargetPath);
-        return target.Length > 0 && target == NormalizePath(window.ExePath);
+        return SameExe(pin, window);
+    }
+
+    /// <summary>
+    /// La ventana es de otro perfil del navegador fijado (o de su selector de perfiles) y la fijada es el ejecutable sin argumentos: esa
+    /// fijada abre el navegador, no un perfil, así que también le tocan las ventanas que ninguna fijada reclamó por
+    /// <see cref="Matches"/>. Un acceso directo no cuenta: puede ser de un perfil puntual.
+    /// </summary>
+    public static bool MatchesOtherProfile(ResolvedPin pin, TaskWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(pin);
+        ArgumentNullException.ThrowIfNull(window);
+        return !IsShortcut(pin.App.Path) && string.IsNullOrWhiteSpace(pin.App.Arguments) && SameExe(pin, window)
+            && BrowserProfile.SameApp(pin.AppUserModelId, window.AppUserModelId);
+    }
+
+    private static bool SameExe(ResolvedPin pin, TaskWindow window)
+    {
+        string target = ExeKey(pin.TargetPath);
+        return target.Length > 0 && target == ExeKey(window.ExePath);
     }
 }

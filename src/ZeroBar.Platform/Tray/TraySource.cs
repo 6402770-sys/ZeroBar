@@ -33,6 +33,27 @@ public sealed class TrayItem
     public bool IsHidden => _icon.IsHidden;
 
     /// <summary>
+    /// Proceso dueño de la ventana que registró el ícono (<c>GetWindowThreadProcessId</c> sobre su <c>hWnd</c>); 0 si no se pudo resolver
+    /// (la ventana ya no existe). Lo usa el modo menú del desplegable para saber de quién son los menús y el primer plano.
+    /// </summary>
+    public unsafe uint OwnerProcessId
+    {
+        get
+        {
+            try
+            {
+                uint pid = 0;
+                return PInvoke.GetWindowThreadProcessId(new Windows.Win32.Foundation.HWND((nint)_icon.HWnd), &pid) != 0 ? pid : 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"bandeja: no se pudo leer el proceso dueño de '{Title}'", ex);
+                return 0;
+            }
+        }
+    }
+
+    /// <summary>
     /// Dónde está el ícono en pantalla (píxeles físicos): lo usa <c>Shell_NotifyIconGetRect</c> para que la app ancle su flyout. Se
     /// actualiza antes de cada clic.
     /// </summary>

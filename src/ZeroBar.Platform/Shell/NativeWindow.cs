@@ -116,6 +116,16 @@ public static class NativeWindow
     /// </summary>
     public static bool BringToForeground(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    /// <summary>La ventana en primer plano es de este proceso (p. ej. para saber si <see cref="BringToForeground"/> funcionó).</summary>
+    public static unsafe bool IsOwnProcessForeground()
+    {
+        HWND h = PInvoke.GetForegroundWindow();
+        if (h == HWND.Null) return false;
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(h, &pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
     private const int VkShift = 0x10;
 
     /// <summary>

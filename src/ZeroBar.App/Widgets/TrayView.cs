@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using ZeroBar.App.Theming;
 using ZeroBar.App.Tray;
 using ZeroBar.Core.Diagnostics;
@@ -11,6 +12,7 @@ using ZeroBar.Core.Geometry;
 using ZeroBar.Core.Layout;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Tray;
+using ZeroBar.Platform.Shell;
 using ZeroBar.Platform.Tray;
 
 namespace ZeroBar.App.Widgets;
@@ -22,6 +24,13 @@ namespace ZeroBar.App.Widgets;
 /// barra. Los clics se reenvían a la app dueña del ícono (<see cref="TrayCellView"/>). El reparto lo decide el usuario arrastrando
 /// (<see cref="ITrayDragOwner"/>): un ícono soltado sobre el chevron o el desplegable abierto va al desplegable; soltado en cualquier
 /// parte de la barra, a la barra en ese lugar (también reordena); en cualquier otro lado el arrastre se cancela.
+/// <para>
+/// Un clic en una celda del desplegable no lo cierra (apps que esperan el doble clic o abren su ventana tras el clic): se cierra como
+/// siempre, con Esc o al perder el foco (p. ej. la app activa su ventana). Con el botón derecho entra en "modo menú" mientras la app
+/// dueña muestra su menú contextual (<see cref="TrayMenuSession"/>, <see cref="TrayMenuWatcher"/>): el desplegable no se cierra por perder
+/// el foco ni por perder la captura del mouse; cuando el menú termina recupera la barra en primer plano y el foco del teclado (si no
+/// puede, se cierra), y si el primer plano pasa a otro proceso se cierra.
+/// </para>
 /// </summary>
 internal sealed class TrayView : WidgetView, ITrayDragOwner
 {
@@ -42,6 +51,11 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
     private PopupMotion? _popupMotion;
     private bool _popupHeld, _dragHeld;
     private long _popupClosedAt;
+
+    // Modo menú (null fuera de él): quién lo inició, la máquina de estados y el hook de eventos (vive solo durante el modo).
+    private TrayMenuWatcher? _menuWatcher;
+    private TrayMenuSession? _menu;
+    private TrayItem? _menuItem;
 
     public TrayView(WidgetInstance instance, WidgetContext context) : base(instance, context)
     {
@@ -70,6 +84,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
     {
         _model.Changed -= OnModelChanged;
         if (_popup is not null) _popup.IsOpen = false;
+        LeaveMenuMode();
         SetPopupHeld(false);
         SetDragHeld(false);
     }
@@ -121,7 +136,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         }
         foreach (TrayItem item in _promoted)
         {
-            if (!_cells.TryGetValue(item, out TrayCellView? cell)) cell = new TrayCellView(item, Context, this, inPopup: false, afterClick: null);
+            if (!_cells.TryGetValue(item, out TrayCellView? cell)) cell = new TrayCellView(item, Context, this, inPopup: false);
             cell.Refresh();
             next[item] = cell;
             _row.Children.Add(cell);
@@ -221,10 +236,11 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
             PlacementTarget = _chevron,
             Child = frame,
         };
-        PopupDismiss.Attach(_popup, frame);
+        PopupDismiss.Attach(_popup, frame, keepOnFocusLoss: () => _menu is not null); // en modo menú la app dueña se lleva el primer plano
         _popup.Opened += (_, _) => SetPopupHeld(true);
         _popup.Closed += (_, _) =>
         {
+            LeaveMenuMode();
             motion.Reset();
             _popupClosedAt = Environment.TickCount64;
             SetPopupHeld(false);
@@ -239,7 +255,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         _popupPanel.Width = TrayMetrics.PopupColumnsFor(_overflow.Count) * TrayMetrics.PopupCell;
         foreach (TrayItem item in _overflow)
         {
-            var cell = new TrayCellView(item, Context, this, inPopup: true, afterClick: () => { if (_popup is not null) _popup.IsOpen = false; });
+            var cell = new TrayCellView(item, Context, this, inPopup: true);
             cell.Refresh();
             _popupPanel.Children.Add(cell);
         }
@@ -251,6 +267,102 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
         if (_popupHeld == held) return;
         _popupHeld = held;
         Context.Services.HoldBar(held);
+    }
+
+    // ---- Modo menú ----
+
+    void ITrayDragOwner.RightButtonDown(TrayItem item)
+    {
+        try { EnterMenuMode(item); }
+        catch (Exception ex)
+        {
+            Log.Error($"bandeja: no se pudo entrar al modo menú de '{item.Title}'", ex);
+            LeaveMenuMode();
+        }
+    }
+
+    void ITrayDragOwner.RightButtonCancelled(TrayItem item)
+    {
+        if (ReferenceEquals(_menuItem, item)) LeaveMenuMode();
+    }
+
+    // Arranca (o reinicia para otra app) el modo menú: hook de eventos, sesión y el popup sin cierre por pérdida de foco ni de captura.
+    // Sin dueño conocido o sin hook no se entra: el desplegable se comporta como un popup normal (se cierra al perder el foco).
+    private void EnterMenuMode(TrayItem item)
+    {
+        if (_popup is not { IsOpen: true }) return;
+        uint owner = item.OwnerProcessId;
+        if (owner == 0)
+        {
+            Log.Warn($"bandeja: sin proceso dueño para '{item.Title}'; no hay modo menú");
+            LeaveMenuMode();
+            return;
+        }
+        _menuWatcher ??= CreateMenuWatcher();
+        if (!_menuWatcher.Start())
+        {
+            LeaveMenuMode();
+            return;
+        }
+        _menu = new TrayMenuSession(owner, (uint)Environment.ProcessId);
+        _menuItem = item;
+        _popup.StaysOpen = true;
+    }
+
+    private TrayMenuWatcher CreateMenuWatcher()
+    {
+        var watcher = new TrayMenuWatcher();
+        watcher.Foreground += pid => ApplyMenuAction(_menu?.OnForeground(pid));
+        watcher.MenuPopupStart += pid => ApplyMenuAction(_menu?.OnMenuPopupStart(pid));
+        watcher.MenuPopupEnd += pid => ApplyMenuAction(_menu?.OnMenuPopupEnd(pid));
+        return watcher;
+    }
+
+    private void ApplyMenuAction(TrayMenuAction? action)
+    {
+        switch (action)
+        {
+            case TrayMenuAction.Close:
+                if (_popup is { IsOpen: true }) _popup.IsOpen = false; // antes de soltar StaysOpen: si no, el popup tomaría la captura para nada
+                LeaveMenuMode();
+                break;
+            case TrayMenuAction.Reclaim:
+                ReclaimPopup();
+                break;
+        }
+    }
+
+    // El menú de la app terminó: la barra vuelve al primer plano y el marco recupera el foco del teclado (Esc y clic afuera cierran
+    // otra vez). Si la barra no pudo volver al primer plano (Windows no se lo permitió: el último input fue para la app) el desplegable
+    // se cierra: seguiría abierto sin forma de cerrarlo con un clic afuera.
+    private void ReclaimPopup()
+    {
+        if (_popup is not { IsOpen: true })
+        {
+            LeaveMenuMode();
+            return;
+        }
+        Context.Services.BringBarToForeground();
+        if (!NativeWindow.IsOwnProcessForeground())
+        {
+            _popup.IsOpen = false;
+            LeaveMenuMode();
+            return;
+        }
+        LeaveMenuMode();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (_popup is { IsOpen: true } && _popupFrame is not null) Keyboard.Focus(_popupFrame);
+        });
+    }
+
+    // Termina el modo menú sin tocar el foco: suelta el hook y devuelve el popup a StaysOpen = false. Idempotente.
+    private void LeaveMenuMode()
+    {
+        _menu = null;
+        _menuItem = null;
+        _menuWatcher?.Stop();
+        if (_popup is { StaysOpen: true }) _popup.StaysOpen = false;
     }
 
     // ---- Arrastre ----
@@ -336,6 +448,15 @@ internal interface ITrayDragOwner
 
     /// <summary>Se soltó el ícono con el mouse en <paramref name="screenPx"/> (píxeles físicos de pantalla).</summary>
     void Dropped(TrayItem item, Point screenPx);
+
+    /// <summary>
+    /// Se apretó el botón derecho sobre la celda de un ícono del desplegable (antes de reenviarlo a la app): empieza el modo menú, en el
+    /// que el desplegable sigue abierto mientras la app muestra su menú contextual.
+    /// </summary>
+    void RightButtonDown(TrayItem item);
+
+    /// <summary>El botón derecho se soltó fuera de la celda: no se reenvió, así que no habrá menú; termina el modo menú de ese ícono.</summary>
+    void RightButtonCancelled(TrayItem item);
 }
 
 /// <summary>
@@ -356,7 +477,7 @@ internal sealed class TrayCellView : Border
 
     private readonly TrayItem _item;
     private readonly ITrayDragOwner _owner;
-    private readonly Action? _afterClick;
+    private readonly bool _inPopup;
     private readonly Image _icon;
     private readonly HashSet<MouseButton> _down = [];
 
@@ -366,11 +487,11 @@ internal sealed class TrayCellView : Border
     private Popup? _ghost;
     private readonly PressVisual _press;
 
-    public TrayCellView(TrayItem item, WidgetContext context, ITrayDragOwner owner, bool inPopup, Action? afterClick)
+    public TrayCellView(TrayItem item, WidgetContext context, ITrayDragOwner owner, bool inPopup)
     {
         _item = item;
         _owner = owner;
-        _afterClick = afterClick;
+        _inPopup = inPopup;
 
         Width = inPopup ? TrayMetrics.PopupCell : TrayMetrics.Cell;
         Height = inPopup ? TrayMetrics.PopupCell : context.CellHeight;
@@ -430,6 +551,13 @@ internal sealed class TrayCellView : Border
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (!IsConnected)
+        {
+            // El desplegable se cerró con el botón apretado (otra app se llevó el foco): ya no hay pantalla donde medir.
+            _leftPending = false;
+            FinishDrag();
+            return;
+        }
         if (_dragging)
         {
             MoveGhost(ScreenPoint(e));
@@ -449,6 +577,8 @@ internal sealed class TrayCellView : Border
         base.OnMouseDown(e);
         if (e.ChangedButton is not (MouseButton.Left or MouseButton.Right or MouseButton.Middle)) return;
         _down.Add(e.ChangedButton);
+        // Modo menú del desplegable: desde que se aprieta, antes de reenviar, para que ya esté activo cuando la app tome el primer plano.
+        if (_inPopup && e.ChangedButton == MouseButton.Right) _owner.RightButtonDown(_item);
         CaptureMouse(); // el mouse up llega acá aunque se suelte afuera, y se sabe si fue adentro
         e.Handled = true;
         UpdatePlacement();
@@ -470,6 +600,14 @@ internal sealed class TrayCellView : Border
         e.Handled = true;
         if (e.ChangedButton == MouseButton.Left) _press.SetDown(false);
 
+        if (!IsConnected)
+        {
+            _leftPending = false;
+            FinishDrag();
+            if (_down.Count == 0) ReleaseMouseCapture();
+            return;
+        }
+
         if (e.ChangedButton == MouseButton.Left && _dragging)
         {
             Point drop = ScreenPoint(e);
@@ -480,16 +618,23 @@ internal sealed class TrayCellView : Border
         }
 
         bool inside = new Rect(RenderSize).Contains(e.GetPosition(this));
+        // Antes de soltar la captura: ReleaseMouseCapture dispara OnLostMouseCapture en el acto, que borra _leftPending (sin esto el
+        // down del clic izquierdo nunca llegaba a la app, solo el up, y casi ninguna reacciona).
+        bool forwardLeftDown = e.ChangedButton == MouseButton.Left && _leftPending;
+        _leftPending = false;
         if (_down.Count == 0) ReleaseMouseCapture();
-        if (!inside) return;
-        if (e.ChangedButton == MouseButton.Left && _leftPending)
+        if (!inside)
         {
-            _leftPending = false;
+            // El clic derecho no se reenvía: no habrá menú de la app, el desplegable vuelve a su cierre normal.
+            if (_inPopup && e.ChangedButton == MouseButton.Right) _owner.RightButtonCancelled(_item);
+            return;
+        }
+        if (forwardLeftDown)
+        {
             UpdatePlacement();
             _item.MouseDown(MouseButton.Left);
         }
         _item.MouseUp(e.ChangedButton);
-        _afterClick?.Invoke();
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -511,6 +656,9 @@ internal sealed class TrayCellView : Border
     // ---- Arrastre ----
 
     private Point ScreenPoint(MouseEventArgs e) => PointToScreen(e.GetPosition(this));
+
+    // PointToScreen tira si la celda ya no está en una ventana (el desplegable se cerró mientras llegaba un evento del mouse).
+    private bool IsConnected => PresentationSource.FromVisual(this) is not null;
 
     private bool PassedDragThreshold(Point screen) =>
         Math.Abs(screen.X - _pressScreen.X) >= SystemParameters.MinimumHorizontalDragDistance

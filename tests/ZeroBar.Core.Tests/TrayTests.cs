@@ -630,4 +630,87 @@ public class TrayTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
+
+    // ---- Modo menú del desplegable ----
+
+    private const uint Owner = 100, Own = 1, Third = 300;
+
+    [Fact]
+    public void Menu_session_reclaims_when_the_owner_menu_closes()
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupStart(Owner));
+        Assert.Equal(TrayMenuAction.Reclaim, s.OnMenuPopupEnd(Owner));
+        Assert.True(s.Finished);
+    }
+
+    [Fact]
+    public void Menu_session_waits_for_the_outermost_menu_when_submenus_nest()
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        s.OnMenuPopupStart(Owner);
+        s.OnMenuPopupStart(Owner); // submenú
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupEnd(Owner)); // cierra el submenú
+        s.OnMenuPopupStart(Owner); // otro submenú
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupEnd(Owner));
+        Assert.Equal(TrayMenuAction.Reclaim, s.OnMenuPopupEnd(Owner)); // cierra el menú
+    }
+
+    [Fact]
+    public void Menu_session_ignores_menu_events_of_other_processes()
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupStart(Third));
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupEnd(Third));
+        s.OnMenuPopupStart(Owner);
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupEnd(Third)); // no baja la profundidad de la dueña
+        Assert.Equal(TrayMenuAction.Reclaim, s.OnMenuPopupEnd(Owner));
+    }
+
+    [Fact]
+    public void Menu_session_ignores_an_end_without_a_start()
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        Assert.Equal(TrayMenuAction.None, s.OnMenuPopupEnd(Owner));
+        Assert.False(s.Finished);
+        s.OnMenuPopupStart(Owner); // la profundidad no quedó negativa
+        Assert.Equal(TrayMenuAction.Reclaim, s.OnMenuPopupEnd(Owner));
+    }
+
+    [Theory]
+    [InlineData(Owner)]
+    [InlineData(Own)]
+    [InlineData(0u)]
+    public void Menu_session_foreground_to_owner_self_or_nobody_changes_nothing(uint pid)
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        Assert.Equal(TrayMenuAction.None, s.OnForeground(pid));
+        Assert.False(s.Finished);
+    }
+
+    [Fact]
+    public void Menu_session_closes_when_the_foreground_goes_to_a_third_process_even_mid_menu()
+    {
+        var s = new TrayMenuSession(Owner, Own);
+        s.OnMenuPopupStart(Owner);
+        Assert.Equal(TrayMenuAction.Close, s.OnForeground(Third));
+        Assert.True(s.Finished);
+    }
+
+    [Fact]
+    public void Menu_session_is_inert_once_finished()
+    {
+        var closed = new TrayMenuSession(Owner, Own);
+        closed.OnForeground(Third);
+        Assert.Equal(TrayMenuAction.None, closed.OnForeground(Third));
+        closed.OnMenuPopupStart(Owner);
+        Assert.Equal(TrayMenuAction.None, closed.OnMenuPopupEnd(Owner));
+
+        var reclaimed = new TrayMenuSession(Owner, Own);
+        reclaimed.OnMenuPopupStart(Owner);
+        reclaimed.OnMenuPopupEnd(Owner);
+        Assert.Equal(TrayMenuAction.None, reclaimed.OnForeground(Third));
+        reclaimed.OnMenuPopupStart(Owner);
+        Assert.Equal(TrayMenuAction.None, reclaimed.OnMenuPopupEnd(Owner));
+    }
 }

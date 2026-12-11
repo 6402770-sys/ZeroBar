@@ -78,6 +78,65 @@ public class TasksTests
         ResolvedPin.Unresolved(new PinnedApp { Path = @"C:\x\App.lnk" }).TargetPath.Should().BeEmpty();
     }
 
+    // ---- Apps que cambian de carpeta al actualizarse (Squirrel) y perfiles de navegador ----
+
+    private const string Discord = @"C:\Users\u\AppData\Local\Discord\";
+    private const string Helium = @"C:\Users\u\AppData\Local\imput\Helium\Application\chrome.exe";
+    private const string HeliumId = "Helium.35A4C3XKL7BV5JKN7P3PILAM5U", HeliumCut = "Helium.35A4C3XKBV5JKN7P3PILAM5U.UserData.";
+
+    [Fact]
+    public void Pin_to_an_old_version_folder_matches_the_updated_app_and_is_not_repeated()
+    {
+        var old = new PinnedApp { Name = "Discord", Path = Discord + @"app-1.0.9271\Discord.exe" };
+        var current = new PinnedApp { Name = "Discord", Path = Discord + @"app-1.0.9273\Discord.exe" };
+        PinList.Normalize([current, old]).Should().Equal(current);
+        PinList.Add([old], current).Should().Equal(old);
+
+        var buttons = TaskList.Build([ResolvedPin.Unresolved(old)], [W(1, current.Path), W(2, Discord + "Discord.exe"), W(3, Discord + @"phoenix-2.0.101321\Discord.exe")]);
+        buttons.Should().ContainSingle().Which.Windows.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void Versioned_exe_opens_the_launcher_then_the_saved_path_then_the_newest_version()
+    {
+        string saved = Discord + @"app-1.0.9271\Discord.exe", launcher = Discord + "Discord.exe";
+        string[] folders = [Discord + "app-1.0.9059", Discord + "app-1.0.998", Discord + "app-1.0.9273", Discord + "packages"];
+        string Open(string path, params string[] files) => VersionedExe.Current(path, f => files.Contains(f), _ => folders);
+
+        Open(saved, launcher, saved).Should().Be(launcher);
+        Open(saved, saved, folders[2] + @"\Discord.exe").Should().Be(saved);
+        Open(saved, folders[2] + @"\Discord.exe", folders[1] + @"\Discord.exe").Should().Be(folders[2] + @"\Discord.exe");
+        Open(saved).Should().Be(saved);
+        Open(Code, launcher).Should().Be(Code);
+        VersionedExe.LauncherOf(@"C:\a\python-3.12.1\python.exe").Should().Be(@"C:\a\python-3.12.1\python.exe", "una copia portable es otra app");
+        VersionedExe.LauncherOf(@"C:\a\app-data\x.exe").Should().Be(@"C:\a\app-data\x.exe", "no es una versión");
+    }
+
+    [Theory]
+    [InlineData(HeliumCut + "SystemProfile", true)]
+    [InlineData(HeliumCut + "Profile2", true)]
+    [InlineData(HeliumId, true)] // perfil Default: el id entero, sin recortar
+    [InlineData("Helium.35A4C3XKBV5JKN7P3PILAM5U._crx_abcdefgh.UserData.Profile1", false)] // app web
+    [InlineData("Otra.35A4C3XKBV5JKN7P3PILAM5U.UserData.Profile1", false)]
+    public void Browser_pin_takes_the_windows_of_its_other_profiles(string windowAumid, bool same)
+    {
+        var buttons = TaskList.Build([Pin("Helium", Helium, HeliumCut + "Profile1")], [W(1, Helium, windowAumid)]);
+        buttons.Should().HaveCount(same ? 1 : 2);
+    }
+
+    [Fact]
+    public void Browser_shortcut_keeps_its_profile_and_an_exact_pin_wins()
+    {
+        var plain = Pin("Helium", Helium, HeliumCut + "Profile1");
+        var shortcut = Pin("Trabajo", Helium, HeliumCut + "Profile2", path: @"C:\pins\Trabajo.lnk");
+        TaskList.Build([shortcut], [W(1, Helium, HeliumCut + "Profile1")]).Should().HaveCount(2);
+
+        var buttons = TaskList.Build([plain, shortcut], [W(1, Helium, HeliumCut + "Profile2"), W(2, Helium, HeliumCut + "SystemProfile")]);
+        buttons.Should().HaveCount(2);
+        buttons[0].Windows.Select(w => w.Handle).Should().Equal(2);
+        buttons[1].Windows.Select(w => w.Handle).Should().Equal(1);
+    }
+
     // ---- TaskList ----
 
     [Fact]

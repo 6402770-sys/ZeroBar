@@ -6,11 +6,11 @@ namespace ZeroBar.Core.Tasks;
 /// </summary>
 public static class PinList
 {
-    /// <summary>Identidad de una fijada para no repetirla: el AUMID si no tiene ruta; si no, la ruta y los argumentos.</summary>
+    /// <summary>Identidad de una fijada para no repetirla: el AUMID si no tiene ruta; si no, la ruta (sin la carpeta de la versión) y los argumentos.</summary>
     public static string IdentityOf(PinnedApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        string path = AppIdentity.NormalizePath(app.Path);
+        string path = AppIdentity.ExeKey(app.Path);
         if (path.Length > 0) return "path:" + path + "|" + (app.Arguments ?? "").Trim();
         return "aumid:" + (app.AppUserModelId ?? "").Trim().ToLowerInvariant();
     }

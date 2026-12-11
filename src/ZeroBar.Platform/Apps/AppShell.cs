@@ -73,8 +73,9 @@ public sealed class AppShell : IAppShell, IDisposable
             {
                 if (app.Path.Length > 0)
                 {
-                    var psi = new ProcessStartInfo(app.Path) { UseShellExecute = true, Arguments = app.Arguments };
-                    if (!AppIdentity.IsShortcut(app.Path) && Path.GetDirectoryName(app.Path) is { Length: > 0 } dir && Directory.Exists(dir))
+                    string path = CurrentPath(app.Path);
+                    var psi = new ProcessStartInfo(path) { UseShellExecute = true, Arguments = app.Arguments };
+                    if (!AppIdentity.IsShortcut(path) && Path.GetDirectoryName(path) is { Length: > 0 } dir && Directory.Exists(dir))
                         psi.WorkingDirectory = dir;
                     Process.Start(psi)?.Dispose();
                 }
@@ -92,8 +93,15 @@ public sealed class AppShell : IAppShell, IDisposable
         });
     }
 
+    // La ruta guardada puede ser de una versión que la app ya borró al actualizarse (Discord y otras de Squirrel).
+    private static string CurrentPath(string path) => VersionedExe.Current(path, File.Exists, root =>
+    {
+        try { return Directory.Exists(root) ? Directory.GetDirectories(root) : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    });
+
     private static string? ParsingName(PinnedApp app) =>
-        app.Path.Length > 0 ? app.Path
+        app.Path.Length > 0 ? CurrentPath(app.Path)
         : app.AppUserModelId.Length > 0 ? @"shell:AppsFolder\" + app.AppUserModelId
         : null;
 

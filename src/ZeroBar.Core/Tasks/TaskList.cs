@@ -24,6 +24,8 @@ public static class TaskList
             int pin = -1;
             for (int i = 0; i < pins.Count && pin < 0; i++)
                 if (AppIdentity.Matches(pins[i], w)) pin = i;
+            for (int i = 0; i < pins.Count && pin < 0; i++)
+                if (AppIdentity.MatchesOtherProfile(pins[i], w)) pin = i;
             if (pin >= 0)
             {
                 pinWindows[pin].Add(w);

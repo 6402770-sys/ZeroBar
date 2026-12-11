@@ -57,6 +57,8 @@ src/ZeroBar.Core/Shell/TaskbarPolicy.cs — decisiones puras: qué estado restau
 src/ZeroBar.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroBar" (comando sin argumentos; qué hacer: nada / escribir / borrar)
 src/ZeroBar.Core/Tasks/TaskModels.cs — modelos del widget de tareas: PinnedApp, ResolvedPin, TaskWindow, TaskButton, IconPixels
 src/ZeroBar.Core/Tasks/AppIdentity.cs — identidad de una app (AUMID efectivo, explorer.exe, claves) y emparejar fijada con ventana
+src/ZeroBar.Core/Tasks/VersionedExe.cs — exe en carpeta por versión (Squirrel, Discord\app-x.y.z): ruta del lanzador y con qué archivo abrir hoy la app
+src/ZeroBar.Core/Tasks/BrowserProfile.cs — si dos AUMID de un navegador Chromium son la misma app con distinto perfil
 src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y después las abiertas, un botón por app
 src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar) y menú de clic derecho de un botón; PinFor y LaunchTarget
 src/ZeroBar.Core/Tasks/PinList.cs — operaciones puras sobre las fijadas (normalizar, agregar, quitar, mover, destino del arrastre)
@@ -68,6 +70,7 @@ src/ZeroBar.Core/Tasks/JumpList.cs — modelos de la jump list (JumpListItem/Cat
 src/ZeroBar.Core/Tasks/PackageAssets.cs — imágenes de apps empaquetadas: familia del AUMID, ms-appx/ms-appdata/file → ruta y variante con calificadores (scale, targetsize, tema, contraste) más cercana
 src/ZeroBar.Core/Tray/TrayModels.cs — bandeja pura: NotifyIconSetting, TrayMetrics, TrayFilter (GUID de volumen/red/energía), TrayPaths (rutas con carpetas conocidas) y PromotedIcons (emparejar por GUID o ruta)
 src/ZeroBar.Core/Tray/TrayPlacement.cs — reparto de la bandeja por arrastre (puro): clave de ícono, Split barra/desplegable (Shown/Hidden de settings + registro), MoveToBar, MoveToFlyout (con orden del desplegable), DropIndex, FlyoutGap e InsertIndex
+src/ZeroBar.Core/Tray/TrayMenuSession.cs — modo menú del desplegable de la bandeja (puro): anidación de menús emergentes de la app dueña y cambio de primer plano → TrayMenuAction (None / Close / Reclaim)
 src/ZeroBar.Platform/ — código nativo: CsWin32 y ManagedShell
 src/ZeroBar.Platform/NativeMethods.txt — APIs Win32 generadas por CsWin32
 src/ZeroBar.Platform/Shell/NativeTaskbar.cs — barra nativa del Explorador en Win32 puro: buscar, estado, ocultar, restaurar, TaskbarCreated
@@ -96,8 +99,9 @@ src/ZeroBar.Platform/Apps/TaskWindowSource.cs — ITaskWindows sobre ManagedShel
 src/ZeroBar.Platform/Apps/TaskEnder.cs — "Finalizar tarea": mata el proceso dueño de cada ventana (CoreWindow para apps de la Store; nunca Explorador, ApplicationFrameHost ni ZeroBar)
 src/ZeroBar.Platform/Apps/JumpListReader.cs — IJumpLists: resuelve el AUMID (paquete del proceso, índice de accesos directos del Inicio), lee CustomDestinations con caché por fecha (IPersistStream.Load de cada link, título/separador de IPropertyStore, ícono 16 px) y ejecuta entradas (ShellExecuteEx del IDList o activación de app empaquetada)
 src/ZeroBar.Platform/Apps/PackagedApps.cs — AUMID de la app empaquetada dueña de una ventana (GetApplicationUserModelId) y carpeta de instalación de un paquete
-src/ZeroBar.Platform/Tray/TraySource.cs — TrayItem y TraySource sobre ManagedShell NotificationArea.TrayIcons (íconos en vivo, Placement y reenvío de mouse down/up/enter/leave/move)
+src/ZeroBar.Platform/Tray/TraySource.cs — TrayItem (con OwnerProcessId) y TraySource sobre ManagedShell NotificationArea.TrayIcons (íconos en vivo, Placement y reenvío de mouse down/up/enter/leave/move)
 src/ZeroBar.Platform/Tray/NotifyIconSettingsWatcher.cs — lee y vigila HKCU\Control Panel\NotifyIconSettings (RegNotifyChangeKeyValue + RegisterWaitForSingleObject, sin polling)
+src/ZeroBar.Platform/Tray/TrayMenuWatcher.cs — hook global temporal (EVENT_SYSTEM_FOREGROUND..MENUPOPUPEND, fuera de contexto, sin polling) que solo vive durante el modo menú del desplegable: avisa primer plano e inicio/fin de menús por proceso
 src/ZeroBar.Platform/Tray/KnownFolders.cs — carpetas conocidas por GUID (SHGetKnownFolderPath) con caché
 src/ZeroBar.Platform/Status/StatusWatcher.cs — base de los vigilantes de estado (T9): suscripción al sistema solo mientras hay oyentes, relecturas agrupadas en el hilo de UI, aviso solo si la instantánea cambió
 src/ZeroBar.Platform/Status/AudioEndpointWatcher.cs — volumen del dispositivo predeterminado de un flujo (AudioFlow.Render = volumen, Capture = micrófono T15b, con StartMetering/StopMetering que abre un flujo de captura para que el medidor funcione) por Core Audio (CsWin32): IAudioEndpointVolume + IMMNotificationClient; ReadPeak (IAudioMeterInformation, para el visualizer); ChangeVolume (rueda), SetLevel/SetMuted, ListOutputs, SetDefaultOutput (con plan B a ms-settings:sound) y OutputsChanged

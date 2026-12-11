@@ -83,6 +83,47 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-11: bandeja, clic izquierdo y menú del clic derecho. PROBADO en vivo por el usuario; SIN commitear; NO instalado (corre el build Release de bin)
+- Clic izquierdo (barra y desplegable): nunca llegaba el down a la app, solo el up (visto con un log de diagnóstico, ya sacado). En
+  `TrayCellView.OnMouseUp` el `ReleaseMouseCapture` disparaba `OnLostMouseCapture` en el acto, que borraba `_leftPending` antes de
+  reenviar el down. Ahora se decide antes de soltar la captura. Probado: Discord, ExitLag y Claude abren.
+- Crash visto en la prueba (18:55, `PointToScreen` en `OnMouseMove` con el desplegable ya cerrado y el botón apretado): la celda revisa
+  `IsConnected` en move/up y cancela el clic o el arrastre pendiente.
+- Lo de abajo (modo menú) también lo probó el usuario: "anda bien".
+- Causa: cada celda del desplegable lo cerraba tras cualquier clic (`afterClick`), así que las apps de doble clic nunca recibían el segundo; con
+  el derecho, además, el menú de la app se lleva el primer plano y `PopupDismiss` lo cerraba por perder el foco (y `StaysOpen = false` por perder la captura).
+- Ahora un clic no cierra el desplegable (se cierra con Esc o al perder el foco, como en Windows 11). Clic derecho en una celda del
+  desplegable = "modo menú": `TrayMenuSession` (Core, pura, con tests) + `TrayMenuWatcher` (Platform, hook global temporal
+  EVENT_SYSTEM_FOREGROUND..MENUPOPUPEND, fuera de contexto) + `TrayItem.OwnerProcessId`, y `PopupDismiss` con el parámetro `keepOnFocusLoss`.
+  En modo menú el popup tiene `StaysOpen = true` y no se cierra por perder el foco. Si el primer plano pasa a un tercer proceso, se cierra.
+  Cuando cierra el menú de la dueña (profundidad 0), la barra vuelve al primer plano y el foco al marco; si Windows no lo permite, se cierra.
+- Falta probar en vivo: clic izquierdo/doble clic en íconos del desplegable, clic derecho (el menú abre y el desplegable sigue), elegir
+  una opción, Esc en el menú, clic afuera con el menú abierto. Sin verificar: qué `idObject` reportan los menús (no se filtra por él) y apps
+  con menús propios no Win32 (en ese caso el modo dura hasta que el primer plano pasa a otro proceso). Íconos de la barra: sin cambios.
+
+### 2026-12-11: fijadas duplicadas (Discord y Helium). Arreglado con tests y probado en vivo; INSTALADO como 0.3.1; SIN commitear ni publicar
+- Prueba en vivo (build Release, settings reales): Helium (selector de perfiles abierto) y Discord salen una sola vez, con ícono y marca de abiertos.
+  `Directory.Build.props` 0.3.1; `dist\ZeroBar-Setup-0.3.1.exe` y zip armados, Setup silencioso y relanzada con `explorer.exe` (fuera del job).
+  Siguiente: commit y, si el usuario quiere, release v0.3.1. Falta probar: abrir Discord desde la fijada estando cerrado.
+- Discord: la fijada guarda el exe con la carpeta de la versión (`Discord\app-1.0.9271\Discord.exe`) y Discord la borra al actualizarse: ícono
+  vacío, no abre y no empareja. Ahora `VersionedExe` (Core) ignora esa carpeta al comparar (`AppIdentity.ExeKey`, `PinList.IdentityOf`) y
+  `AppShell.CurrentPath` abre y saca el ícono del lanzador (`Discord\Discord.exe`), o de la versión más nueva si falta.
+  Carpetas reconocidas: `app-x.y.z` y `phoenix-x.y.z` (Discord ya bajó `phoenix-2.0.101321`, todavía sin usar). Si inventa otro nombre, sumarlo al patrón.
+  Las dos fijadas de Discord del usuario quedan en una al leer; `settings.json` se limpia recién en el próximo cambio de fijadas.
+- Helium: la fijada tenía el AUMID `….UserData.Profile1` y la ventana abierta era el selector de perfiles (`….SystemProfile`). Decisión: una
+  fijada a un exe de navegador sin argumentos abre el navegador, no un perfil, así que junta las ventanas de todos sus perfiles
+  (`BrowserProfile`, `AppIdentity.MatchesOtherProfile`); gana la fijada con AUMID exacto, y los .lnk y las apps web siguen aparte.
+- Visto y NO tocado: una app empaquetada sin AUMID en la ventana (Claude, Terminal) se fija por su ruta de `WindowsApps\…_19.9903.0.0_…`, que
+  también cambia con cada actualización: le va a pasar lo mismo. Arreglo: fijarla por el AUMID del paquete (`PackagedApps.AppUserModelIdOf`).
+
+### 2026-12-08 19:36: ZeroBar (y ZeroStart) se cerraron solos: NO es un bug
+- Log: `apagado limpio: fin de sesión (Shutdown)`. Causa: Claude se actualizó (AppX `RegisterByPackageFamilyName` con
+  `ForceApplicationShutdownOption`, "TerminateApplications"). Las dos apps se habían lanzado desde Claude Code tras instalar, así que
+  quedaron dentro del job de Claude y murieron con él (cierre limpio, barra nativa restaurada).
+- Regla para pruebas/instalaciones desde Claude: relanzar fuera del job con `explorer.exe "<ruta>\ZeroBar.exe"` (ZeroStart con
+  `--background`: un .lnk con argumentos abierto con `explorer.exe`). Comprobar con `IsProcessInJob` (tiene que dar "libre").
+  Al iniciar sesión arrancan desde la clave Run, sin este problema. Relanzadas así el 2026-12-08.
+
 ### 2026-12-08: release v0.3.0 PUBLICADA e instalada (paneles transparentes con opacidad configurable)
 - https://github.com/6402770-sys/ZeroBar/releases/tag/v0.3.0 (Setup, zip, .sha256; notas en `dist\notes.md`). Instalada con Setup silencioso. Pareja: ZeroStart v1.3.0.
 - Pedido del usuario: los paneles de los widgets (multimedia, Wi-Fi, volumen…) también transparentes, más opacos que la barra, y
