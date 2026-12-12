@@ -33,6 +33,9 @@
                 <ui:NavigationViewItem Content="{l:T 'Widgets', 'Widgets'}" TargetPageType="{x:Type p:WidgetsPage}">
                     <ui:NavigationViewItem.Icon><ui:FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE80A;" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:T 'Presets', 'Presets'}" TargetPageType="{x:Type p:PresetsPage}">
+                    <ui:NavigationViewItem.Icon><ui:FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE771;" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="{l:T 'Acerca de', 'About'}" TargetPageType="{x:Type p:AboutPage}">

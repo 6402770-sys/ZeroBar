@@ -18,6 +18,10 @@ public static class ClockText
         return TimeSpan.FromTicks(TimeSpan.TicksPerMinute - intoMinute) + TickMargin;
     }
 
+    /// <summary>Tiempo hasta el próximo segundo exacto de <paramref name="now"/> más <see cref="TickMargin"/>. Solo para el panel abierto.</summary>
+    public static TimeSpan DelayToNextSecond(DateTime now) =>
+        TimeSpan.FromTicks(TimeSpan.TicksPerSecond - now.Ticks % TimeSpan.TicksPerSecond) + TickMargin;
+
     /// <summary>Hora corta del formato regional (<c>ShortTimePattern</c>: "23:31" o "11:31 p. m.").</summary>
     public static string Time(DateTime now, CultureInfo culture) => now.ToString("t", culture);
 

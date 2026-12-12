@@ -15,7 +15,7 @@ public partial class SettingsWindow : FluentWindow
     private static readonly (SettingsPage Page, Type Type)[] Map =
     [
         (SettingsPage.General, typeof(GeneralPage)), (SettingsPage.Appearance, typeof(AppearancePage)),
-        (SettingsPage.Widgets, typeof(WidgetsPage)), (SettingsPage.About, typeof(AboutPage)),
+        (SettingsPage.Widgets, typeof(WidgetsPage)), (SettingsPage.Presets, typeof(PresetsPage)), (SettingsPage.About, typeof(AboutPage)),
     ];
 
     private readonly SettingsContext _ctx;
@@ -74,6 +74,7 @@ public partial class SettingsWindow : FluentWindow
             nameof(GeneralPage) => new GeneralPage(ctx),
             nameof(AppearancePage) => new AppearancePage(ctx),
             nameof(WidgetsPage) => new WidgetsPage(ctx),
+            nameof(PresetsPage) => new PresetsPage(ctx),
             nameof(AboutPage) => new AboutPage(),
             _ => null,
         };

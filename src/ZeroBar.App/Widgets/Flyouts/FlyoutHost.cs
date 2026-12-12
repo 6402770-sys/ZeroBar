@@ -64,6 +64,7 @@ internal sealed class FlyoutHost
     private readonly WidgetContext _context;
     private readonly FrameworkElement _target;
     private readonly FlyoutContent _content;
+    private readonly double _width;
     private Popup? _popup;
     private Border? _frame;
     private PopupMotion? _motion;
@@ -71,11 +72,13 @@ internal sealed class FlyoutHost
     private bool _built, _held;
     private long _closedAt = long.MinValue / 2;
 
-    public FlyoutHost(WidgetContext context, FrameworkElement target, FlyoutContent content)
+    /// <param name="width">Ancho del marco; por defecto <see cref="Width"/> (300). Un panel con listas largas (Notificaciones) pide uno más ancho.</param>
+    public FlyoutHost(WidgetContext context, FrameworkElement target, FlyoutContent content, double width = Width)
     {
         _context = context;
         _target = target;
         _content = content;
+        _width = width;
         target.Unloaded += (_, _) => CloseNow();
     }
 
@@ -130,7 +133,7 @@ internal sealed class FlyoutHost
         popup.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
         // El marco lleva PopupMotion.Slack de margen transparente hacia la barra (lugar del desplazamiento): se descuenta del hueco.
         popup.VerticalOffset = above ? PopupMotion.Slack - Gap : Gap - PopupMotion.Slack;
-        popup.HorizontalOffset = _target.ActualWidth - Width; // borde derecho del panel = borde derecho de la celda
+        popup.HorizontalOffset = _target.ActualWidth - _width; // borde derecho del panel = borde derecho de la celda
         // Sin la barra en primer plano el popup no se cierra con Esc ni con un clic afuera (la barra es WS_EX_NOACTIVATE).
         _context.Services.BringBarToForeground();
         _motion!.Show(above);
@@ -164,7 +167,7 @@ internal sealed class FlyoutHost
         if (_popup is not null) return;
         var frame = new Border
         {
-            Width = Width,
+            Width = _width,
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(BorderWidth),
             Padding = new Thickness(Padding),
@@ -262,6 +265,57 @@ internal sealed class FlyoutHost
         var panel = new StackPanel();
         panel.Children.Add(separator);
         panel.Children.Add(row);
+        return panel;
+    }
+
+    /// <summary>
+    /// Pie con dos enlaces en la misma fila (separador de 1 px y filas clicables de 32 px, texto de 12): el de la izquierda en gris y sin
+    /// chevron; el de la derecha con chevron. Cada uno abre su <c>uri</c> con el shell y cierra el panel. El texto se recorta con
+    /// puntos suspensivos si no entran en los 274 px.
+    /// </summary>
+    public UIElement CreateFooter(string leftText, string leftUri, string rightText, string rightUri)
+    {
+        var separator = new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), SnapsToDevicePixels = true };
+        separator.SetResourceReference(Border.BackgroundProperty, BarResources.Separator);
+
+        Border Link(string text, string uri, bool right)
+        {
+            var content = new Grid { Margin = new Thickness(8, 0, 8, 0) };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock label = Cells.Label(text, 12);
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            if (!right) label.SetResourceReference(TextBlock.ForegroundProperty, BarResources.Gray);
+            content.Children.Add(label);
+            if (right)
+            {
+                TextBlock chevron = Cells.Glyph("", 10);
+                chevron.Margin = new Thickness(4, 0, 0, 0);
+                Grid.SetColumn(chevron, 1);
+                content.Children.Add(chevron);
+            }
+            Border row = Cells.Cell(double.NaN, 32, content, PressStyle.Row);
+            row.VerticalAlignment = VerticalAlignment.Top;
+            row.Cursor = Cursors.Hand;
+            Cells.OnClick(row, () =>
+            {
+                Close();
+                ShellLauncher.OpenUri(uri);
+            });
+            return row;
+        }
+
+        var links = new Grid();
+        links.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        links.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Border left = Link(leftText, leftUri, right: false), rightLink = Link(rightText, rightUri, right: true);
+        Grid.SetColumn(rightLink, 1);
+        links.Children.Add(left);
+        links.Children.Add(rightLink);
+
+        var panel = new StackPanel();
+        panel.Children.Add(separator);
+        panel.Children.Add(links);
         return panel;
     }
 

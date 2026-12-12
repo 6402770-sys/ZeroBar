@@ -18,7 +18,7 @@ public sealed record BarPalette(
 /// <summary>Resolución pura de la paleta: modo claro/oscuro, acento y colores derivados de los ajustes de apariencia.</summary>
 public static class BarPaletteResolver
 {
-    public static readonly Argb DarkBackground = Argb.Opaque(0x1C, 0x1E, 0x24);
+    public static readonly Argb DarkBackground = Argb.Opaque(0x20, 0x20, 0x20);
     public static readonly Argb LightBackground = Argb.Opaque(0xF3, 0xF3, 0xF3);
     public static readonly Argb DarkText = Argb.Opaque(0xFF, 0xFF, 0xFF).WithPercent(90);
     public static readonly Argb LightText = Argb.Opaque(0x1A, 0x1A, 0x1A);

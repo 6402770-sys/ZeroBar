@@ -32,7 +32,7 @@ public class BarPaletteTests
     {
         var p = BarPaletteResolver.Resolve(dark: true, Accent, new AppearanceSettings());
         Assert.True(p.IsDark);
-        Assert.Equal(new Argb(235, 0x1C, 0x1E, 0x24), p.Background);       // #1C1E24 al 92 %
+        Assert.Equal(new Argb(235, 0x20, 0x20, 0x20), p.Background);       // #202020 al 92 %
         Assert.Equal(new Argb(230, 255, 255, 255), p.Text);                  // blanco al 90 %
         Assert.Equal(Accent, p.Accent);
         Assert.Equal(new Argb(20, 255, 255, 255), p.Outline);                // blanco al 8 %
@@ -115,7 +115,7 @@ public class BarPaletteTests
     public void Tint_is_the_theme_background_with_the_reduced_opacity()
     {
         var dark = BarPaletteResolver.Resolve(true, Accent, new AppearanceSettings());           // 92 % -> 70 %
-        Assert.Equal(new Argb(Argb.PercentToAlpha(70), 0x1C, 0x1E, 0x24), dark.Tint);
+        Assert.Equal(new Argb(Argb.PercentToAlpha(70), 0x20, 0x20, 0x20), dark.Tint);
         Assert.Equal(179, dark.Tint.A);
         var light = BarPaletteResolver.Resolve(false, Accent, new AppearanceSettings { BackgroundOpacity = 100 });
         Assert.Equal(new Argb(Argb.PercentToAlpha(76), 0xF3, 0xF3, 0xF3), light.Tint);
@@ -148,7 +148,7 @@ public class BarPaletteTests
         var a = new AppearanceSettings { TransparentOpacity = 20, BackgroundOpacity = 92 };
 
         var dark = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
-        Assert.Equal(new Argb(Argb.PercentToAlpha(20), 0x1C, 0x1E, 0x24), dark.Background);
+        Assert.Equal(new Argb(Argb.PercentToAlpha(20), 0x20, 0x20, 0x20), dark.Background);
         Assert.Equal(51, dark.Background.A);
 
         var light = BarPaletteResolver.Resolve(false, Accent, a, Backdrop.Transparent);
@@ -160,7 +160,7 @@ public class BarPaletteTests
     {
         // Alfa 0 pero con color (nunca "sin pincel"): el relleno sigue recibiendo clics.
         var p = BarPaletteResolver.Resolve(true, Accent, new AppearanceSettings { TransparentOpacity = 0 }, Backdrop.Transparent);
-        Assert.Equal(new Argb(0, 0x1C, 0x1E, 0x24), p.Background);
+        Assert.Equal(new Argb(0, 0x20, 0x20, 0x20), p.Background);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class BarPaletteTests
     {
         var a = new AppearanceSettings { TransparentOpacity = 20, BackgroundOpacity = 92 };
         var p = BarPaletteResolver.Resolve(true, Accent, a, effective);
-        Assert.Equal(new Argb(235, 0x1C, 0x1E, 0x24), p.Background);
+        Assert.Equal(new Argb(235, 0x20, 0x20, 0x20), p.Background);
         Assert.Equal(179, p.Tint.A);
     }
 
@@ -201,7 +201,7 @@ public class BarPaletteTests
     {
         var a = new AppearanceSettings { FlyoutOpacity = flyoutOpacity, TransparentOpacity = transparentOpacity };
         var p = BarPaletteResolver.Resolve(true, Accent, a, Backdrop.Transparent);
-        Assert.Equal(new Argb((byte)alpha, 0x1C, 0x1E, 0x24), p.FlyoutBackground);
+        Assert.Equal(new Argb((byte)alpha, 0x20, 0x20, 0x20), p.FlyoutBackground);
     }
 
     [Fact]

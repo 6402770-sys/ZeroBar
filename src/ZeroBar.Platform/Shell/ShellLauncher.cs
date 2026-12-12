@@ -48,6 +48,9 @@ public static class ShellLauncher
     /// <summary>Idioma y región (pie del panel de Idioma).</summary>
     public const string LanguageSettingsUri = "ms-settings:regionlanguage";
 
+    /// <summary>Fecha y hora (pie del panel del reloj).</summary>
+    public const string DateTimeSettingsUri = "ms-settings:dateandtime";
+
     /// <summary>La Vista de tareas (escritorios virtuales en solo lectura): el Explorador con su CLSID.</summary>
     public const string TaskViewArgument = "shell:::{3080F90E-D7AD-11D9-BD98-0000947B0257}";
 

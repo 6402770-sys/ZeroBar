@@ -45,6 +45,7 @@ internal sealed class LanguagePanel : FlyoutContent
 
     public override void OnOpening()
     {
+        _language.CaptureForeground(); // antes de que el panel tome el primer plano: a esta ventana se le devuelve al elegir
         if (!_subscribed)
         {
             _subscribed = true;
@@ -121,9 +122,11 @@ internal sealed class LanguagePanel : FlyoutContent
         if (!active) row.Cursor = Cursors.Hand;
         Cells.OnClick(row, () =>
         {
-            // Primero se cierra el panel (suelta el foco de la barra) y luego se pide el cambio, que devuelve el primer plano a la ventana de antes.
+            // Primero se devuelve el primer plano a la ventana de antes (con el cambio pedido) y recién después se cierra el panel: si se cerraba
+            // antes, Windows activaba la siguiente ventana en el orden Z (cualquiera) y la barra, ya sin primer plano, no podía devolverlo.
+            if (active) _language.ReturnForeground();
+            else _language.Request(layout.Hkl);
             _host?.Close();
-            if (!active) _language.Request(layout.Hkl);
         });
         return row;
     }

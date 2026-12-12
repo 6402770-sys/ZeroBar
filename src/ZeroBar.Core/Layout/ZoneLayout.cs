@@ -6,13 +6,33 @@ namespace ZeroBar.Core.Layout;
 /// <summary>Tipos de widget del MVP (SPEC §Modelo de la barra).</summary>
 public static class WidgetTypes
 {
-    public const string Start = "start", Tasks = "tasks", Tray = "tray", Clock = "clock", Volume = "volume",
-        Network = "network", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", PowerPlan = "powerplan", Language = "language", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", PowerMenu = "power", Switcher = "switcher", Apps = "apps", Control = "control", Custom = "custom", Servers = "servers", Notifications = "notifications", Updates = "updates", Wallpaper = "wallpaper", VsCode = "vscode", Group = "group", Spacer = "spacer", Separator = "separator";
+    public const string Start = "start", Tasks = "tasks", Tray = "tray", Clock = "clock", ClockWin = "clockwin", Volume = "volume", VolumeWin = "volumewin",
+        Network = "network", NetworkWin = "networkwin", Battery = "battery", Media = "media", Stats = "stats", Disk = "disk", Gpu = "gpu", Traffic = "traffic", Mic = "mic", Brightness = "brightness", Bluetooth = "bluetooth", BluetoothWin = "bluetoothwin", PowerPlan = "powerplan", Language = "language", LanguageWin = "languagewin", WinTitle = "wintitle", WinControls = "wincontrols", RecycleBin = "recyclebin", Desktops = "desktops", Weather = "weather", WeatherWin = "weatherwin", Pomodoro = "pomodoro", Notes = "notes", DoNotDisturb = "dnd", PowerMenu = "power", Switcher = "switcher", SwitcherWin = "switcherwin", Apps = "apps", Control = "control", ControlWin = "controlwin", Custom = "custom", Servers = "servers", Notifications = "notifications", NotificationCenter = "notifcenter", Updates = "updates", Wallpaper = "wallpaper", VsCode = "vscode", Group = "group", Spacer = "spacer", Separator = "separator";
 
     public static IReadOnlyList<string> All { get; } =
-        [Start, Tasks, Tray, Clock, Volume, Network, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, PowerPlan, Language, WinTitle, WinControls, RecycleBin, Desktops, Weather, Pomodoro, Notes, DoNotDisturb, PowerMenu, Switcher, Apps, Control, Custom, Servers, Notifications, Updates, Wallpaper, VsCode, Group, Spacer, Separator];
+        [Start, Tasks, Tray, Clock, ClockWin, Volume, VolumeWin, Network, NetworkWin, Battery, Media, Stats, Disk, Gpu, Traffic, Mic, Brightness, Bluetooth, BluetoothWin, PowerPlan, Language, LanguageWin, WinTitle, WinControls, RecycleBin, Desktops, Weather, WeatherWin, Pomodoro, Notes, DoNotDisturb, PowerMenu, Switcher, SwitcherWin, Apps, Control, ControlWin, Custom, Servers, Notifications, NotificationCenter, Updates, Wallpaper, VsCode, Group, Spacer, Separator];
 
     public static bool IsKnown(string? type) => type is not null && All.Contains(type);
+
+    /// <summary>
+    /// Widgets "X de Windows": el mismo contenido de celda y los mismos ajustes que su widget propio, pero el clic abre la interfaz nativa de
+    /// Windows en vez del panel de ZeroBar. Devuelve el tipo propio (<c>clockwin</c> → <c>clock</c>) o null si <paramref name="type"/> no es
+    /// uno de esos (la pareja <c>notifications</c> / <c>notifcenter</c> es anterior y va aparte).
+    /// </summary>
+    public static string? NativeTwinOf(string? type) => type switch
+    {
+        ClockWin => Clock,
+        VolumeWin => Volume,
+        NetworkWin => Network,
+        BluetoothWin => Bluetooth,
+        ControlWin => Control,
+        LanguageWin => Language,
+        SwitcherWin => Switcher,
+        WeatherWin => Weather,
+        _ => null,
+    };
+
+    public static bool IsNativeTwin(string? type) => NativeTwinOf(type) is not null;
 
     /// <summary>Un widget va una sola vez por zona (contando los que están dentro de grupos), salvo espaciadores, separadores y grupos, que pueden repetirse.</summary>
     public static bool IsRepeatable(string type) => type is Spacer or Separator or Group;

@@ -64,7 +64,9 @@ public class WidgetOptionsTests
                 es.Should().NotBeNullOrWhiteSpace().And.NotBe(type);
                 en.Should().NotBeNullOrWhiteSpace().And.NotBe(type);
             }
-            WidgetTypes.All.Select(WidgetCatalog.Glyph).Should().OnlyHaveUniqueItems();
+            // Un glifo por tipo, salvo los que comparten a propósito: los dos widgets de notificaciones (la campana, T17d2) y los "X de Windows",
+            // que llevan el glifo de su widget propio (eso se comprueba en NativeTwinTests).
+            WidgetTypes.All.Where(t => t != WidgetTypes.NotificationCenter && !WidgetTypes.IsNativeTwin(t)).Select(WidgetCatalog.Glyph).Should().OnlyHaveUniqueItems();
         }
         finally { L.Set(before); }
     }

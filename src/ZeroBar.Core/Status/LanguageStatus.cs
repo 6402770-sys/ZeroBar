@@ -6,9 +6,10 @@ namespace ZeroBar.Core.Status;
 
 /// <summary>
 /// Una distribución de teclado instalada: <paramref name="Hkl"/> (el HKL como número, sin signo extendido), el idioma (nombre nativo
-/// completo, p. ej. "español (Argentina)") y el nombre de la distribución ("Latinoamericano").
+/// completo, p. ej. "español (Argentina)") y el nombre de la distribución ("Latinoamericano"). <paramref name="LanguageAbbreviation"/> es la
+/// abreviatura que Windows da al idioma ("ESP", vacía si no se pudo leer) y <paramref name="Klid"/> el KLID de la distribución (0 si no se encontró).
 /// </summary>
-public sealed record InputLayout(long Hkl, string LanguageName, string LayoutName);
+public sealed record InputLayout(long Hkl, string LanguageName, string LayoutName, string LanguageAbbreviation = "", uint Klid = 0);
 
 /// <summary>
 /// El idioma de entrada activo. <paramref name="Code"/> son las 3 letras de la celda; <paramref name="LayoutTag"/> la etiqueta corta de la
@@ -31,11 +32,37 @@ public static class LanguageText
     /// <summary>Con el alto de barra mínimo para dos líneas y más de una distribución, la celda lleva la etiqueta gris.</summary>
     public const int TwoLinesMinBarHeight = 44;
 
-    public static bool ShowsTag(LanguageSnapshot snapshot, int barHeight) =>
-        barHeight >= TwoLinesMinBarHeight && snapshot.MultipleLayouts && snapshot.LayoutTag.Length > 0;
+    /// <summary>
+    /// ¿La celda lleva la segunda línea? Hace falta una etiqueta y una barra de <see cref="TwoLinesMinBarHeight"/> px o más (con menos no
+    /// entran dos líneas). El widget propio la pone solo si el idioma tiene más de una distribución; el "Idioma de Windows"
+    /// (<paramref name="nativeTwin"/>) siempre, como el indicador de Windows 11 ("ESP / LAA" aunque el idioma tenga una sola).
+    /// </summary>
+    public static bool ShowsTag(LanguageSnapshot snapshot, int barHeight, bool nativeTwin = false) =>
+        barHeight >= TwoLinesMinBarHeight && (nativeTwin || snapshot.MultipleLayouts) && snapshot.LayoutTag.Length > 0;
+
+    /// <summary>Las 3 letras de la celda: la abreviatura de Windows si se pudo leer; si no, <see cref="Abbreviation"/> del nombre nativo.</summary>
+    public static string Code(InputLayout layout) =>
+        layout.LanguageAbbreviation.Length > 0 ? layout.LanguageAbbreviation : Abbreviation(layout.LanguageName);
+
+    /// <summary>La segunda línea: la etiqueta de Windows de la distribución (<see cref="KeyboardLayoutAbbreviations"/>); si no tiene, <see cref="LayoutTag(string)"/> de su nombre.</summary>
+    public static string LayoutTag(InputLayout layout) =>
+        KeyboardLayoutAbbreviations.For(layout.Klid) ?? LayoutTag(layout.LayoutName);
 
     /// <summary>
-    /// Tres letras como el indicador de Windows: las 3 primeras letras del nombre nativo del idioma (sin el país entre paréntesis ni
+    /// ¿Es el nombre de UI Automation del indicador de entrada de la barra de Windows? Es un botón de la bandeja cuyo nombre, en varias
+    /// líneas, lleva el nombre de la distribución activa en una línea propia ("Indicador de entrada de bandeja Español (México)\nLatinoamericano\n\n...").
+    /// Se compara con los nombres de las distribuciones instaladas (salen del mismo recurso de Windows, en su idioma), así no depende del idioma de Windows.
+    /// </summary>
+    public static bool IsInputIndicatorName(string automationName, IEnumerable<string> layoutNames)
+    {
+        string[] lines = automationName.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length < 2) return false;
+        var names = layoutNames.Where(n => n.Trim().Length > 0).Select(n => n.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return lines.Skip(1).Any(names.Contains);
+    }
+
+    /// <summary>
+    /// Respaldo de <see cref="Code"/> cuando no hay abreviatura de Windows: las 3 primeras letras del nombre nativo del idioma (sin el país entre paréntesis ni
     /// coma), sin diacríticos y en mayúsculas: español → ESP, Português → POR, Deutsch → DEU. Con menos de 3 letras, las que haya.
     /// </summary>
     public static string Abbreviation(string nativeName)
@@ -57,7 +84,7 @@ public static class LanguageText
     }
 
     /// <summary>
-    /// Etiqueta corta de una distribución (máx. 4 caracteres): con 2 o más palabras, sus iniciales en mayúsculas ("Latinoamericano" es una
+    /// Respaldo de <see cref="LayoutTag(InputLayout)"/> para distribuciones sin etiqueta de Windows. Etiqueta corta (máx. 4 caracteres): con 2 o más palabras, sus iniciales en mayúsculas ("Latinoamericano" es una
     /// sola; "Estados Unidos-Internacional" → "EUI"); con una, sus 4 primeras letras ("Dvorak" → "DVOR"). Sin diacríticos.
     /// </summary>
     public static string LayoutTag(string layoutName)

@@ -14,13 +14,13 @@ namespace ZeroBar.App.Widgets;
 internal sealed class BluetoothView : GlyphStatusView
 {
     private readonly BluetoothWatcher _bluetooth;
-    private readonly FlyoutHost _flyout;
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
     private BluetoothSnapshot? _shown;
 
     public BluetoothView(WidgetInstance instance, WidgetContext context) : base(instance, context, BluetoothText.Glyph)
     {
         _bluetooth = context.Services.Bluetooth;
-        _flyout = new FlyoutHost(context, Cell, new BluetoothPanel(_bluetooth));
+        _flyout = IsNativeTwin ? null : new FlyoutHost(context, Cell, new BluetoothPanel(_bluetooth));
     }
 
     protected override void Attach()
@@ -39,5 +39,5 @@ internal sealed class BluetoothView : GlyphStatusView
         Show(BluetoothText.Glyph, BluetoothText.Tooltip(snapshot, L.Current), BluetoothText.IsDimmed(snapshot));
     }
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
 }

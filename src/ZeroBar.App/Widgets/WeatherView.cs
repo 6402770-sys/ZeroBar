@@ -21,7 +21,7 @@ internal sealed class WeatherView : ClickableCellView
 {
     private readonly WeatherService _weather;
     private readonly WeatherLocation? _city;
-    private readonly FlyoutHost _flyout;
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
     private readonly TextBlock _glyph, _temp;
     private bool _loaded;
 
@@ -38,7 +38,7 @@ internal sealed class WeatherView : ClickableCellView
         _weather = context.Services.Weather;
         _city = WidgetOptions.WeatherCity(instance);
         _weather.Configure(_city, WidgetOptions.WeatherUnitsOf(instance)); // en el constructor: el primer ancho ya sale con el dato del caché
-        _flyout = new FlyoutHost(context, Cell, new WeatherPanel(_weather, _city, PickCity));
+        _flyout = IsNativeTwin ? null : new FlyoutHost(context, Cell, new WeatherPanel(_weather, _city, PickCity));
         Apply(_weather.Current, notifyWidth: false);
         Cell.MouseEnter += (_, _) => RefreshTip();
         Loaded += (_, _) =>
@@ -53,7 +53,7 @@ internal sealed class WeatherView : ClickableCellView
             if (s_reopenId == Instance.Id)
             {
                 s_reopenId = null;
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (_loaded) _flyout.Open(); });
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (_loaded) _flyout?.Open(); });
             }
         };
         Unloaded += (_, _) =>
@@ -101,7 +101,15 @@ internal sealed class WeatherView : ClickableCellView
     private void RefreshTip(WeatherState state) =>
         SetTip(_city is null ? WeatherText.ChooseCityTip(L.Current) : WeatherText.Tooltip(_city.Name, state, DateTimeOffset.UtcNow, L.Current));
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
+
+    // Clima de Windows sin ciudad: el panel de Widgets de Windows no sabe de esta celda vacía; se mandan los ajustes del widget para elegirla.
+    protected override bool OnNativeClick()
+    {
+        if (_city is not null) return false;
+        Context.Services.OpenWidgetSettings(Instance.Id);
+        return true;
+    }
 
     /// <summary>
     /// Se eligió una ciudad en el panel: se cierra el panel y se guarda. Guardar reconstruye las vistas del widget (esta se destruye), así que
@@ -111,8 +119,8 @@ internal sealed class WeatherView : ClickableCellView
     {
         bool same = _city is not null && _city.Key == location.Key && _city.Name == location.Name;
         if (!same) s_reopenId = Instance.Id; // misma ciudad: no se guarda nada ni se reconstruye, la marca quedaría colgada
-        _flyout.FocusFrame(); // la caja se va con el panel: el foco no puede quedar sin dueño mientras se cierra
-        _flyout.Close();
+        _flyout?.FocusFrame(); // la caja se va con el panel: el foco no puede quedar sin dueño mientras se cierra
+        _flyout?.Close();
         if (same) return;
         Context.Services.SetWidgetSettings(Instance.Id, WidgetOptions.WeatherCityValues(location));
     }

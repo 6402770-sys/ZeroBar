@@ -83,7 +83,50 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-11: bandeja, clic izquierdo y menú del clic derecho. PROBADO en vivo por el usuario; SIN commitear; NO instalado (corre el build Release de bin)
+### 2026-12-11: panel del reloj rediseñado. Hecho con tests; SIN probar en vivo ni commitear
+- Diseño aprobado (boceto + el usuario eligió las 4 partes). `ClockPanel`: segundos chicos (tic de 1 s solo con el panel abierto),
+  semana ISO, "Hoy", días elegibles con "en N días", vista de 12 meses, columna de semana, otros relojes (hasta 3, ajuste `zones` del
+  reloj = líneas `Id|nombre`, UI en Widgets → Reloj), pie con "Ajustes de fecha y hora" + "Notificaciones de Windows". Core
+  `Status/ClockInfo.cs` y `ClockZones.cs`. 1617 tests, Release 0 warnings.
+- La "barrita" a la izquierda del panel viejo: no se encontró nada en el panel que la dibuje; probablemente algo de atrás que se
+  ve a través del panel translúcido. Ver en vivo si sigue.
+- El arrastre para descartar notificaciones (a la derecha, 40 % del ancho) lo probó el usuario: "anda bien".
+- Le gustó el panel nuevo. Fondo oscuro de barra y paneles pasado de `#1C1E24` (azulado) a `#202020` (gris neutro), a pedido; `BarPalette.DarkBackground`.
+- Widgets "X de Windows" (8: clockwin, volumewin, networkwin, bluetoothwin, controlwin, languagewin, switcherwin, weatherwin): misma celda
+  que el propio, clic = lo nativo (`App/Widgets/NativeTwinClick.cs`, `WidgetTypes.NativeTwinOf`). 1639 tests. Falta probar en vivo:
+  `ms-availablenetworks:`, Win+W / Win+Espacio por SendInput, y el alternar de Configuración rápida (cierra con Win+A).
+- Ronda 2 tras la prueba del usuario: Clima de Windows anda (sin ciudad ahora abre sus ajustes); Configuración rápida es
+  `ControlCenterWindow` de ShellHost en 26300 (no ShellExperienceHost): ahora la detecta para cerrarla; Bluetooth de Windows abre
+  `ms-settings:bluetooth` (no hay URI a la página de Bluetooth de la Config. rápida); Vista de tareas con Win+Tab (el CLSID no hacía
+  nada).
+- Idioma de Windows: el panel nativo NO se puede abrir con ZeroBar corriendo (UI Automation ve 0 íconos con la barra nativa oculta;
+  `IInputSwitchControl` de InputSwitch.dll da E_ACCESSDENIED con el cliente de escritorio, probablemente exige UIAccess; los otros
+  clientes abren el panel viejo de Win10). Decisión del usuario: copia idéntica dibujada por ZeroBar (`Flyouts/InputSwitchPanel.cs`,
+  cambia con `InputLanguageWatcher.Request`). Celda ESP/LAA: `Language.AbbreviatedName` + tabla KLID→texto
+  (`Core/Status/KeyboardLayoutAbbreviations.cs`). Probada: cambia bien. Arreglado después: logo de Windows dibujado (el glifo
+  E782 salía raro), devolver el primer plano ANTES de cerrar el panel, y el objetivo = la ventana del frente al abrir el panel
+  (`InputLanguageWatcher.CaptureForeground`; antes era la última ajena del gancho y traía Claude al frente). Probado: anda.
+- Config. rápida, segundo clic: abierta por URI NO toma el foco (no se cierra con nada y la detección por primer plano fallaba).
+  Ahora Volumen/Red/Config. rápida de Windows abren con Win+A (como la nativa: toma el foco y se cierra sola al clic fuera) y
+  `NativeWindow.IsQuickSettingsOpen` anota la `ControlCenterWindow` (invisible para EnumWindows/FindWindow) al verla en primer plano y
+  después mira si está visible. Probado por Claude con clics: abre, cierra, y cierra tras salir y volver a la celda.
+
+### 2026-12-11: widget "Notificaciones" con panel propio. Hecho con tests; SIN probar en vivo ni commitear
+- Diseño aprobado (boceto). Tipo nuevo `notifcenter` (`NotificationCenterView` + `Flyouts/NotificationCenterPanel`, 360 px): lista de
+  `UserNotificationListener` sin identidad (`Platform/Status/NotificationListSource.cs`), releída al abrir y con cada cambio del WNF
+  (sin polling); agrupada por app (Core `Status/NotificationList.cs`), ×/"Borrar"/"Borrar todo", clic = abre la app por AUMID
+  (`AppShell.LaunchAumid`) y la borra; pie con No molestar y "Centro de Windows". Sin permiso: aviso + `ms-settings:privacy-notifications`.
+  El widget viejo (`notifications`) queda igual, renombrado "Notificaciones de Windows". 1604 tests, Release 0 warnings.
+- Falta probar en vivo: si borrar funciona sin identidad (si falla, se esconden los controles de borrar), que el clic abra la app,
+  logos, permiso la primera vez, y que la lista se actualice con el panel abierto. Nunca se loguea el contenido de las notificaciones.
+
+### 2026-12-11: Presets (sección nueva de Configuración). Hecho con tests; SIN probar en vivo ni commitear
+- Diseño aprobado por el usuario (boceto) y decisiones en PLAN §Decisiones 2026-12-11. Core `Presets/` (`BarPreset`, `BuiltInPresets`,
+  `PresetApplier`), `BarSettings.Presets` / `PresetBackup`, página `Settings/Pages/PresetsPage`. 1583 tests, Release 0 warnings.
+- Corre el build de `bin` (no instalado). Falta que el usuario mire la página: tarjetas y vistas previas, "En uso", diálogo de guardar,
+  borrar, aplicar y "Volver a la barra anterior". Después: commit, y armar/instalar la versión con bandeja + presets.
+
+### 2026-12-11: bandeja, clic izquierdo y menú del clic derecho. PROBADO en vivo por el usuario; commit 6841695; NO instalado (el 0.3.1 instalado no lo tiene) (corre el build Release de bin)
 - Clic izquierdo (barra y desplegable): nunca llegaba el down a la app, solo el up (visto con un log de diagnóstico, ya sacado). En
   `TrayCellView.OnMouseUp` el `ReleaseMouseCapture` disparaba `OnLostMouseCapture` en el acto, que borraba `_leftPending` antes de
   reenviar el down. Ahora se decide antes de soltar la captura. Probado: Discord, ExitLag y Claude abren.
@@ -101,7 +144,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
   una opción, Esc en el menú, clic afuera con el menú abierto. Sin verificar: qué `idObject` reportan los menús (no se filtra por él) y apps
   con menús propios no Win32 (en ese caso el modo dura hasta que el primer plano pasa a otro proceso). Íconos de la barra: sin cambios.
 
-### 2026-12-11: fijadas duplicadas (Discord y Helium). Arreglado con tests y probado en vivo; INSTALADO como 0.3.1; SIN commitear ni publicar
+### 2026-12-11: fijadas duplicadas (Discord y Helium). Arreglado con tests y probado en vivo; INSTALADO como 0.3.1; commit 6841695, sin publicar
 - Prueba en vivo (build Release, settings reales): Helium (selector de perfiles abierto) y Discord salen una sola vez, con ícono y marca de abiertos.
   `Directory.Build.props` 0.3.1; `dist\ZeroBar-Setup-0.3.1.exe` y zip armados, Setup silencioso y relanzada con `explorer.exe` (fuera del job).
   Siguiente: commit y, si el usuario quiere, release v0.3.1. Falta probar: abrir Discord desde la fijada estando cerrado.

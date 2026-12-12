@@ -50,6 +50,10 @@ public static class WidgetOptions
         _ => "auto",
     };
 
+    /// <summary>Reloj: los otros relojes del panel (ajuste <c>zones</c>; las zonas desconocidas se descartan, hasta 3).</summary>
+    public static IReadOnlyList<ClockZone> ClockZonesOf(WidgetInstance instance) =>
+        ClockZones.Parse(instance?.Settings is { } s && s.TryGetValue(ClockZones.Key, out string? text) ? text : null);
+
     // ---- Disco: unidad de la celda ----
 
     /// <summary>Disco: la unidad de la celda ("C:"), o null para la del sistema (default). Valor ausente o inválido da null.</summary>

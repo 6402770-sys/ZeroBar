@@ -77,8 +77,8 @@ public sealed unsafe class InputLanguageWatcher : StatusWatcher<LanguageSnapshot
         InputLayout layout = KeyboardLayouts.Describe(hkl);
         int langId = (int)(hkl & 0xFFFF);
         int sameLanguage = KeyboardLayouts.Installed().Count(l => (l.Hkl & 0xFFFF) == langId);
-        return new LanguageSnapshot(hkl, LanguageText.Abbreviation(layout.LanguageName), layout.LanguageName, layout.LayoutName,
-            LanguageText.LayoutTag(layout.LayoutName), sameLanguage > 1);
+        return new LanguageSnapshot(hkl, LanguageText.Code(layout), layout.LanguageName, layout.LayoutName,
+            LanguageText.LayoutTag(layout), sameLanguage > 1);
     }
 
     /// <summary>
@@ -93,6 +93,29 @@ public sealed unsafe class InputLanguageWatcher : StatusWatcher<LanguageSnapshot
         PInvoke.SetForegroundWindow(target);
         _assumed = hkl;
         Refresh();
+        return true;
+    }
+
+    /// <summary>
+    /// Anota como objetivo la ventana en primer plano ahora (la llama el panel de idioma justo antes de abrirse; la barra es WS_EX_NOACTIVATE,
+    /// así que sigue siendo la que el usuario estaba usando). Sin esto el objetivo era la última ventana ajena que avisó el gancho, que puede ser
+    /// vieja: si el usuario estaba en una ventana de ZeroBar (el gancho salta el propio proceso), elegir un idioma traía al frente otra app.
+    /// </summary>
+    public void CaptureForeground()
+    {
+        HWND foreground = PInvoke.GetForegroundWindow();
+        if (foreground.IsNull || (nint)foreground == _target) return;
+        _target = foreground;
+        _assumed = 0;
+        Refresh(); // el idioma marcado como activo es el de esta ventana
+    }
+
+    /// <summary>Devuelve el primer plano a la ventana objetivo sin pedir cambio (se eligió el idioma que ya estaba). false si no hay ventana objetivo.</summary>
+    public bool ReturnForeground()
+    {
+        HWND target = new(_target);
+        if (_target == 0 || !PInvoke.IsWindow(target)) return false;
+        PInvoke.SetForegroundWindow(target);
         return true;
     }
 

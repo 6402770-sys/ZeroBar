@@ -72,7 +72,8 @@ public class NotificationTests
         WidgetTypes.All.Should().Contain(WidgetTypes.Notifications);
         WidgetCatalog.Name(WidgetTypes.Notifications).Should().NotBe(WidgetTypes.Notifications);
         WidgetCatalog.Glyph(WidgetTypes.Notifications).Should().Be(NotificationText.CatalogGlyph).And.NotBeEmpty();
-        WidgetTypes.All.Where(t => WidgetCatalog.Glyph(t) == NotificationText.CatalogGlyph).Should().Equal(WidgetTypes.Notifications);
+        // El widget "Notificaciones" (panel propio, T17d2) comparte la campana a propósito: es la única repetición de glifo del catálogo.
+        WidgetTypes.All.Where(t => WidgetCatalog.Glyph(t) == NotificationText.CatalogGlyph).Should().Equal(WidgetTypes.Notifications, WidgetTypes.NotificationCenter);
         BarPreviewLayout.ApproxWidth(WidgetTypes.Notifications, 48).Should().BeGreaterThan(0);
     }
 }

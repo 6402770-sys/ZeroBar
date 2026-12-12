@@ -42,14 +42,14 @@ internal abstract class GlyphStatusView : ClickableCellView
 internal sealed class VolumeView : GlyphStatusView
 {
     private readonly Platform.Status.AudioEndpointWatcher _audio;
-    private readonly FlyoutHost _flyout;
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
     private VolumeSnapshot? _shown;
     private int _wheel;
 
     public VolumeView(WidgetInstance instance, WidgetContext context) : base(instance, context, VolumeText.Glyph(VolumeSnapshot.NoDevice))
     {
         _audio = context.Services.Audio;
-        _flyout = new FlyoutHost(context, Cell, new VolumePanel(_audio));
+        _flyout = IsNativeTwin ? null : new FlyoutHost(context, Cell, new VolumePanel(_audio));
         Cell.MouseWheel += OnWheel;
     }
 
@@ -80,20 +80,20 @@ internal sealed class VolumeView : GlyphStatusView
         _audio.ChangeVolume(notches);
     }
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
 }
 
 /// <summary>Red: glifo por tipo y barras de señal, tooltip con el nombre y el acceso a Internet, clic = panel propio (<see cref="WifiPanel"/>: interruptor del radio, conexión actual y redes cercanas). Las barras no avisan: se relee al pasar el mouse.</summary>
 internal sealed class NetworkView : GlyphStatusView
 {
     private readonly Platform.Status.NetworkStatusWatcher _network;
-    private readonly FlyoutHost _flyout;
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
     private NetworkSnapshot? _shown;
 
     public NetworkView(WidgetInstance instance, WidgetContext context) : base(instance, context, NetworkText.Glyph(NetworkSnapshot.Disconnected))
     {
         _network = context.Services.Network;
-        _flyout = new FlyoutHost(context, Cell, new WifiPanel(context.Services.Wifi, _network));
+        _flyout = IsNativeTwin ? null : new FlyoutHost(context, Cell, new WifiPanel(context.Services.Wifi, _network));
         Cell.MouseEnter += (_, _) => _network.Refresh();
     }
 
@@ -113,7 +113,7 @@ internal sealed class NetworkView : GlyphStatusView
         Show(NetworkText.Glyph(snapshot), NetworkText.Tooltip(snapshot, L.Current));
     }
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
 }
 
 /// <summary>

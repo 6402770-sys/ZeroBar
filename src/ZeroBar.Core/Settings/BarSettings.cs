@@ -1,5 +1,6 @@
 using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
+using ZeroBar.Core.Presets;
 using ZeroBar.Core.Tasks;
 
 namespace ZeroBar.Core.Settings;
@@ -29,6 +30,12 @@ public sealed record BarSettings
     /// <summary>Qué íconos de la bandeja arrastró el usuario a la barra o al desplegable (ver <see cref="TraySettings"/>).</summary>
     public TraySettings Tray { get; set; } = new();
 
+    /// <summary>Presets que guardó el usuario (ver <see cref="PresetApplier"/>); los de fábrica están en <see cref="BuiltInPresets"/>. Un settings.json sin esto carga con la lista vacía.</summary>
+    public IReadOnlyList<UserPreset> Presets { get; set; } = [];
+
+    /// <summary>La barra que había antes de aplicar el último preset (para deshacer); null si no hay o ya se deshizo.</summary>
+    public PresetSnapshot? PresetBackup { get; set; }
+
     /// <summary>Copia con nulls reemplazados por defaults, números dentro de rango y zonas válidas (ver <see cref="ZoneLayout.Normalize"/>).</summary>
     public BarSettings Normalized() => this with
     {
@@ -38,6 +45,8 @@ public sealed record BarSettings
         Zones = ZoneLayout.Normalize(Zones),
         Pinned = Pinned is null ? null : PinList.Normalize(Pinned),
         Tray = (Tray ?? new()).Normalized(),
+        Presets = PresetApplier.NormalizePresets(Presets),
+        PresetBackup = PresetBackup is null ? null : PresetApplier.NormalizeSnapshot(PresetBackup),
     };
 }
 

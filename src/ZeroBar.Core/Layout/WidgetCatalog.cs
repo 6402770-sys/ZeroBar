@@ -39,26 +39,38 @@ public static class WidgetCatalog
         WidgetTypes.Control => L.T("Centro de control", "Control center"),
         WidgetTypes.Custom => L.T("Comando personalizado", "Custom command"),
         WidgetTypes.Servers => L.T("Monitor de servidores", "Server monitor"),
-        WidgetTypes.Notifications => L.T("Notificaciones", "Notifications"),
+        WidgetTypes.Notifications => L.T("Notificaciones de Windows", "Windows notifications"),
+        WidgetTypes.NotificationCenter => L.T("Notificaciones", "Notifications"),
         WidgetTypes.Updates => L.T("Actualizaciones", "Updates"),
         WidgetTypes.Wallpaper => L.T("Fondos de pantalla", "Wallpapers"),
         WidgetTypes.VsCode => L.T("VS Code", "VS Code"),
         WidgetTypes.Group => L.T("Grupo", "Group"),
         WidgetTypes.Spacer => L.T("Espaciador", "Spacer"),
         WidgetTypes.Separator => L.T("Separador", "Separator"),
+        WidgetTypes.ClockWin => L.T("Reloj de Windows", "Windows clock"),
+        WidgetTypes.VolumeWin => L.T("Volumen de Windows", "Windows volume"),
+        WidgetTypes.NetworkWin => L.T("Red de Windows", "Windows network"),
+        WidgetTypes.BluetoothWin => L.T("Bluetooth de Windows", "Windows Bluetooth"),
+        WidgetTypes.ControlWin => L.T("Configuración rápida de Windows", "Windows Quick Settings"),
+        WidgetTypes.LanguageWin => L.T("Idioma de Windows", "Windows language"),
+        WidgetTypes.SwitcherWin => L.T("Vista de tareas de Windows", "Windows Task View"),
+        WidgetTypes.WeatherWin => L.T("Clima de Windows", "Windows weather"),
         _ => type,
     };
 
-    /// <summary>Tipos de widget que abren un panel propio (FlyoutHost, o el desplegable de la bandeja y el desborde de tareas): los que tienen opacidad de panel.</summary>
+    /// <summary>
+    /// Tipos de widget que abren un panel propio (FlyoutHost, o el desplegable de la bandeja y el desborde de tareas): los que tienen opacidad de panel.
+    /// Los "X de Windows" (<see cref="WidgetTypes.NativeTwinOf"/>) abren la interfaz de Windows: no.
+    /// </summary>
     public static bool HasPanel(string type) => type is WidgetTypes.Tasks or WidgetTypes.Tray or WidgetTypes.Clock or WidgetTypes.Volume
         or WidgetTypes.Network or WidgetTypes.Media or WidgetTypes.Disk or WidgetTypes.Gpu or WidgetTypes.Traffic or WidgetTypes.Mic
         or WidgetTypes.Brightness or WidgetTypes.Bluetooth or WidgetTypes.PowerPlan or WidgetTypes.Language or WidgetTypes.RecycleBin
         or WidgetTypes.Desktops or WidgetTypes.Weather or WidgetTypes.Pomodoro or WidgetTypes.Notes or WidgetTypes.PowerMenu
-        or WidgetTypes.Switcher or WidgetTypes.Control or WidgetTypes.Servers or WidgetTypes.Updates or WidgetTypes.Wallpaper
+        or WidgetTypes.Switcher or WidgetTypes.Control or WidgetTypes.Servers or WidgetTypes.NotificationCenter or WidgetTypes.Updates or WidgetTypes.Wallpaper
         or WidgetTypes.VsCode;
 
-    /// <summary>Un carácter de Segoe Fluent Icons (vacío si el tipo no se conoce).</summary>
-    public static string Glyph(string type) => type switch
+    /// <summary>Un carácter de Segoe Fluent Icons (vacío si el tipo no se conoce). Un "X de Windows" lleva el glifo de su widget propio.</summary>
+    public static string Glyph(string type) => WidgetTypes.NativeTwinOf(type) is { } own ? Glyph(own) : type switch
     {
         WidgetTypes.Start => "",
         WidgetTypes.Tasks => "",
@@ -91,7 +103,7 @@ public static class WidgetCatalog
         WidgetTypes.Control => ControlCenterText.CatalogGlyph,
         WidgetTypes.Custom => CustomCommandText.CatalogGlyph,
         WidgetTypes.Servers => ServerMonitorText.CatalogGlyph,
-        WidgetTypes.Notifications => NotificationText.CatalogGlyph,
+        WidgetTypes.Notifications or WidgetTypes.NotificationCenter => NotificationText.CatalogGlyph,
         WidgetTypes.Updates => UpdatesText.CatalogGlyph,
         WidgetTypes.Wallpaper => WallpaperText.CatalogGlyph,
         WidgetTypes.VsCode => VsCodeText.CatalogGlyph,

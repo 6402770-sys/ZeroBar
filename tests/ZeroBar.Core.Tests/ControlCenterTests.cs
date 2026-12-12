@@ -142,7 +142,8 @@ public class ControlCenterTests
         WidgetTypes.All.Should().Contain(WidgetTypes.Control);
         WidgetCatalog.Name(WidgetTypes.Control).Should().NotBe(WidgetTypes.Control);
         WidgetCatalog.Glyph(WidgetTypes.Control).Should().Be(ControlCenterText.CatalogGlyph).And.NotBeEmpty();
-        WidgetTypes.All.Where(t => WidgetCatalog.Glyph(t) == ControlCenterText.CatalogGlyph).Should().Equal(WidgetTypes.Control);
+        // Su "X de Windows" (controlwin) lleva el mismo glifo a propósito.
+        WidgetTypes.All.Where(t => WidgetCatalog.Glyph(t) == ControlCenterText.CatalogGlyph).Should().Equal(WidgetTypes.Control, WidgetTypes.ControlWin);
         BarPreviewLayout.ApproxWidth(WidgetTypes.Control, 48).Should().BeGreaterThan(0);
     }
 }

@@ -81,8 +81,7 @@ public sealed class AppShell : IAppShell, IDisposable
                 }
                 else if (app.AppUserModelId.Length > 0)
                 {
-                    // Como el Inicio: explorer resuelve el AUMID (Store o escritorio) con sus argumentos y UAC.
-                    Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + app.AppUserModelId) { UseShellExecute = false })?.Dispose();
+                    StartAumid(app.AppUserModelId);
                 }
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { /* el usuario canceló el UAC */ }
@@ -92,6 +91,26 @@ public sealed class AppShell : IAppShell, IDisposable
             }
         });
     }
+
+    /// <summary>
+    /// Abre una app por su AUMID (Store o escritorio) igual que las fijadas sin ruta de <see cref="Launch"/>: cede el primer plano y lanza en el
+    /// pool. Lo usa el panel de Notificaciones. No lanza; un AUMID que el shell no conoce no hace nada visible.
+    /// </summary>
+    public static void LaunchAumid(string appUserModelId)
+    {
+        if (string.IsNullOrWhiteSpace(appUserModelId)) return;
+        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY); // el panel recibió el clic: le cede el primer plano a lo que se abra
+        _ = Task.Run(() =>
+        {
+            try { StartAumid(appUserModelId); }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { /* el usuario canceló el UAC */ }
+            catch (Exception ex) { Log.Warn($"no se pudo abrir la app {appUserModelId}", ex); }
+        });
+    }
+
+    // Como el Inicio: explorer resuelve el AUMID (Store o escritorio) con sus argumentos y UAC.
+    private static void StartAumid(string appUserModelId) =>
+        Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + appUserModelId) { UseShellExecute = false })?.Dispose();
 
     // La ruta guardada puede ser de una versión que la app ya borró al actualizarse (Discord y otras de Squirrel).
     private static string CurrentPath(string path) => VersionedExe.Current(path, File.Exists, root =>

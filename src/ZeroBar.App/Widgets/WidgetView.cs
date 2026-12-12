@@ -69,6 +69,9 @@ public sealed class WidgetServices
     /// <summary>Notificaciones (T17d): conteo del centro de notificaciones por WNF; escucha al sistema solo mientras alguna vista está cargada.</summary>
     public required NotificationCountWatcher Notifications { get; init; }
 
+    /// <summary>Lista de notificaciones (T17d2): <c>UserNotificationListener</c> sin identidad; sin estado en el sistema (lee al abrir el panel y cuando WNF avisa un cambio). Una por proceso.</summary>
+    public NotificationListSource NotificationList { get; } = new();
+
     /// <summary>Actualizaciones (T17f): un servicio por proceso (Windows Update, winget, Scoop); comprueba solo con alguna vista activa (cargada y barra visible) y a pedido del panel.</summary>
     public required UpdateService Updates { get; init; }
 

@@ -16,7 +16,7 @@ namespace ZeroBar.App.Widgets;
 /// alineado a la derecha. Un solo <see cref="DispatcherTimer"/> de un disparo hasta el próximo cambio de minuto (se vuelve a armar
 /// cada vez). Se resincroniza al instante si cambia la hora del sistema o la zona horaria, al volver de la suspensión y al cambiar el
 /// formato regional (<see cref="SystemEvents"/>, que son estáticos: se sueltan al descargarse la vista). El ancho es estable: se reserva
-/// el del peor caso de los formatos actuales (<see cref="ClockText.TimeSamples"/>) para que no tiemble cada minuto. Clic = panel propio (<see cref="ClockPanel"/>: hora, fecha y calendario, con un pie al Centro de notificaciones); mientras está abierto, el tic de cada minuto y <see cref="Resync"/> también lo refrescan.
+/// el del peor caso de los formatos actuales (<see cref="ClockText.TimeSamples"/>) para que no tiemble cada minuto. Clic = panel propio (<see cref="ClockPanel"/>: hora con segundos, fecha, calendario, otros relojes del ajuste <c>zones</c> y un pie a Fecha y hora y al Centro de notificaciones; el segundero es del panel y solo corre abierto); mientras está abierto, el tic de cada minuto y <see cref="Resync"/> también lo refrescan.
 /// </summary>
 internal sealed class ClockView : ClickableCellView
 {
@@ -24,8 +24,8 @@ internal sealed class ClockView : ClickableCellView
     private readonly DateLayout _layout;
     private readonly StackPanel _text;
     private readonly DispatcherTimer _timer;
-    private readonly ClockPanel _panel = new();
-    private readonly FlyoutHost _flyout;
+    private readonly ClockPanel? _panel; // null en el "X de Windows"
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
     private bool _hooked;
 
     /// <summary>Dónde va la fecha: debajo de la hora (barra de 44 px o más), en la misma línea ("hh:mm · d/m/aaaa") o ninguna.</summary>
@@ -58,7 +58,11 @@ internal sealed class ClockView : ClickableCellView
         _date = Cells.Label("", 12, TextAlignment.Right);
         if (layout == DateLayout.TwoLines) text.Children.Add(_date);
 
-        _flyout = new FlyoutHost(context, Cell, _panel);
+        if (!IsNativeTwin)
+        {
+            _panel = new ClockPanel(WidgetOptions.ClockZonesOf(instance));
+            _flyout = new FlyoutHost(context, Cell, _panel);
+        }
 
         _timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher);
         _timer.Tick += (_, _) =>
@@ -73,7 +77,7 @@ internal sealed class ClockView : ClickableCellView
         Unloaded += (_, _) => OnUnloaded();
     }
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
 
     // ---- Ciclo de vida ----
 
@@ -129,7 +133,7 @@ internal sealed class ClockView : ClickableCellView
     {
         DateTime now = DateTime.Now;
         Update(now, CultureInfo.CurrentCulture);
-        if (_flyout.IsOpen) _panel.Refresh();
+        if (_flyout is { IsOpen: true }) _panel!.Refresh();
         _timer.Stop();
         _timer.Interval = ClockText.DelayToNextMinute(now);
         _timer.Start();

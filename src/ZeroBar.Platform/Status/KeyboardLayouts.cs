@@ -9,7 +9,7 @@ namespace ZeroBar.Platform.Status;
 
 /// <summary>
 /// Las distribuciones de teclado instaladas y su descripción (T15b): <c>GetKeyboardLayoutList</c> para la lista, el idioma por el LANGID del HKL
-/// (nombre nativo de .NET) y el nombre de la distribución del registro, <c>HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layouts\&lt;KLID&gt;</c>:
+/// (nombre nativo de .NET y abreviatura de Windows, <see cref="WindowsAbbreviation"/>) y el nombre y el KLID de la distribución del registro, <c>HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layouts\&lt;KLID&gt;</c>:
 /// <c>Layout Display Name</c> (cadena indirecta, se resuelve con <c>SHLoadIndirectString</c>: sale en el idioma de Windows) y, si falta,
 /// <c>Layout Text</c>. Los nombres no cambian mientras corre la app: se guardan por HKL.
 /// <para>
@@ -57,34 +57,53 @@ public static unsafe class KeyboardLayouts
     {
         if (s_cache.TryGetValue(hkl, out InputLayout? cached)) return cached;
         int langId = (int)(hkl & 0xFFFF);
-        var layout = new InputLayout(hkl, NativeLanguageName(langId), LayoutName(hkl));
+        CultureInfo? culture = Culture(langId);
+        (string name, uint klid) = LayoutName(hkl);
+        var layout = new InputLayout(hkl, culture?.NativeName ?? "", name, WindowsAbbreviation(culture), klid);
         s_cache[hkl] = layout;
         return layout;
     }
 
-    private static string NativeLanguageName(int langId)
+    private static CultureInfo? Culture(int langId)
     {
-        try { return CultureInfo.GetCultureInfo(langId).NativeName; }
-        catch (Exception) { return ""; } // LANGID sin cultura en .NET
+        try { return CultureInfo.GetCultureInfo(langId); }
+        catch (Exception) { return null; } // LANGID sin cultura en .NET
     }
 
-    private static string LayoutName(long hkl)
+    /// <summary>
+    /// La abreviatura con que Windows muestra el idioma en su indicador de entrada: <c>Windows.Globalization.Language.AbbreviatedName</c>
+    /// (WinRT documentada; en 26300 da ESP para es-MX y es-AR, ENG para en-US, POR, FRA, DEU, CES, igual que el indicador). Vacía si falla.
+    /// </summary>
+    private static string WindowsAbbreviation(CultureInfo? culture)
+    {
+        if (culture is null || culture.Name.Length == 0) return "";
+        try { return new Windows.Globalization.Language(culture.Name).AbbreviatedName ?? ""; }
+        catch (Exception ex)
+        {
+            Log.Warn($"idioma: no se pudo leer la abreviatura de Windows de {culture.Name}", ex);
+            return "";
+        }
+    }
+
+    // El nombre de la distribución y su KLID (0 si no se encontró la clave).
+    private static (string Name, uint Klid) LayoutName(long hkl)
     {
         try
         {
             using RegistryKey? root = Registry.LocalMachine.OpenSubKey(KeyPath);
-            if (root is null) return "";
+            if (root is null) return ("", 0);
             string? klid = KeyName(root, hkl);
-            if (klid is null) return "";
+            if (klid is null) return ("", 0);
+            uint klidValue = uint.TryParse(klid, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint parsed) ? parsed : 0;
             using RegistryKey? key = root.OpenSubKey(klid);
-            if (key is null) return "";
-            if (key.GetValue("Layout Display Name") is string indirect && Resolve(indirect) is { Length: > 0 } display) return display;
-            return key.GetValue("Layout Text") as string ?? "";
+            if (key is null) return ("", klidValue);
+            if (key.GetValue("Layout Display Name") is string indirect && Resolve(indirect) is { Length: > 0 } display) return (display, klidValue);
+            return (key.GetValue("Layout Text") as string ?? "", klidValue);
         }
         catch (Exception ex)
         {
             Log.Warn("idioma: no se pudo leer el nombre de la distribución", ex);
-            return "";
+            return ("", 0);
         }
     }
 

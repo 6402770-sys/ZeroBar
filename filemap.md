@@ -28,6 +28,9 @@ src/ZeroBar.Core/Settings/AppearanceChoices.cs — reglas de la página Aparienc
 src/ZeroBar.Core/Settings/Enums.cs — BarMode, BarEdge, AutoHideMode, BarZone y lectura tolerante de enums (EnumText, converters)
 src/ZeroBar.Core/Settings/SettingsStore.cs — carga/guardado atómico de settings.json con Changed y cuarentena de corruptos
 src/ZeroBar.Core/Settings/SettingsJsonContext.cs — source generator de System.Text.Json
+src/ZeroBar.Core/Presets/BarPreset.cs — modelos de presets: BarPreset (de fábrica, bilingüe), UserPreset (guardado por el usuario) y PresetSnapshot (respaldo para deshacer)
+src/ZeroBar.Core/Presets/BuiltInPresets.cs — los 10 presets de fábrica (apariencia + zonas, widgets sin ajustes)
+src/ZeroBar.Core/Presets/PresetApplier.cs — puro: Apply (respaldo, opacidad de paneles, ajustes de widgets por tipo), RestoreBackup, SaveCurrent, Delete, Matches ("En uso") y normalización de la lista/respaldo
 src/ZeroBar.Core/Theme/ZeroTheme.cs — tema compartido Zero (modo, acento, fondo): lectura tolerante y escritura atómica
 src/ZeroBar.Core/Geometry/BarGeometry.cs — geometría pura: ventana, rect reservado, superficies, regiones de hit-test, slots de zona, MaxZoneWidth
 src/ZeroBar.Core/Geometry/BarPreview.cs — vista previa de la Configuración (T11b, pura): BarPreviewLayout.Compute usa BarGeometry (y FitTasks) con anchos aproximados por tipo de widget, escala al ancho de la tarjeta y devuelve superficies, marcadores y grosor del contorno
@@ -42,7 +45,7 @@ src/ZeroBar.Core/Theme/LegibilityShadow.cs — parámetros puros de la sombra de
 src/ZeroBar.Core/Theme/BackdropResolver.cs — fondo efectivo (Transparent/Solid/Acrylic/Mica) según el pedido, la transparencia del sistema y si Mica existe; EnableTransparency del registro
 src/ZeroBar.Core/Layout/ZoneLayout.cs — tipos de widget, layout por defecto, agregar/mover (Move, MoveToSlot)/quitar, SetWidgetSetting, IsPresent, SameWidgets (compara ajustes e hijos por contenido), compresión de tasks (FitTasks). Grupos (T17h): Normalize aplana un nivel y saca tasks, Flatten, Remove desagrupa, Move/SetWidgetSetting/IsPresent/CanAdd ven los hijos, MoveIntoGroup(ToSlot), AddToGroup, CanAddToGroup
 src/ZeroBar.Core/Layout/WidgetOptions.cs — claves y lectura con default de los ajustes por widget (visualizer, date, show) y sus enums y width (T15c)
-src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets)
+src/ZeroBar.Core/Layout/WidgetCatalog.cs — nombre bilingüe y glifo Segoe Fluent de cada tipo de widget (página Widgets) · los "X de Windows" (WidgetTypes.NativeTwinOf) toman el glifo de su widget propio
 src/ZeroBar.Core/Ipc/PipeProtocol.cs — comandos de los pipes (toggle-at, show-settings, reload-theme, quit, get-start-anchor y su respuesta anchor/none)
 src/ZeroBar.Core/Diagnostics/Log.cs — log a %LOCALAPPDATA%\ZeroBar\zerobar.log (rota a 1 MB, nunca lanza)
 src/ZeroBar.Core/Diagnostics/StallTracker.cs — mide tareas anidadas del hilo de UI y dice cuáles pasaron el umbral sin bombear mensajes (lo usa UiStallMonitor)
@@ -79,7 +82,7 @@ src/ZeroBar.Platform/Shell/TaskbarShowWatcher.cs — re-oculta la nativa por EVE
 src/ZeroBar.Platform/Shell/ExplorerRestartWatcher.cs — espera la muerte del Explorador vigilado (sin polling) y, solo desde entonces y hasta 30 s, un hook global temporal de EVENT_OBJECT_SHOW que avisa del Shell_TrayWnd nuevo antes de TaskbarCreated
 src/ZeroBar.Platform/Shell/WindowTouchWatcher.cs — auto-ocultar WhenTouched (T5c): hooks de eventos acotados + EnumWindows por tanda; avisa si alguna ventana toca la barra
 src/ZeroBar.Platform/Shell/ShellMessages.cs — clasifica los mensajes de ventana que le importan al shell host
-src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo
+src/ZeroBar.Platform/Shell/NativeWindow.cs — estilos, bounds en px físicos, topmost / al fondo · SendInput de Win+N / Win+A / Win+W / Win+Tab (SendWinKey) y detección del panel del shell en primer plano
 src/ZeroBar.Platform/Shell/DragWheelHook.cs — hook WH_MOUSE del propio hilo solo mientras dura un DoDragDrop: avisa la rueda (el bucle de arrastre de OLE la descarta) para scrollear la página Widgets arrastrando
 src/ZeroBar.Platform/Shell/Glass.cs — marco de DWM extendido, sin esquinas ni borde del sistema; ApplyRoundedFrame: esquinas de Windows 11 y sin borde del sistema para ventanas opacas (CsWin32)
 src/ZeroBar.Platform/Shell/WindowThumbnail.cs — miniatura en vivo de DWM de otra ventana (T18): DwmRegisterThumbnail / QuerySourceSize / UpdateProperties / Unregister (IDisposable), IsMinimized (CsWin32)
@@ -109,7 +112,7 @@ src/ZeroBar.Platform/Status/PolicyConfig.cs — IPolicyConfig (COM no documentad
 src/ZeroBar.Platform/Status/ManagedComObject.cs — objeto COM mínimo a mano (tabla virtual con UnmanagedCallersOnly) para los callbacks de Core Audio
 src/ZeroBar.Platform/Status/NetworkStatusWatcher.cs — red por WinRT (NetworkInformation.NetworkStatusChanged): tipo, SSID, barras de señal, acceso a Internet
 src/ZeroBar.Platform/Status/PowerStatusWatcher.cs — batería y ahorro de energía por WinRT (PowerManager)
-src/ZeroBar.Platform/Shell/ShellLauncher.cs — abre URIs del shell (ms-actioncenter:, ms-settings:) sin SendInput
+src/ZeroBar.Platform/Shell/ShellLauncher.cs — abre URIs del shell (ms-actioncenter:, ms-settings:) sin SendInput; AvailableNetworksUri
 src/ZeroBar.Platform/Shell/PowerActions.cs — acciones de energía y sesión (T17a), la definición única del menú Win+X y del widget Menú de apagado: Lock (LockWorkStation), Suspend/Hibernate (SetSuspendState), IsHibernateAvailable (GetPwrCapabilities.HiberFilePresent), shutdown.exe /l /r /s y Run(PowerAction)
 src/ZeroBar.Platform/Status/WifiService.cs — Wi-Fi por WinRT bajo demanda (F3): acceso/adaptador/radio, Cached, ScanAsync, ConnectAsync (nunca guarda ni loguea la contraseña), Disconnect
 src/ZeroBar.Platform/Status/MediaWatcher.cs — multimedia por WinRT (GlobalSystemMediaTransportControlsSessionManager, T10a): sesión elegida (la actual o la que el usuario fija por AUMID), instantánea Core por eventos, comandos PlayPause/Next/Previous/Seek, miniatura aparte (ReadThumbnailAsync), nombre de la app por el shell
@@ -128,6 +131,7 @@ src/ZeroBar.Platform/Status/WeatherService.cs — Clima (T15d1): WeatherHttp (un
 src/ZeroBar.Platform/Status/CustomCommandRunner.cs — ejecuta el comando del widget Comando personalizado (T17e): cmd.exe /d /s /c sin ventana, stdout y stderr en UTF-8 (hasta 64 KB), 10 s y mata el árbol de procesos
 src/ZeroBar.Platform/Status/ServerMonitor.cs — Monitor de servidores (T17e): ServerChecker (HEAD con GET de respaldo, ping, un HttpClient sin reutilizar conexiones, vencimiento del certificado en el handshake) y ServerMonitor (estado de la vista en el hilo de UI, tandas en paralelo sin solaparse, sin timer)
 src/ZeroBar.Platform/Status/NotificationCount.cs — Notificaciones (T17d): NotificationCountWatcher, StatusWatcher con WNF_SHEL_NOTIFICATION_TOTAL y WNF_SHEL_NOTIFICATIONS (NtQueryWnfStateData + RtlSubscribe/UnsubscribeWnfStateChangeNotification por [LibraryImport], 5.ª excepción de P/Invoke), suscripción solo con oyentes, callback estático [UnmanagedCallersOnly] que pide una relectura en el hilo de UI; falla = sin número
+src/ZeroBar.Platform/Status/NotificationListSource.cs — lista de notificaciones (T17d2): UserNotificationListener sin identidad (permiso, lectura de toasts con título/cuerpo/app, logos congelados por AUMID, borrar con CanRemove que se apaga al primer fallo, activar = AppShell.LaunchAumid + quitar); sin eventos ni timers
 src/ZeroBar.Platform/Status/UpdateSources.cs — fuentes de Actualizaciones (T17f): WindowsUpdateSource (WUA por CsWin32, Online false o true, drivers = opcionales), WingetSource (CLI redirigido sin ventana + WingetTable) y ScoopSource (manifests de apps y buckets, omite retenidas y nightly)
 src/ZeroBar.Platform/Status/UpdateService.cs — UpdateService (T17f): estado en el hilo de UI, las tres fuentes en paralelo con plazo, Timer de un disparo cada 6 h solo con dueños activos, CheckNow en línea; y UpdateTerminal (wt.exe o cmd.exe /k, conhost si se actualiza la terminal, PowerShell para Scoop)
 src/ZeroBar.Platform/Status/WallpaperService.cs — Fondos de pantalla (T17g): WallpaperService (IDesktopWallpaper por CsWin32 en un ComThread con plazo de 3 s: SetWallpaper(null, ruta) a todos los monitores, GetWallpaper(null) o desconocido) y ListAsync (imágenes de primer nivel de la carpeta, fuera del hilo de UI)
@@ -138,10 +142,12 @@ src/ZeroBar.Platform/Status/ComThread.cs — hilo STA con cola y plazo por llama
 src/ZeroBar.Platform/Status/QuietHours.cs — IQuietHoursSettings (COM no documentado, 4.ª excepción a "solo CsWin32"): leer/poner el perfil de No molestar por la tabla virtual (posiciones 3 y 4) en un ComThread, con la prueba de lectura
 src/ZeroBar.Platform/Status/DoNotDisturbWatcher.cs — No molestar (T15d3): modo efectivo por ToastNotificationManager.NotificationMode + NotificationModeChanged (solo con oyentes), perfil elegido por QuietHours (ByRule), ToggleAsync con confirmación por el evento en 2 s y degradación a solo lectura
 src/ZeroBar.Platform/Apps/WindowIcons.cs — ícono pequeño de una ventana ajena (WM_GETICON con tope de espera, ícono de la clase), decodificado al tamaño final y congelado (T15c)
-src/ZeroBar.Platform/Status/KeyboardLayouts.cs — distribuciones instaladas (GetKeyboardLayoutList), idioma nativo por LANGID y nombre de la distribución del registro (Layout Display Name con SHLoadIndirectString)
+src/ZeroBar.Platform/Status/KeyboardLayouts.cs — distribuciones instaladas (GetKeyboardLayoutList), idioma nativo por LANGID con su abreviatura de Windows (Windows.Globalization.Language.AbbreviatedName) y nombre y KLID de la distribución del registro (Layout Display Name con SHLoadIndirectString)
 src/ZeroBar.Platform/Memory/WorkingSet.cs — recorte del working set (SetProcessWorkingSetSizeEx -1,-1) por CsWin32 (T13c)
 src/ZeroBar.Core/Status/ClockText.cs — reloj puro: demora al próximo minuto (+20 ms), textos regionales y muestras para medir el ancho
 src/ZeroBar.Core/Status/CalendarMonth.cs — grilla pura del calendario (42 celdas, orden de días, navegación de meses acotada)
+src/ZeroBar.Core/Status/ClockInfo.cs — textos puros del panel del reloj: hora con segundos y designador, semana ISO, distancia relativa a hoy y línea del día elegido
+src/ZeroBar.Core/Status/ClockZones.cs — otros relojes del panel (ajuste zones, hasta 3): parseo/serializado robusto, etiqueta por defecto, diferencia horaria y "mañana/ayer"
 src/ZeroBar.Core/Status/VolumeStatus.cs — VolumeSnapshot, glifo, tooltip y paso de la rueda del volumen; AudioOutput y su orden
 src/ZeroBar.Core/Status/SliderMath.cs — valor (0-100 o con otro máximo) ↔ posición del slider, acotado y redondeado
 src/ZeroBar.Core/Status/NetworkStatus.cs — NetworkSnapshot, glifo y tooltip de la red
@@ -157,7 +163,8 @@ src/ZeroBar.Core/Status/MicStatus.cs — MicText (T15b): glifos E720/EC54, toolt
 src/ZeroBar.Core/Status/BrightnessStatus.cs — BrightnessSnapshot/BrightnessMonitor, BrightnessMath (rueda ±5, rango crudo DDC/CI <-> %), BrightnessWriteGate (coalescencia: una en vuelo + la última pendiente) y BrightnessText (T15b)
 src/ZeroBar.Core/Status/BluetoothStatus.cs — PairedDevice/BluetoothSnapshot (igualdad por contenido) y BluetoothText (T15b2): glifo E702, tooltip es/en, orden y unión clásico+LE por nombre
 src/ZeroBar.Core/Status/PowerPlanStatus.cs — PowerPlan/PowerPlanSnapshot y PowerPlanText (T15b2): glifo E945, texto de la celda, tooltip, orden
-src/ZeroBar.Core/Status/LanguageStatus.cs — InputLayout/LanguageSnapshot y LanguageText (T15b2): abreviatura de 3 letras sin diacríticos, etiqueta corta de la distribución, tooltip, agrupación por idioma
+src/ZeroBar.Core/Status/LanguageStatus.cs — InputLayout/LanguageSnapshot y LanguageText (T15b2): código y etiqueta como el indicador de Windows (con respaldo heurístico: 3 letras sin diacríticos, etiqueta corta), cuándo va la segunda línea (propio / "de Windows"), tooltip, agrupación por idioma, reconocer el nombre UIA del indicador nativo
+src/ZeroBar.Core/Status/KeyboardLayoutAbbreviations.cs — tabla KLID → etiqueta corta de la distribución que muestra el indicador de Windows (copiada de windowsudk.shellcommon.dll de 26300: 0000080A → LAA, 00000409 → US)
 src/ZeroBar.Core/Status/ForegroundWindowStatus.cs — ForegroundWindowSnapshot, ForegroundRules (decisión pura Track/Keep/Clear por clase, estilos y proceso), WindowTitleText y WindowControlsText (T15c)
 src/ZeroBar.Core/Status/RecycleBinStatus.cs — RecycleBinSnapshot y RecycleBinText (T15c): glifo E74D, tooltip, textos del panel, espera de 500 ms
 src/ZeroBar.Core/Status/WeatherStatus.cs — Clima (T15d1): modelos, WeatherApi (URLs y parseo de Open-Meteo con JsonDocument), WeatherCache (respuesta cruda + ciudad/unidades/hora), WeatherRefreshPolicy (30 min, retroceso 1-30 min, vejez), WeatherSearch (mínimo 3 letras, espera 400 ms), WeatherCodes (WMO a descripción bilingüe y glifo), WeatherHourly (qué 8 horas de a 3 h muestra la tira; hora local de la ciudad) y WeatherText
@@ -171,6 +178,7 @@ src/ZeroBar.Core/Status/ControlCenterStatus.cs — Centro de control (T17c): Con
 src/ZeroBar.Core/Status/CustomCommandStatus.cs — Comando personalizado (T17e): CommandOutcome, CustomCommandText (intervalos y anchos, ruta JSON con puntos por JsonDocument, primera línea, prefijo, tooltip de hasta 20 líneas, errores por código de salida, tiempo agotado o ruta ausente)
 src/ZeroBar.Core/Status/ServerMonitorStatus.cs — Monitor de servidores (T17e): ServerTarget, ServerCheck, ServerSnapshot y ServerMonitorText (leer la lista: URL, host o IP, sin duplicados, máximo 10, líneas inválidas; textos de conteo, tooltip, latencia, motivo, certificado y hora)
 src/ZeroBar.Core/Status/NotificationStatus.cs — Notificaciones (T17d): NotificationSnapshot (total, nuevas, disponible) y NotificationText (glifo E91C, número con tope 99+, tooltip es/en con plurales)
+src/ZeroBar.Core/Status/NotificationList.cs — lista de notificaciones (T17d2): NotificationAccess, NotificationItem, NotificationGroup y NotificationListText (agrupar por app, título de respaldo, hora relativa es/en, etiquetas del panel; todo puro)
 src/ZeroBar.Core/Status/UpdatesStatus.cs — Actualizaciones (T17f): UpdateEntry/UpdateSourceResult/UpdatesSnapshot (cuenta solo software; drivers opcionales aparte), UpdatesRefreshPolicy (6 h, primera a los 2 min, plazos), UpdateCommands (id seguro, comandos y armado de la terminal) y UpdatesText
 src/ZeroBar.Core/Status/WallpaperStatus.cs — Fondos de pantalla (T17g): WallpaperText (ajustes carpeta, intervalo y orden; filtro de extensiones, orden por nombre y tope de 500; siguiente fondo aleatorio sin repetir o en orden con vuelta; tooltip y mensajes)
 src/ZeroBar.Core/Status/VsCodeStatus.cs — VS Code (T17g): VsCodeRecent y VsCodeText (JSON de history.recentlyOpenedPathsList: carpeta, archivo y workspace, local o remoto; nombre, ruta decodificada, tope por opción; argumentos de Code.exe como lista; glifos y textos)
@@ -196,6 +204,7 @@ src/ZeroBar.App/Widgets/WidgetFactory.cs — tipo de widget → vista (todas rea
 src/ZeroBar.App/Widgets/GroupView.cs — Grupo (T17h): cápsula gris (pincel Hover, radio 6, detrás de las vistas) con las vistas hijas creadas por WidgetFactory; sin hijos queda colapsado; Views expone las hijas
 src/ZeroBar.App/Widgets/FillerWidgets.cs — vistas de relleno de T5a que quedan (espaciador, separador)
 src/ZeroBar.App/Widgets/ClickableCellView.cs — base de los widgets de estado (T9): celda con hover, tooltip y clic izquierdo (el derecho sube a la barra)
+src/ZeroBar.App/Widgets/NativeTwinClick.cs — clic de los widgets "X de Windows" (clockwin, volumewin, networkwin, bluetoothwin, controlwin, languagewin, switcherwin, weatherwin): abre la interfaz nativa (URI, Win+tecla, Vista de tareas; languagewin lo resuelve LanguageView con InputSwitchPanel) y alterna como la barra de Windows; ClickableCellView lo usa en vez de OnClick y la vista no crea su panel
 src/ZeroBar.App/Widgets/GlyphStatusViews.cs — VolumeView (rueda ±2, clic = panel de volumen), NetworkView (relee al pasar el mouse; clic = panel de Wi-Fi) y BatteryView (colapsa sin batería): glifo de 16 px cambiado en el lugar, suscritos al vigilante entre Loaded y Unloaded
 src/ZeroBar.App/Widgets/MediaView.cs — multimedia en la barra (T10a): portada, visualizer de 4 barras (ajuste visualizer off = sin barras ni timer) (timer de 50 ms solo reproduciendo, visible y con animaciones), título/artista, anterior · play/pausa · siguiente, rueda = volumen; colapsa sin sesión
 src/ZeroBar.App/Widgets/MediaArt.cs — portada decodificada al tamaño final (DecodePixelWidth), congelada, como ImageBrush UniformToFill
@@ -209,7 +218,7 @@ src/ZeroBar.App/Widgets/MicView.cs — Micrófono en la barra (T15b): como Volum
 src/ZeroBar.App/Widgets/BrightnessView.cs — Brillo en la barra (T15b): glifo E706, tooltip, rueda ±5 % (coalescida), pide una lectura al cargarse, clic = BrightnessPanel
 src/ZeroBar.App/Widgets/BluetoothView.cs — Bluetooth en la barra (T15b2): glifo E702 atenuado sin radio, tooltip con conectados, clic = BluetoothPanel
 src/ZeroBar.App/Widgets/PowerPlanView.cs — Plan de energía en la barra (T15b2): glifo + nombre del plan (12 px, elipsis a 120 px), clic = PowerPlanPanel
-src/ZeroBar.App/Widgets/LanguageView.cs — Idioma en la barra (T15b2): 3 letras y, con barra >= 44 y varias distribuciones, etiqueta gris de la distribución; clic = LanguagePanel
+src/ZeroBar.App/Widgets/LanguageView.cs — Idioma en la barra (T15b2): 3 letras y, con barra >= 44 y varias distribuciones, etiqueta gris de la distribución; clic = LanguagePanel (el "Idioma de Windows": InputSwitchPanel)
 src/ZeroBar.App/Widgets/WindowTitleView.cs — Título de ventana en la barra (T15c): ícono 16 px + título 12 px, ancho fijo por la opción width, clic = activar la ventana
 src/ZeroBar.App/Widgets/WindowControlsView.cs — Controles de ventana (T15c): minimizar/maximizar-restaurar/cerrar con WM_SYSCOMMAND, cerrar rojo #C42B1C al pasar el mouse, atenuados sin ventana o sin la caja de estilo
 src/ZeroBar.App/Widgets/RecycleBinView.cs — Papelera en la barra (T15c): glifo E74D atenuado si está vacía, tooltip con cantidad y tamaño
@@ -225,7 +234,9 @@ src/ZeroBar.App/Widgets/AppLauncherView.cs — Aplicaciones en la barra (T17b): 
 src/ZeroBar.App/Widgets/ControlCenterView.cs — Centro de control en la barra (T17c): solo el glifo de ajustes rápidos y el tooltip; el clic abre ControlCenterPanel; la celda no escucha a ningún vigilante
 src/ZeroBar.App/Widgets/CustomCommandView.cs — Comando personalizado en la barra (T17e): SampledCellView con intervalo propio; ejecuta CustomCommandRunner fuera de la UI sin solaparse; texto con prefijo y puntos suspensivos, glifo atenuado sin comando, advertencia con error; el clic ejecuta ya
 src/ZeroBar.App/Widgets/ServerMonitorView.cs — Monitor de servidores en la barra (T17e): SampledCellView con intervalo propio y un ServerMonitor por vista; "3/3" en rojo crítico si hay caídos; el clic abre ServersPanel
-src/ZeroBar.App/Widgets/NotificationsView.cs — Notificaciones en la barra (T17d): glifo + total (acento si hay nuevas sin ver), clic = ms-actioncenter:, solo se redibuja la barra si cambia el número
+src/ZeroBar.App/Widgets/NotificationsView.cs — Notificaciones de Windows en la barra (T17d; antes "Notificaciones"): NotificationBellView con clic = ms-actioncenter: (alterna con Win+N), solo se redibuja la barra si cambia el número
+src/ZeroBar.App/Widgets/NotificationBellView.cs — base de las celdas de notificaciones (T17d): glifo + total por WNF (acento si hay nuevas sin ver); el clic lo define cada widget
+src/ZeroBar.App/Widgets/NotificationCenterView.cs — widget "Notificaciones" (T17d2, tipo notifcenter): la celda de NotificationBellView con clic = NotificationCenterPanel
 src/ZeroBar.App/Widgets/UpdatesView.cs — Actualizaciones en la barra (T17f): glifo + cantidad de software pendiente, atenuado si nada respondió, SetActive del servicio con la vista cargada y la barra visible; clic = panel
 src/ZeroBar.App/Widgets/WallpaperView.cs — Fondos de pantalla en la barra (T17g): WallpaperController (carpeta, orden, fondo actual, un cambio a la vez) y WallpaperView (glifo, tooltip, rueda = siguiente, clic = panel, DispatcherTimer de un disparo para el cambio automático solo con la vista cargada)
 src/ZeroBar.App/Widgets/VsCodeView.cs — VS Code en la barra (T17g): ícono de Code.exe a 20 px por TasksModel.LoadFileIconAsync, glifo atenuado si no está instalado; el clic abre VsCodePanel
@@ -238,7 +249,8 @@ src/ZeroBar.App/Widgets/Cells.cs — piezas de las vistas de relleno (celda con 
 src/ZeroBar.App/Widgets/Motion.cs — movimiento de la interfaz: Animate (animación que suelta el reloj al terminar y respeta los ajustes), entradas (fundido/desplazamiento/escala), PressVisual (hover y apretado: ícono = se achica, fila = se atenúa) y PopupMotion (aparición y cierre animados de popups)
 src/ZeroBar.App/Widgets/PopupDismiss.cs — cierre de los popups de los widgets: foco al abrir, Esc (con gancho opcional onEscape para que el contenido lo atienda primero) y pérdida de foco (clic en otra app) lo cierran (con gancho opcional close para cerrar animado)
 src/ZeroBar.App/Widgets/Flyouts/FlyoutHost.cs — base de los paneles flotantes (F1): Popup anclado a la celda, arriba/abajo según el borde, HoldBar, toggle con guarda de 250 ms, pie y botón-glifo compartidos; FlyoutContent es el contrato del contenido
-src/ZeroBar.App/Widgets/Flyouts/ClockPanel.cs — panel del reloj (F1): hora, fecha larga, calendario de 6 semanas con rueda y flechas, pie al Centro de notificaciones
+src/ZeroBar.App/Widgets/Flyouts/NotificationCenterPanel.cs — panel de Notificaciones (T17d2, 360 px): lista agrupada por app (logo, Borrar, tarjetas con título/cuerpo/hora y ×), estados vacío / sin permiso / no disponible, pie con No molestar y centro de Windows; relee al abrir y cuando WNF avisa, sin timers
+src/ZeroBar.App/Widgets/Flyouts/ClockPanel.cs — panel del reloj: hora con segundos (tic de 1 s solo abierto), fecha larga + semana ISO, encabezado (mes/año con vista de meses, Hoy, flechas), calendario con columna de semana y días clicables, línea del día elegido, otros relojes y pie doble (Fecha y hora / notificaciones)
 src/ZeroBar.App/Widgets/Flyouts/FlatSlider.cs — slider plano propio (F2): pista 4 px, pulgar 18 px, clic/arrastre con captura/rueda/teclado; ValueChanged solo por el usuario; Maximum, pasos, ReadOnly y DragCompleted (progreso de multimedia)
 src/ZeroBar.App/Widgets/Flyouts/VolumePanel.cs — panel del volumen (F2): silencio + slider + nivel, lista de salidas (clic = predeterminada), pie al mezclador; con AudioPanelKind.Input es el panel del micrófono (T15b): lista de entradas, medidor de nivel bajo el slider (timer de 50 ms y flujo de captura solo abierto), pie a Configuración de sonido
 src/ZeroBar.App/Widgets/Flyouts/MeterBar.cs — medidor de 4 px (riel + relleno acento o rojo crítico) de los paneles de Disco y GPU (T15a)
@@ -249,6 +261,7 @@ src/ZeroBar.App/Widgets/Flyouts/BrightnessPanel.cs — panel de Brillo (T15b): u
 src/ZeroBar.App/Widgets/Flyouts/BluetoothPanel.cs — panel de Bluetooth (T15b2): interruptor del radio, dispositivos emparejados (Conectado en gris, informativos), pie a ms-settings:bluetooth
 src/ZeroBar.App/Widgets/Flyouts/PowerPlanPanel.cs — panel de Plan de energía (T15b2): esquemas con marca en el activo, clic = activar sin cerrar, pie a ms-settings:powersleep
 src/ZeroBar.App/Widgets/Flyouts/LanguagePanel.cs — panel de Idioma (T15b2): distribuciones agrupadas por idioma con marca, clic = WM_INPUTLANGCHANGEREQUEST a la ventana de antes del panel, pie a ms-settings:regionlanguage
+src/ZeroBar.App/Widgets/Flyouts/InputSwitchPanel.cs — réplica dibujada del panel "Distribución del teclado" de Windows 11 (clic de languagewin): encabezado con Win + Barra espaciadora, una fila de 56 px por perfil de entrada (abreviatura, idioma, distribución; la activa con pastilla de acento), clic = cambiar como LanguagePanel, pie "Más opciones de teclado"
 src/ZeroBar.App/Widgets/Flyouts/RecycleBinPanel.cs — panel de la Papelera (T15c): cantidad y tamaño, Abrir (shell:RecycleBinFolder) y Vaciar (confirmación propia de Windows, la barra de propietaria), pie de almacenamiento
 src/ZeroBar.App/Widgets/Flyouts/WeatherPanel.cs — panel del Clima (T15d1): ciudad y "Actualizado", tiempo actual en grande, sensación/humedad/viento, tira "Por hora" (8 horas de a 3 h del día elegido), 7 días clicables en columnas fijas (tocar uno cambia la tira; el elegido queda con el fondo de hover), pie de atribución a Open-Meteo; modo búsqueda de ciudad (caja con espera de 400 ms, hasta 5 resultados) y nombre clicable para cambiarla; pide dato nuevo al abrir si tiene más de 10 min
 src/ZeroBar.App/Widgets/Flyouts/PomodoroPanel.cs — panel del Pomodoro (T15d2): fase y sesión, tiempo en 40 px, MeterBar de avance, Iniciar/Pausar/Reanudar, Reiniciar (oculto sin empezar) y Saltar; Espacio/Enter = botón principal
@@ -271,7 +284,7 @@ src/ZeroBar.App/Tray/TrayModel.cs — estado del widget de bandeja: íconos de N
 src/ZeroBar.App/Theming/ThemeService.cs — tema vigente (theme.json + claro/oscuro y acento de Windows) aplicado a recursos y a Wpf.Ui; transparencia del sistema
 src/ZeroBar.App/Theming/BarResources.cs — pinceles de la paleta como recursos de la aplicación
 src/ZeroBar.App/Live/ConfigWatcher.cs — vigila settings.json y theme.json con debounce de 200 ms; ignora los guardados propios
-src/ZeroBar.App/Settings/SettingsWindow.xaml(.cs) — ventana de Configuración (T11a): FluentWindow normal con NavigationView (General, Apariencia, Widgets, Acerca de), BringToFront, guarda al cerrar
+src/ZeroBar.App/Settings/SettingsWindow.xaml(.cs) — ventana de Configuración (T11a): FluentWindow normal con NavigationView (General, Apariencia, Widgets, Presets, Acerca de), BringToFront, guarda al cerrar
 src/ZeroBar.App/Onboarding/OnboardingWindow.xaml(.cs) — bienvenida del primer arranque (T13a): iniciar con Windows y cómo volver a la barra de Windows; guarda OnboardingShown, no modal
 src/ZeroBar.App/Settings/SettingsContext.cs — contexto de las páginas: Current, Theme (ThemeService), Monitor, Update (aplica en vivo con SettingsStore.Apply y guarda diferido 300 ms), Flush, DialogHost, Reopen, RestoreAndExit
 src/ZeroBar.App/Settings/SettingsPage.cs — enum de páginas de la Configuración
@@ -286,6 +299,7 @@ src/ZeroBar.App/Settings/BarPreviewView.cs — vista previa en vivo: dibuja con 
 src/ZeroBar.App/Settings/SettingSlider.cs — slider entero con valor numérico a la derecha; ValueChanged solo por el usuario
 src/ZeroBar.App/Settings/DesktopBrush.cs — escritorio de la vista previa: fondo de pantalla del usuario (registro o TranscodedWallpaper) o gradiente del acento
 src/ZeroBar.App/Settings/Pages/WidgetsPage.xaml(.cs) — Widgets (T11c): tres columnas de fichas con arrastrar y soltar (DragDrop de WPF + línea de inserción), ajustes del widget elegido y catálogo para agregar
+src/ZeroBar.App/Settings/Pages/PresetsPage.xaml(.cs) — Presets: tarjeta de deshacer, tarjetas de los presets de fábrica y de los guardados (vista previa con BarPreviewView en un monitor virtual de 1000×450, nombre, descripción, Aplicar, insignia "En uso", borrar) y diálogo para guardar la barra actual; todo por PresetApplier + SettingsContext.Update
 src/ZeroBar.App/Settings/WidgetCard.cs — ficha de un widget (agarradera, glifo, nombre, × al hover, borde de acento si está elegida; GroupId si está dentro de un grupo)
 src/ZeroBar.App/Settings/GroupContainer.cs — recuadro sangrado bajo la ficha de un grupo con las fichas de sus widgets, texto de vacío e indicador de inserción; destino del arrastre
 src/ZeroBar.App/Shell/ShellHost.cs — oculta la nativa, registra el AppBar, ManagedShell, pantalla completa, TaskbarCreated y restauración
@@ -309,6 +323,7 @@ tests/ZeroBar.Core.Tests/TrayTests.cs — pruebas de la bandeja: normalización 
 tests/ZeroBar.Core.Tests/StartAnchorTests.cs — pruebas de StartAnchor
 tests/ZeroBar.Core.Tests/StatusTests.cs — pruebas de T9: demora del reloj, glifos por rango (volumen, red, batería), tooltips es/en e igualdad de instantáneas
 tests/ZeroBar.Core.Tests/CalendarTests.cs — pruebas de F1: grilla del calendario (inicio de semana, bisiesto, hoy), navegación de meses y límites, color de contraste
+tests/ZeroBar.Core.Tests/ClockPanelTests.cs — panel del reloj: semana ISO, día relativo es/en, línea del día, hora con segundos, otros relojes (diferencia, mañana/ayer, parseo y límites)
 tests/ZeroBar.Core.Tests/SliderTests.cs — pruebas de F2: SliderMath (bordes, clamp, redondeo, ida y vuelta) y orden de AudioOutput
 tests/ZeroBar.Core.Tests/WifiTests.cs — pruebas de F3: WifiList.Arrange (dedupe, orden, conectada excluida, SSID vacío) y textos/glifos de WifiText es/en
 tests/ZeroBar.Core.Tests/MediaTests.cs — pruebas de T10a: MediaSnapshot (igualdad con lista), MediaTimeline (extrapolación, tope, m:ss / h:mm:ss), Visualizer (silencio, desfase por barra, ataque/caída), MediaText (es/en, nombre limpio del AUMID) y SliderMath con otro máximo
@@ -316,6 +331,7 @@ tests/ZeroBar.Core.Tests/StatsTests.cs — pruebas de T10b: CpuUsage.FromTimes (
 tests/ZeroBar.Core.Tests/SystemWidgetsTests.cs — pruebas de T15a: ByteFormat, DiskText y la opción drive, GpuUsage/GpuText, TrafficMath/TrafficMeter/TrafficText
 tests/ZeroBar.Core.Tests/MicBrightnessTests.cs — pruebas de T15b: MicText (glifos, tooltips, rueda, medidor), BrightnessMath, BrightnessWriteGate (coalescencia), BrightnessText (nombres, orden, tooltip), BrightnessSnapshot y el registro de los dos tipos
 tests/ZeroBar.Core.Tests/BluetoothPowerLanguageTests.cs — pruebas de T15b2: BluetoothText, PowerPlanText, LanguageText (abreviaturas con diacríticos, etiquetas, tooltip, agrupación), igualdad de instantáneas y registro de los 3 tipos
+tests/ZeroBar.Core.Tests/LanguageIndicatorTests.cs — pruebas del Idioma como el indicador de Windows: ESP/LAA y ENG/US de las tres distribuciones verificadas, tabla KLID → etiqueta, respaldo heurístico, segunda línea del "Idioma de Windows" y reconocimiento del nombre UIA del indicador nativo
 tests/ZeroBar.Core.Tests/WindowAndRecycleBinTests.cs — pruebas de T15c: ForegroundRules, WindowTitleText, WindowControlsText, RecycleBinText, opción width y registro de los tipos
 tests/ZeroBar.Core.Tests/WeatherTests.cs — pruebas del Clima (T15d1): parseo de las respuestas guardadas, códigos WMO (descripción y glifo día/noche), formatos, pronóstico por hora (parseo, caché vieja sin hourly, Pick, etiquetas), tooltip, decisiones de refresco y retroceso, caché, opciones y registro
 tests/ZeroBar.Core.Tests/PomodoroTests.cs — pruebas del Pomodoro (T15d2): ciclo y numeración de sesiones, pausa/reanudar, reiniciar, saltar, tick, cambio de duraciones, retardo del timer, reloj, textos, opciones y registro
@@ -326,11 +342,14 @@ tests/ZeroBar.Core.Tests/AppLauncherTests.cs — pruebas de T17b: clase de desti
 tests/ZeroBar.Core.Tests/ControlCenterTests.cs — pruebas de T17c: estados y textos de los mosaicos (Wi-Fi, Bluetooth con plural, No molestar, Micrófono), batería, subtítulo de multimedia, fila del plan y registro del widget
 tests/ZeroBar.Core.Tests/WallpaperTests.cs — pruebas de T17g: extensiones, filtro y tope, siguiente (aleatorio sin repetir, en orden con vuelta, actual desconocido), intervalo y orden, tooltip, opciones y registro del widget
 tests/ZeroBar.Core.Tests/GroupTests.cs — pruebas de T17h: tipo group y catálogo, settings con y sin children, Normalize (un nivel, tasks afuera, tipos y ids únicos con hijos), Remove/desagrupar, SetWidgetSetting, Move, MoveIntoGroup, AddToGroup, SameWidgets y vista previa
+tests/ZeroBar.Core.Tests/PresetsTests.cs — pruebas de presets: los 10 de fábrica (normalizan igual, ids únicos), Apply/RestoreBackup/SaveCurrent/Delete, ajustes de widgets por tipo, normalización, JSON viejo y de ida y vuelta, Matches
 tests/ZeroBar.Core.Tests/VsCodeTests.cs — pruebas de T17g: recientes de VS Code desde Fixtures/vscode-recents.json (local, remoto, UNC, workspace, entradas mal formadas, tope), argumentos de lanzamiento, glifos, opción y registro del widget
 tests/ZeroBar.Core.Tests/Fixtures/vscode-recents.json — muestra del valor history.recentlyOpenedPathsList de state.vscdb (hecha a mano con el formato conocido)
 tests/ZeroBar.Core.Tests/CustomCommandTests.cs — pruebas de T17e: ruta JSON, primera línea, prefijo, intervalos y anchos, errores y tooltip, registro del widget
 tests/ZeroBar.Core.Tests/ServerMonitorTests.cs — pruebas de T17e: lista de destinos (válidos, inválidos, duplicados, máximo 10), conteo, tooltip, latencia y motivos, certificado, hora y registro del widget
 tests/ZeroBar.Core.Tests/NotificationTests.cs — pruebas de T17d: número y tope, tooltip es/en (plurales, nuevas, sin conteo), HasUnseen y registro del widget
+tests/ZeroBar.Core.Tests/NativeTwinTests.cs — pruebas de los "X de Windows": registro junto a su widget propio, mapeo NativeTwinOf, nombres es/en, glifo y ancho de preview del propio, sin panel, normalizar los deja junto al propio
+tests/ZeroBar.Core.Tests/NotificationListTests.cs — pruebas de T17d2: agrupación por app (orden de grupos y de ítems, empates, sin AUMID, mayúsculas), limpieza de textos y título de respaldo, hora relativa es/en (ahora, minutos, hoy, ayer, fecha corta con año, desfase), etiquetas y registro del widget "notifcenter"
 tests/ZeroBar.Core.Tests/UpdatesTests.cs — pruebas de T17f: WingetTable (salida real del spike, ids con espacios, 2.ª tabla, spinner, nombres anchos), ScoopVersions, conteo y textos, política de 6 h, ids seguros y comandos de terminal, registro del widget
 tests/ZeroBar.Core.Tests/Fixtures/ — respuestas reales recortadas de Open-Meteo (pronóstico en °C y °F, geocodificación de Córdoba) y la salida real de winget upgrade (winget-upgrade.txt), copiadas a la salida del test
 tests/ZeroBar.Core.Tests/VirtualDesktopTests.cs — pruebas de T15c (escritorios): blob de ids, actual, nombres por defecto, rueda, vecino al eliminar, coincidencia API-registro, solo lectura y registro del tipo

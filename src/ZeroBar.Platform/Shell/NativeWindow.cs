@@ -62,19 +62,45 @@ public static class NativeWindow
     /// ¿El panel del Centro de notificaciones (y calendario) de Windows está en primer plano? Es una <c>Windows.UI.Core.CoreWindow</c> del
     /// proceso <c>ShellExperienceHost</c> (verificado en 26300; el título está traducido, así que no se mira). Solo lee datos del sistema.
     /// </summary>
-    public static unsafe bool IsNotificationCenterForeground()
+    public static bool IsNotificationCenterForeground() => IsForeground("Windows.UI.Core.CoreWindow", "ShellExperienceHost");
+
+    // La ventana de la Configuración rápida (ControlCenterWindow de ShellHost). No aparece en EnumWindows, FindWindow, EnumThreadWindows ni
+    // recorriendo el orden Z (verificado en 26300), pero sobrevive al cerrarse (queda oculta, IsWindowVisible false): se anota la primera vez
+    // que se la ve en primer plano y desde ahí basta con preguntar si está visible.
+    private static nint s_quickSettings;
+
+    /// <summary>
+    /// ¿La Configuración rápida de Windows está abierta? En 26300 es una ventana <c>ControlCenterWindow</c> del proceso <c>ShellHost</c>. Abierta
+    /// con Win+A toma el primer plano; abierta por URI no (por eso los "X de Windows" la abren con Win+A). Si está en primer plano se anota su
+    /// ventana; si no, se mira si la anotada sigue visible. Solo lee datos del sistema.
+    /// </summary>
+    public static bool IsQuickSettingsOpen()
+    {
+        HWND foreground = PInvoke.GetForegroundWindow();
+        if (IsForeground("ControlCenterWindow", "ShellHost"))
+        {
+            s_quickSettings = foreground;
+            return true;
+        }
+        HWND known = new(s_quickSettings);
+        if (s_quickSettings == 0 || !PInvoke.IsWindow(known)) return false;
+        return PInvoke.IsWindowVisible(known);
+    }
+
+    /// <summary>¿La ventana en primer plano es de la clase <paramref name="className"/> y del proceso <paramref name="processName"/>? Solo lee.</summary>
+    private static unsafe bool IsForeground(string className, string processName)
     {
         HWND h = PInvoke.GetForegroundWindow();
         if (h == HWND.Null) return false;
         char* buffer = stackalloc char[64];
         int length = PInvoke.GetClassName(h, buffer, 64);
-        if (length <= 0 || !new ReadOnlySpan<char>(buffer, length).SequenceEqual("Windows.UI.Core.CoreWindow")) return false;
+        if (length <= 0 || !new ReadOnlySpan<char>(buffer, length).SequenceEqual(className)) return false;
         uint pid = 0;
         _ = PInvoke.GetWindowThreadProcessId(h, &pid);
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById((int)pid);
-            return process.ProcessName.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase);
+            return process.ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -88,17 +114,29 @@ public static class NativeWindow
     /// ni con <c>ms-actioncenter:</c> otra vez, ni con un WM_KEYDOWN Esc posteado. Solo se llama tras un clic del usuario en el widget y con el
     /// centro en primer plano; las cuatro teclas van en un solo <c>SendInput</c> para que Win nunca quede apretada. false si no entró todo.
     /// </summary>
-    public static unsafe bool SendWinN()
+    public static bool SendWinN() => SendWinKey(VIRTUAL_KEY.VK_N);
+
+    /// <summary>Win+A: alterna la Configuración rápida de Windows (los "X de Windows" la cierran así; ver <see cref="SendWinN"/>). false si no entró todo.</summary>
+    public static bool SendWinA() => SendWinKey(VIRTUAL_KEY.VK_A);
+
+    /// <summary>Win+W: alterna el panel de Widgets de Windows (clima de Windows). false si no entró todo.</summary>
+    public static bool SendWinW() => SendWinKey(VIRTUAL_KEY.VK_W);
+
+    /// <summary>Win+Tab: alterna la Vista de tareas (la de explorer con el CLSID no hace nada sin la barra nativa). false si no entró todo.</summary>
+    public static bool SendWinTab() => SendWinKey(VIRTUAL_KEY.VK_TAB);
+
+    /// <summary>Win+<paramref name="key"/> en un solo <c>SendInput</c> (apretar Win, apretar y soltar la tecla, soltar Win), para que Win nunca quede apretada.</summary>
+    private static unsafe bool SendWinKey(VIRTUAL_KEY key)
     {
         INPUT* inputs = stackalloc INPUT[4];
-        static INPUT Key(VIRTUAL_KEY key, bool up) => new()
+        static INPUT Key(VIRTUAL_KEY vk, bool up) => new()
         {
             type = INPUT_TYPE.INPUT_KEYBOARD,
-            Anonymous = { ki = new KEYBDINPUT { wVk = key, dwFlags = up ? KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP : 0 } },
+            Anonymous = { ki = new KEYBDINPUT { wVk = vk, dwFlags = up ? KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP : 0 } },
         };
         inputs[0] = Key(VIRTUAL_KEY.VK_LWIN, false);
-        inputs[1] = Key(VIRTUAL_KEY.VK_N, false);
-        inputs[2] = Key(VIRTUAL_KEY.VK_N, true);
+        inputs[1] = Key(key, false);
+        inputs[2] = Key(key, true);
         inputs[3] = Key(VIRTUAL_KEY.VK_LWIN, true);
         return PInvoke.SendInput(4, inputs, sizeof(INPUT)) == 4;
     }

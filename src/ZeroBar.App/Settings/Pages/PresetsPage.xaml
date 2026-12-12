@@ -1,0 +1,38 @@
+<Page x:Class="ZeroBar.App.Settings.Pages.PresetsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroBar.App"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:s="clr-namespace:ZeroBar.App.Settings"
+      Title="{l:T 'Presets', 'Presets'}" Background="Transparent">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ZeroBar.App;component/Settings/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+    <StackPanel x:Name="Root" MaxWidth="900" Margin="24,20,24,24">
+        <s:PageHeader Title="{l:T 'Presets', 'Presets'}" Glyph="&#xE771;"
+                      Subtitle="{l:T 'Cambian la apariencia y los widgets de la barra. El tema, tus fijadas y la bandeja no se tocan.', 'They change the look and widgets of the bar. The theme, your pinned apps and the tray are left alone.'}" />
+
+        <!-- Deshacer: solo si hay una barra anterior guardada -->
+        <StackPanel x:Name="UndoHost" Margin="0,16,0,0" />
+
+        <TextBlock Text="{l:T 'Presets de ZeroBar', 'ZeroBar presets'}" Style="{StaticResource GroupHeader}" />
+        <WrapPanel x:Name="BuiltInHost" />
+
+        <Grid Margin="0,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{l:T 'Tus presets', 'Your presets'}" Style="{StaticResource GroupHeader}" />
+            <ui:Button x:Name="SaveButton" Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,4"
+                       Content="{l:T 'Guardar la barra actual', 'Save the current bar'}" Click="Save_Click" />
+        </Grid>
+        <TextBlock x:Name="EmptyText" Style="{StaticResource Secondary}" TextWrapping="Wrap"
+                   Text="{l:T 'Guardá tu barra actual para volver a ella cuando quieras.', 'Save your current bar to come back to it whenever you want.'}" />
+        <WrapPanel x:Name="UserHost" />
+    </StackPanel>
+</Page>

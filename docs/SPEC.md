@@ -145,7 +145,7 @@ Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decis
 
 ## Diseño (UI)
 - Mockup aprobado en el chat del 2026-12-05: desktop con la barra flotante oscura; modos Pegada / Flotante / Islas / Dinámica.
-- Barra: fondo `#1C1E24` al 92 % en oscuro (en claro `#F3F3F3` al 92 %), texto 13 px, íconos de app de 24 px dentro de
+- Barra: fondo `#202020` al 92 % en oscuro (gris neutro; hasta 2026-12-11 era `#1C1E24`, azulado) (en claro `#F3F3F3` al 92 %), texto 13 px, íconos de app de 24 px dentro de
   celdas de 40×40, indicador de app abierta (raya de 3×16 px abajo, acento si está en primer plano, gris si no).
 - Botón Zero: glifo de ZeroStart, 40×40, hover con relleno 8 %. Clic → `toggle-at`.
 - Tareas: clic activa / minimiza si ya está activa; clic del medio abre otra instancia; clic derecho → menú

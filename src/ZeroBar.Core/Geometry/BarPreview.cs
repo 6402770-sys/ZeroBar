@@ -205,7 +205,8 @@ public static class BarPreviewLayout
 
     private static double WidthOf(string type, WidgetSpec spec, double tasksFitted) => type == WidgetTypes.Tasks ? tasksFitted : spec.Width;
 
-    private static WidgetSpec Spec(string type, int barHeight) => type switch
+    // Un "X de Windows" mide lo mismo que su widget propio (la celda es la misma).
+    private static WidgetSpec Spec(string type, int barHeight) => WidgetTypes.NativeTwinOf(type) is { } own ? Spec(own, barHeight) : type switch
     {
         WidgetTypes.Start => new(40, PreviewMarkerKind.Icon),
         WidgetTypes.Tasks => new(TasksCell * TasksSample, PreviewMarkerKind.Tasks),
@@ -226,7 +227,7 @@ public static class BarPreviewLayout
         WidgetTypes.Apps => new(32 * 3, PreviewMarkerKind.Icon, 3),
         WidgetTypes.Custom => new(96, PreviewMarkerKind.Block),
         WidgetTypes.Servers => new(52, PreviewMarkerKind.Block),
-        WidgetTypes.Notifications => new(52, PreviewMarkerKind.Block),
+        WidgetTypes.Notifications or WidgetTypes.NotificationCenter => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Updates => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Wallpaper or WidgetTypes.VsCode => new(52, PreviewMarkerKind.Block),
         WidgetTypes.Media => new(176, PreviewMarkerKind.Block),

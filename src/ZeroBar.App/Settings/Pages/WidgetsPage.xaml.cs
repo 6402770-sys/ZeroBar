@@ -502,7 +502,9 @@ public partial class WidgetsPage : Page
         var header = new TextBlock { Text = L.T($"Ajustes de {name}", $"{name} settings"), Style = (Style)FindResource("GroupHeader") };
         SettingsHost.Children.Add(header);
 
-        switch (widget.Type)
+        // Un "X de Windows" muestra los ajustes de su widget propio que afectan a la celda (los del panel de ZeroBar no van: ese panel no existe).
+        bool nativeTwin = WidgetTypes.IsNativeTwin(widget.Type);
+        switch (WidgetTypes.NativeTwinOf(widget.Type) ?? widget.Type)
         {
             case WidgetTypes.Media:
             {
@@ -542,6 +544,7 @@ public partial class WidgetsPage : Page
                     (WidgetOptions.ClockDateValue(ClockDateMode.Auto), L.T("Automática (según el alto)", "Automatic (depends on the height)")),
                     (WidgetOptions.ClockDateValue(ClockDateMode.Always), L.T("Siempre", "Always")),
                     (WidgetOptions.ClockDateValue(ClockDateMode.Never), L.T("Nunca", "Never"))));
+                if (!nativeTwin) BuildClockZonesSettings(widget, id); // "Otros relojes" es del panel de ZeroBar
                 break;
             case WidgetTypes.Stats:
                 SettingsHost.Children.Add(ChoiceCard(
@@ -622,6 +625,123 @@ public partial class WidgetsPage : Page
         }
     }
 
+
+    // ---- Reloj: otros relojes del panel ----
+
+    private void BuildClockZonesSettings(WidgetInstance widget, string id)
+    {
+        var zones = WidgetOptions.ClockZonesOf(widget).ToList();
+        IReadOnlyList<TimeZoneInfo> all = TimeZoneInfo.GetSystemTimeZones();
+        var host = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        SettingsHost.Children.Add(host);
+
+        void Commit()
+        {
+            string value = ClockZones.Serialize(zones);
+            Ctx.Update(s => s with { Zones = ZoneLayout.SetWidgetSetting(s.Zones, id, ClockZones.Key, value.Length == 0 ? null : value) });
+        }
+
+        void Render()
+        {
+            host.Children.Clear();
+            host.Children.Add(new TextBlock { Text = L.T("Otros relojes", "Other clocks"), Margin = new Thickness(0, 0, 0, 4) });
+            host.Children.Add(new TextBlock
+            {
+                Text = L.T($"Se muestran en el panel del reloj (hasta {ClockZones.Max})", $"Shown in the clock panel (up to {ClockZones.Max})"),
+                Style = (Style)FindResource("Secondary"),
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+
+            for (int i = 0; i < zones.Count; i++)
+            {
+                int index = i;
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                System.Windows.Automation.AutomationProperties.SetName(combo, L.T("Zona horaria", "Time zone"));
+                foreach (TimeZoneInfo tz in all)
+                {
+                    var item = new ComboBoxItem { Tag = tz.Id, Content = tz.DisplayName };
+                    combo.Items.Add(item);
+                    if (tz.Id == zones[i].Id) combo.SelectedItem = item;
+                }
+                var label = new Wpf.Ui.Controls.TextBox { MaxLength = ClockZones.MaxLabel, Text = zones[i].Label, Margin = new Thickness(6, 0, 0, 0) };
+                System.Windows.Automation.AutomationProperties.SetName(label, L.T("Nombre", "Name"));
+
+                combo.SelectionChanged += (_, _) =>
+                {
+                    if (combo.SelectedItem is not ComboBoxItem { Tag: string zoneId } || zoneId == zones[index].Id) return;
+                    // Si el nombre era el de la zona anterior (no lo tocó), pasa al de la nueva.
+                    string oldDefault = TimeZoneInfo.TryFindSystemTimeZoneById(zones[index].Id, out TimeZoneInfo? old) ? ClockZones.DefaultLabel(old.DisplayName) : "";
+                    string text = label.Text.Trim();
+                    if (text.Length == 0 || text == oldDefault)
+                        text = TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out TimeZoneInfo? fresh) ? ClockZones.DefaultLabel(fresh.DisplayName) : text;
+                    label.Text = text;
+                    zones[index] = new ClockZone(zoneId, text);
+                    Commit();
+                };
+                void SaveLabel()
+                {
+                    string text = label.Text.Trim();
+                    if (text.Length == 0 && TimeZoneInfo.TryFindSystemTimeZoneById(zones[index].Id, out TimeZoneInfo? zone))
+                    {
+                        text = ClockZones.DefaultLabel(zone.DisplayName);
+                        label.Text = text;
+                    }
+                    if (text == zones[index].Label) return;
+                    zones[index] = zones[index] with { Label = text };
+                    Commit();
+                }
+                label.LostFocus += (_, _) => SaveLabel();
+                label.KeyDown += (_, e) =>
+                {
+                    if (e.Key != Key.Enter) return;
+                    e.Handled = true;
+                    SaveLabel();
+                };
+
+                var remove = new Wpf.Ui.Controls.Button
+                {
+                    Content = new TextBlock { Text = "", FontFamily = IconFont, FontSize = 12 },
+                    Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+                    ToolTip = L.T("Quitar", "Remove"),
+                    Padding = new Thickness(6),
+                    Margin = new Thickness(4, 0, 0, 0),
+                };
+                System.Windows.Automation.AutomationProperties.SetName(remove, L.T("Quitar", "Remove"));
+                remove.Click += (_, _) =>
+                {
+                    zones.RemoveAt(index);
+                    Commit();
+                    Render();
+                };
+
+                Grid.SetColumn(label, 1);
+                Grid.SetColumn(remove, 2);
+                row.Children.Add(combo);
+                row.Children.Add(label);
+                row.Children.Add(remove);
+                host.Children.Add(row);
+            }
+
+            if (zones.Count >= ClockZones.Max) return;
+            var add = new Wpf.Ui.Controls.Button { Content = L.T("Agregar reloj", "Add clock"), Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary };
+            add.Click += (_, _) =>
+            {
+                // La primera zona que todavía no está (UTC si se puede); después la cambia con el desplegable.
+                TimeZoneInfo pick = all.Prepend(TimeZoneInfo.Utc).FirstOrDefault(z => zones.All(x => x.Id != z.Id)) ?? TimeZoneInfo.Utc;
+                zones.Add(new ClockZone(pick.Id, ClockZones.DefaultLabel(pick.DisplayName)));
+                Commit();
+                Render();
+            };
+            host.Children.Add(add);
+        }
+
+        Render();
+    }
 
     // ---- Aplicaciones: lista de botones (T17b) ----
 

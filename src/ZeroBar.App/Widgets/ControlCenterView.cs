@@ -13,15 +13,15 @@ namespace ZeroBar.App.Widgets;
 /// </summary>
 internal sealed class ControlCenterView : ClickableCellView
 {
-    private readonly FlyoutHost _flyout;
+    private readonly FlyoutHost? _flyout; // null en el "X de Windows"
 
     public ControlCenterView(WidgetInstance instance, WidgetContext context)
         : base(instance, context, 32, Cells.Glyph(ControlCenterText.CatalogGlyph, 16))
     {
-        _flyout = new FlyoutHost(context, Cell, new ControlCenterPanel(context.Services, () => VisualTreeHelper.GetDpi(this).DpiScaleX));
+        _flyout = IsNativeTwin ? null : new FlyoutHost(context, Cell, new ControlCenterPanel(context.Services, () => VisualTreeHelper.GetDpi(this).DpiScaleX));
         SetTip(ControlCenterText.Tooltip(L.Current));
         Cell.MouseEnter += (_, _) => SetTip(ControlCenterText.Tooltip(L.Current)); // el idioma pudo cambiar
     }
 
-    protected override void OnClick() => _flyout.Toggle();
+    protected override void OnClick() => _flyout?.Toggle();
 }
