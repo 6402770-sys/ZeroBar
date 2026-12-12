@@ -83,6 +83,12 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
+### 2026-12-11: release v0.4.0 PUBLICADA (commit 0119fc4, pusheado). NO instalada (corre el build Release de bin)
+- https://github.com/6402770-sys/ZeroBar/releases/tag/v0.4.0 (Latest): Setup, zip y .sha256 de `dist\`, notas en `dist\notes.md`.
+  Trae todo lo de las secciones de abajo del 2026-12-11 (presets, notificaciones, calendario, widgets "de Windows", gris neutro, bandeja).
+- Siguiente: instalar el Setup si el usuario quiere; borrar `settings.json.bak-trayfix` (respaldo de las pruebas). Bug conocido sin
+  arreglar: fijadas de apps empaquetadas sin AUMID (Claude, Terminal) guardadas por ruta versionada de WindowsApps.
+
 ### 2026-12-11: panel del reloj rediseñado. Hecho con tests; SIN probar en vivo ni commitear
 - Diseño aprobado (boceto + el usuario eligió las 4 partes). `ClockPanel`: segundos chicos (tic de 1 s solo con el panel abierto),
   semana ISO, "Hoy", días elegibles con "en N días", vista de 12 meses, columna de semana, otros relojes (hasta 3, ajuste `zones` del
