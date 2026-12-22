@@ -271,3 +271,12 @@ DwmUpdateThumbnailProperties
 DwmQueryThumbnailSourceSize
 DWM_THUMBNAIL_PROPERTIES
 DWM_TNP_*
+SHParseDisplayName
+SHCreateShellItemArrayFromIDLists
+IShellItemArray
+SHAssocEnumHandlers
+IAssocHandler
+IEnumAssocHandlers
+IObjectWithAppUserModelID
+BHID_DataObject
+IDataObject

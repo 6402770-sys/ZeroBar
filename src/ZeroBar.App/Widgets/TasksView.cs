@@ -67,6 +67,30 @@ internal sealed class TasksView : WidgetView
     /// <summary>La vista previa de ventanas de este widget; null si el ajuste está apagado.</summary>
     internal TaskPreviewController? Preview => _preview;
 
+    // ---- Arrastrar algo de otra ventana sobre un botón ----
+
+    private readonly DragSpring _spring = new();
+
+    /// <summary>Un arrastre entró al botón: si se queda, trae su ventana al frente (o muestra la vista previa si tiene varias).</summary>
+    internal void FileDragEnter(TaskButtonView view)
+    {
+        _preview?.DragEnter(view);
+        _spring.Start(DragSpring.Activate, () =>
+        {
+            if (!view.IsLoaded) return;
+            TaskAction action = _model.DragHover(view.Button, view.CanPreview);
+            if (action.Kind == TaskActionKind.Preview) _preview?.OpenForDrag(view);
+            else if (action.Kind == TaskActionKind.Activate) _model.ActivateFromDrag(action.Handle);
+        });
+    }
+
+    /// <summary>El arrastre salió del botón (o se canceló).</summary>
+    internal void FileDragLeave()
+    {
+        _spring.Cancel();
+        _preview?.DragLeave();
+    }
+
     /// <summary>
     /// Toma la lista vigente del modelo (la barra lo llama en cada dibujo, antes de medir) y pone el chevron del desborde según el
     /// borde actual: la barra puede cambiar de borde sin recrear las vistas (mismo alto).
@@ -96,6 +120,7 @@ internal sealed class TasksView : WidgetView
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _model.Changed -= OnModelChanged;
+        _spring.Cancel();
         EndDropPending();
         if (_model.RectProvider == (Func<long, PixelRect?>)ButtonRectFor) _model.RectProvider = null;
         _preview?.Shutdown();
@@ -381,7 +406,8 @@ internal sealed class TasksView : WidgetView
 /// <summary>
 /// Un botón de tareas: celda de 40 × alto con el ícono de 24 y una raya de 16 × 3 abajo (acento si la app está en primer plano, gris si
 /// está abierta, naranja si pide atención). Clic izquierdo, del medio y Mayús+clic; clic derecho con menú; se arrastran para
-/// reordenarlas (las abiertas sin fijar también, y soltadas entre las fijadas se fijan). Todo lo que cambia (estado, título, ícono) se actualiza en el lugar con <see cref="Bind"/>.
+/// reordenarlas (las abiertas sin fijar también, y soltadas entre las fijadas se fijan). Un arrastre de otra ventana que se queda encima
+/// trae la app al frente, y los archivos soltados se abren con ella. Todo lo que cambia (estado, título, ícono) se actualiza en el lugar con <see cref="Bind"/>.
 /// </summary>
 internal sealed class TaskButtonView : Border
 {
@@ -417,6 +443,7 @@ internal sealed class TaskButtonView : Border
         Height = context.CellHeight;
         CornerRadius = new CornerRadius(6);
         Background = Brushes.Transparent; // no nulo: así recibe el mouse
+        AllowDrop = owner is not null; // el popup de desborde no se puede abrir durante un arrastre
         VerticalAlignment = VerticalAlignment.Center;
         UseLayoutRounding = true;
         RenderTransform = _drag;
@@ -503,6 +530,55 @@ internal sealed class TaskButtonView : Border
         base.OnMouseLeave(e);
         _press.Leave();
         _owner?.Preview?.HoverLeave(this);
+    }
+
+    // ---- Arrastrar algo de otra ventana encima ----
+
+    private IReadOnlyList<FileOpen> _dropPlan = []; // qué se abre si se suelta acá; se arma una vez al entrar (leer los datos cruza de proceso)
+
+    protected override void OnDragEnter(DragEventArgs e)
+    {
+        base.OnDragEnter(e);
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        _dropPlan = [];
+        if (DragPayload.IsOwnWidget(e.Data)) return;
+        _dropPlan = TasksModel.PlanDrop(_button, DragPayload.Files(e.Data));
+        e.Effects = DragPayload.EffectFor(e, _dropPlan.Count > 0);
+        _press.SetOver(true);
+        _owner?.FileDragEnter(this);
+    }
+
+    protected override void OnDragOver(DragEventArgs e)
+    {
+        base.OnDragOver(e);
+        e.Handled = true;
+        e.Effects = DragPayload.EffectFor(e, _dropPlan.Count > 0);
+    }
+
+    protected override void OnDragLeave(DragEventArgs e)
+    {
+        base.OnDragLeave(e);
+        e.Handled = true;
+        EndFileDrag();
+    }
+
+    protected override void OnDrop(DragEventArgs e)
+    {
+        base.OnDrop(e);
+        e.Handled = true;
+        IReadOnlyList<FileOpen> plan = _dropPlan;
+        e.Effects = DragPayload.EffectFor(e, plan.Count > 0);
+        EndFileDrag();
+        _owner?.Preview?.Dismiss();
+        if (e.Effects != DragDropEffects.None) _model.OpenDropped(plan);
+    }
+
+    private void EndFileDrag()
+    {
+        _dropPlan = [];
+        _press.Leave();
+        _owner?.FileDragLeave();
     }
 
     // ---- Clics y arrastre ----

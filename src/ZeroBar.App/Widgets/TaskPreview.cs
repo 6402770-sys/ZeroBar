@@ -88,6 +88,28 @@ internal sealed class TaskPreviewController
         if (IsOpen && _currentKey == view.Button.Key) StartHide();
     }
 
+    /// <summary>Un arrastre de otra ventana entró a <paramref name="view"/>. Abierto: cambia a ese botón si tiene varias ventanas; si no, se va.</summary>
+    public void DragEnter(TaskButtonView view)
+    {
+        _candidate = null;
+        _showTimer?.Stop();
+        _hideTimer?.Stop();
+        if (!IsOpen || _currentKey == view.Button.Key) return;
+        if (view.CanPreview && view.Button.Windows.Count > 1) Open(view);
+        else StartHide();
+    }
+
+    public void DragLeave()
+    {
+        if (IsOpen) StartHide();
+    }
+
+    /// <summary>Un arrastre se quedó sobre un botón con varias ventanas: muestra el panel para elegir en cuál soltar.</summary>
+    public void OpenForDrag(TaskButtonView view)
+    {
+        if (_currentKey != view.Button.Key) Open(view); // ya abierto al pasar desde otro botón: no se rearma
+    }
+
     /// <summary>Cierra ya y cancela lo que estaba en espera (clic, arrastre, menú).</summary>
     public void Dismiss()
     {
@@ -195,6 +217,11 @@ internal sealed class TaskPreviewController
             _model.ActivateWindow(handle);
             Dismiss();
         };
+        window.DragActivateRequested += handle =>
+        {
+            _model.ActivateFromDrag(handle);
+            Dismiss();
+        };
         window.CloseRequested += handle => _model.CloseWindow(handle); // el panel se queda; la tarjeta se va con la próxima actualización
         window.PointerEntered += () => _hideTimer?.Stop();
         window.PointerLeft += () =>
@@ -275,12 +302,31 @@ internal sealed class TaskPreviewWindow : Window
 
         MouseEnter += (_, _) => PointerEntered?.Invoke();
         MouseLeave += (_, _) => PointerLeft?.Invoke();
+
+        // Un arrastre de otra ventana: el panel no acepta nada, solo se elige una tarjeta quedándose encima. Al pasar de un elemento a otro
+        // WPF avisa la salida y la entrada juntas, así que la espera de cierre no llega a correr.
+        AllowDrop = true;
+        PreviewDragEnter += (_, _) => PointerEntered?.Invoke();
+        PreviewDragLeave += (_, _) => PointerLeft?.Invoke();
+        DragEnter += RejectDrop;
+        DragOver += RejectDrop;
     }
+
+    private static void RejectDrop(object sender, DragEventArgs e)
+    {
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private readonly DragSpring _spring = new();
 
     private const double PanelBorder = 1;
 
     /// <summary>Clic en una tarjeta: activar esa ventana.</summary>
     public event Action<long>? ActivateRequested;
+
+    /// <summary>Un arrastre de otra ventana se quedó sobre una tarjeta: activar esa ventana.</summary>
+    public event Action<long>? DragActivateRequested;
 
     /// <summary>Clic en la × de una tarjeta: cerrar esa ventana.</summary>
     public event Action<long>? CloseRequested;
@@ -337,6 +383,7 @@ internal sealed class TaskPreviewWindow : Window
     public void Present(TaskButton button, ImageSource? icon, int anchorCenterX, PixelRect bar, PixelRect work, bool above, double scale)
     {
         EnsureCreated();
+        _spring.Cancel();
         ClearThumbnails();
         _cards.Clear();
 
@@ -361,6 +408,7 @@ internal sealed class TaskPreviewWindow : Window
     /// <summary>Esconde la ventana y suelta las miniaturas.</summary>
     public void HidePanel()
     {
+        _spring.Cancel();
         ClearThumbnails();
         if (IsVisible) Hide();
     }
@@ -368,6 +416,7 @@ internal sealed class TaskPreviewWindow : Window
     /// <summary>Cierra la ventana de verdad (la vista se descargó).</summary>
     public void Destroy()
     {
+        _spring.Cancel();
         ClearThumbnails();
         try { Close(); }
         catch (Exception ex) { Log.Warn("vista previa: error al cerrar la ventana", ex); }
@@ -496,16 +545,31 @@ internal sealed class TaskPreviewWindow : Window
             Child = content,
             UseLayoutRounding = true,
         };
+        void Highlight() => card.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
+        void Unhighlight()
+        {
+            card.ClearValue(Border.BackgroundProperty);
+            card.Background = Brushes.Transparent;
+        }
         card.MouseEnter += (_, _) =>
         {
-            card.SetResourceReference(Border.BackgroundProperty, BarResources.Hover);
+            Highlight();
             close.Visibility = Visibility.Visible;
         };
         card.MouseLeave += (_, _) =>
         {
-            card.ClearValue(Border.BackgroundProperty);
-            card.Background = Brushes.Transparent;
+            Unhighlight();
             close.Visibility = Visibility.Hidden;
+        };
+        card.DragEnter += (_, _) =>
+        {
+            Highlight();
+            _spring.Start(DragSpring.Activate, () => DragActivateRequested?.Invoke(handle));
+        };
+        card.DragLeave += (_, _) =>
+        {
+            Unhighlight();
+            _spring.Cancel();
         };
         Cells.OnClick(card, () => ActivateRequested?.Invoke(handle));
 

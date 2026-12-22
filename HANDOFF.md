@@ -83,10 +83,32 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Próximo paso
 
-### 2026-12-11: release v0.4.0 PUBLICADA (commit 0119fc4, pusheado). NO instalada (corre el build Release de bin)
+### 2026-12-22: íconos de bandeja duplicados y arrastrar archivos sobre los botones. Hecho y PROBADO en vivo por Claude; SIN commitear
+- **Bandeja** (pedido: Spotify salía 3 veces). Causa: ManagedShell solo saca un ícono con `NIM_DELETE` o al pasarle el mouse con la ventana ya
+  destruida. Ahora `TrayOwnerWatcher` espera el fin de cada proceso dueño y `TraySource.RemoveDead` saca los íconos sin ventana (también en cada
+  recomputación y al abrir el desplegable). En la barra real, con una app falsa matada 7 veces: el ícono sale solo y el desplegable queda bien.
+- **Arrastre** (como la barra de Windows): quedarse 500 ms sobre un botón de tareas trae la ventana al frente; con varias, abre la vista previa y
+  quedarse sobre una tarjeta activa esa ventana. Soltar en el botón abre los archivos con esa app (`FileDrop` + `AppShell.OpenFiles`); el
+  Explorador solo acepta carpetas. Widget Aplicaciones: soltar en un programa lo abre con él; quedarse 800 ms sobre una carpeta la abre.
+  Auto-ocultar: un arrastre en el borde muestra la barra (`BarWindow.DragPresence`).
+- Apps de la Tienda: `ActivateForFile` falló con Paint (0x80270254), así que `AppShell.OpenWithPackaged` usa el manejador de "Abrir con"
+  (`SHAssocEnumHandlers` → `IAssocHandler` con el mismo AUMID → `Invoke`). Probado con Paint: 1 y 2 imágenes; un tipo que no abre no hace nada
+  (queda en el log).
+- `NativeWindow.ClaimLastInput`: evento de mouse vacío por SendInput (sin teclas) para que Windows deje cambiar el primer plano en medio de un
+  arrastre ajeno. Confirmado en vivo.
+- En vivo con ventanas de prueba propias: activar (también minimizada), vista previa con 2 ventanas, soltar en el botón, soltar en un lugar vacío
+  (no hace nada), auto-ocultar (aparece y se vuelve a esconder). 1663 tests, Release 0 warnings.
+- **Sin probar**: Spotify real, arrastrar desde el Explorador y el widget Aplicaciones en la barra (las herramientas de Claude no pueden usar esas
+  dos apps). El desborde de tareas no se abre durante un arrastre.
+- **Ojo al probar una Release de `bin`**: al abrir, `StartupSync` apunta el inicio con Windows a sí misma. Se repuso la instalada con
+  `artifacts\prueba\arranque.ps1`; correrlo después de cada apertura (o abrir la instalada, que se vuelve a anotar sola).
+- Estado de la PC: corre la de `bin\Release` (con los arreglos); la instalada sigue en 0.4.0 y es la que arranca con Windows. Scripts en
+  `artifacts\prueba` (fuera de git): `recompilar.ps1`, `log.ps1`, `arranque.ps1`. Siguiente: commit y versión 0.4.1.
+
+### 2026-12-11: release v0.4.0 PUBLICADA (commit 0119fc4, pusheado) e INSTALADA (Setup silencioso; corre la instalada)
 - https://github.com/6402770-sys/ZeroBar/releases/tag/v0.4.0 (Latest): Setup, zip y .sha256 de `dist\`, notas en `dist\notes.md`.
   Trae todo lo de las secciones de abajo del 2026-12-11 (presets, notificaciones, calendario, widgets "de Windows", gris neutro, bandeja).
-- Siguiente: instalar el Setup si el usuario quiere; borrar `settings.json.bak-trayfix` (respaldo de las pruebas). Bug conocido sin
+- Siguiente: borrar `settings.json.bak-trayfix` (respaldo de las pruebas). Bug conocido sin
   arreglar: fijadas de apps empaquetadas sin AUMID (Claude, Terminal) guardadas por ruta versionada de WindowsApps.
 
 ### 2026-12-11: panel del reloj rediseñado. Hecho con tests; SIN probar en vivo ni commitear

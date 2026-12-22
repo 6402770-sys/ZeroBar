@@ -4,6 +4,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.Shell.Common;
 using ZeroBar.Core.Diagnostics;
 using ZeroBar.Core.Tasks;
 
@@ -92,6 +93,27 @@ public sealed class AppShell : IAppShell, IDisposable
         });
     }
 
+    public void OpenFiles(PinnedApp app, IReadOnlyList<string> files)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(files);
+        if (files.Count == 0) return;
+        if (app.Path.Length > 0)
+        {
+            // A un acceso directo el shell le suma estos argumentos a los suyos.
+            if (FileDrop.Arguments(app.Arguments, files) is { } arguments) Launch(app with { Arguments = arguments });
+            else Log.Warn($"tareas: demasiados archivos para abrir con '{app.Name}' ({files.Count})");
+            return;
+        }
+        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+        _ = _sta.RunAsync(() =>
+        {
+            try { OpenWithPackaged(app.AppUserModelId, files); }
+            catch (Exception ex) { Log.Warn($"tareas: '{app.Name}' ({app.AppUserModelId}) no abrió los archivos", ex); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     /// <summary>
     /// Abre una app por su AUMID (Store o escritorio) igual que las fijadas sin ruta de <see cref="Launch"/>: cede el primer plano y lanza en el
     /// pool. Lo usa el panel de Notificaciones. No lanza; un AUMID que el shell no conoce no hace nada visible.
@@ -125,6 +147,98 @@ public sealed class AppShell : IAppShell, IDisposable
         : null;
 
     // ---- En el hilo STA ----
+
+    // Una app empaquetada no recibe rutas por la línea de comandos: se la abre como el menú "Abrir con", por el manejador que registró para
+    // cada extensión (IAssocHandler con su AUMID). ActivateForFile no sirve: las de escritorio empaquetadas (Paint) dan 0x80270254.
+    private static unsafe void OpenWithPackaged(string appUserModelId, IReadOnlyList<string> files)
+    {
+        foreach (var group in files.GroupBy(Path.GetExtension, StringComparer.OrdinalIgnoreCase))
+        {
+            IAssocHandler* handler = FindHandler(group.Key ?? "", appUserModelId);
+            if (handler is null)
+            {
+                Log.Info($"tareas: {appUserModelId} no abre archivos '{group.Key}'");
+                continue;
+            }
+            Windows.Win32.System.Com.IDataObject* data = null;
+            try
+            {
+                data = DataObjectFor([.. group]);
+                handler->Invoke(data);
+            }
+            finally
+            {
+                if (data is not null) data->Release();
+                handler->Release();
+            }
+        }
+    }
+
+    // El manejador de esa app para la extensión (con una referencia tomada); null si no la abre.
+    private static unsafe IAssocHandler* FindHandler(string extension, string appUserModelId)
+    {
+        if (extension.Length == 0) return null;
+        IEnumAssocHandlers* handlers = null;
+        try
+        {
+            if (PInvoke.SHAssocEnumHandlers(extension, ASSOC_FILTER.ASSOC_FILTER_NONE, &handlers).Failed || handlers is null) return null;
+            while (true)
+            {
+                IAssocHandler* handler = null;
+                uint fetched = 0;
+                handlers->Next(1, &handler, &fetched);
+                if (fetched == 0 || handler is null) return null;
+                if (string.Equals(AppIdOf(handler), appUserModelId, StringComparison.OrdinalIgnoreCase)) return handler;
+                handler->Release();
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+        finally { if (handlers is not null) handlers->Release(); }
+    }
+
+    private static unsafe string? AppIdOf(IAssocHandler* handler)
+    {
+        IObjectWithAppUserModelID* identity = null;
+        PWSTR text = default;
+        try
+        {
+            if (handler->QueryInterface(out identity).Failed || identity is null) return null;
+            identity->GetAppID(&text);
+            return text.ToString();
+        }
+        catch (System.Runtime.InteropServices.COMException) { return null; } // un programa sin AUMID
+        finally
+        {
+            if (text.Value is not null) PInvoke.CoTaskMemFree(text.Value);
+            if (identity is not null) identity->Release();
+        }
+    }
+
+    private static unsafe Windows.Win32.System.Com.IDataObject* DataObjectFor(IReadOnlyList<string> files)
+    {
+        var pidls = new nint[files.Count];
+        IShellItemArray* items = null;
+        try
+        {
+            for (int i = 0; i < pidls.Length; i++)
+            {
+                ITEMIDLIST* pidl;
+                PInvoke.SHParseDisplayName(files[i], null, out pidl, 0, out _).ThrowOnFailure();
+                pidls[i] = (nint)pidl;
+            }
+            fixed (nint* list = pidls)
+                PInvoke.SHCreateShellItemArrayFromIDLists((uint)pidls.Length, (ITEMIDLIST**)list, &items).ThrowOnFailure();
+            Guid handlerId = PInvoke.BHID_DataObject, iid = typeof(Windows.Win32.System.Com.IDataObject).GUID;
+            void* data = null;
+            items->BindToHandler(null, &handlerId, &iid, &data);
+            return (Windows.Win32.System.Com.IDataObject*)data;
+        }
+        finally
+        {
+            if (items is not null) items->Release();
+            foreach (nint pidl in pidls) if (pidl != 0) PInvoke.CoTaskMemFree((void*)pidl);
+        }
+    }
 
     private static unsafe string? DisplayName(string path)
     {

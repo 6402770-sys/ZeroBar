@@ -132,6 +132,15 @@ public sealed class TrayModel : IDisposable
         Schedule();
     }
 
+    /// <summary>
+    /// Saca ya los íconos de apps cerradas (la vista lo llama antes de abrir el desplegable). Casi nunca hay: salen solos cuando termina
+    /// el proceso, salvo los de uno que no se pudo vigilar.
+    /// </summary>
+    public void RemoveDead()
+    {
+        if (!_disposed && _source?.RemoveDead() > 0) Recompute();
+    }
+
     // Puede llamarse desde cualquier hilo (ManagedShell): el flag es atómico y el trabajo corre en el hilo de UI.
     private void Schedule()
     {
@@ -145,6 +154,7 @@ public sealed class TrayModel : IDisposable
         if (_disposed) return;
         try
         {
+            _source?.RemoveDead(); // antes de repartir: el ícono de una app ya cerrada saldría duplicado al reabrirla
             var items = (_source?.Snapshot() ?? []).Where(i => TrayFilter.ShouldShow(i.IsHidden, i.Guid)).ToList();
             var entries = items.Select(i => (Key: KeyOf(i), RegistryPromoted: _promoted.IsPromoted(i.Guid, i.Path))).ToList();
             TraySettings tray = _settings.Current.Tray;

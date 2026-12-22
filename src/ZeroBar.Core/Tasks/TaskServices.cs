@@ -43,6 +43,9 @@ public interface IAppShell
     /// <summary>Lanza la app (sin esperar). No lanza excepciones: los errores se loguean.</summary>
     void Launch(PinnedApp app);
 
+    /// <summary>Abre <paramref name="files"/> con la app (sin esperar), como soltarlos sobre su ícono. No lanza excepciones: los errores se loguean.</summary>
+    void OpenFiles(PinnedApp app, IReadOnlyList<string> files);
+
     /// <summary>Nombre visible de la app con ese AUMID (el del Inicio); null si el shell no la conoce.</summary>
     Task<string?> ResolveAppNameAsync(string appUserModelId);
 }

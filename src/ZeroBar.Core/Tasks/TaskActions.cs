@@ -3,7 +3,7 @@ namespace ZeroBar.Core.Tasks;
 /// <summary>Qué clic recibió un botón.</summary>
 public enum TaskClick { Primary, Middle, ShiftPrimary }
 
-public enum TaskActionKind { None, Launch, Activate, Minimize }
+public enum TaskActionKind { None, Launch, Activate, Minimize, Preview }
 
 /// <summary>Acción a ejecutar: lanzar <see cref="App"/> o activar/minimizar la ventana <see cref="Handle"/>.</summary>
 public readonly record struct TaskAction(TaskActionKind Kind, long Handle = 0, PinnedApp? App = null)
@@ -42,14 +42,10 @@ public static class TaskActions
         if (click is TaskClick.Middle or TaskClick.ShiftPrimary)
             return LaunchTarget(button) is { } app ? new TaskAction(TaskActionKind.Launch, App: app) : TaskAction.None;
 
-        var windows = button.Windows;
-        if (windows.Count == 0)
+        if (button.Windows.Count == 0)
             return button.Pin is { } pin ? new TaskAction(TaskActionKind.Launch, App: pin.App) : TaskAction.None;
 
-        // Solo deciden las ventanas "normales" (con botón de minimizar); si no hay ninguna, todas. Las otras (p. ej. el "Voice call" de
-        // WhatsApp) siguen en el grupo pero el clic primario las ignora: si una de ellas está al frente, se activa la normal más reciente.
-        var candidates = windows.Where(w => w.CanMinimize).ToList();
-        if (candidates.Count == 0) candidates = [.. windows];
+        List<TaskWindow> candidates = Candidates(button.Windows);
 
         for (int i = 0; i < candidates.Count; i++)
             if (IsFront(candidates[i], foreground))
@@ -57,10 +53,37 @@ public static class TaskActions
                     ? new TaskAction(TaskActionKind.Minimize, candidates[i].Handle)
                     : new TaskAction(TaskActionKind.Activate, candidates[(i + 1) % candidates.Count].Handle);
 
-        TaskWindow recent = candidates[0];
-        foreach (var w in candidates)
+        return new TaskAction(TaskActionKind.Activate, MostRecent(candidates).Handle);
+    }
+
+    /// <summary>
+    /// Un arrastre (un archivo, un texto) se quedó sobre el botón: trae la ventana al frente para soltar adentro, como la barra de Windows.
+    /// Con varias ventanas muestra la vista previa para elegir cuál (<see cref="TaskActionKind.Preview"/>); sin vista previa, la usada más
+    /// recientemente. Nunca minimiza ni lanza la app.
+    /// </summary>
+    public static TaskAction OnDragHover(TaskButton button, bool canPreview, long foreground = 0)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        if (button.Windows.Count == 0) return TaskAction.None;
+        if (button.Windows.Count > 1 && canPreview) return new TaskAction(TaskActionKind.Preview);
+        TaskWindow target = MostRecent(Candidates(button.Windows));
+        return IsFront(target, foreground) ? TaskAction.None : new TaskAction(TaskActionKind.Activate, target.Handle);
+    }
+
+    // Solo deciden las ventanas "normales" (con botón de minimizar); si no hay ninguna, todas. Las otras (p. ej. el "Voice call" de
+    // WhatsApp) siguen en el grupo pero el clic primario las ignora: si una de ellas está al frente, se activa la normal más reciente.
+    private static List<TaskWindow> Candidates(IReadOnlyList<TaskWindow> windows)
+    {
+        var candidates = windows.Where(w => w.CanMinimize).ToList();
+        return candidates.Count > 0 ? candidates : [.. windows];
+    }
+
+    private static TaskWindow MostRecent(IReadOnlyList<TaskWindow> windows)
+    {
+        TaskWindow recent = windows[0];
+        foreach (var w in windows)
             if (w.LastActivated > recent.LastActivated) recent = w;
-        return new TaskAction(TaskActionKind.Activate, recent.Handle);
+        return recent;
     }
 
     /// <summary>Con qué se abre otra instancia: la fijada, o lo que se sabe de su primera ventana lanzable. Null si no hay cómo.</summary>

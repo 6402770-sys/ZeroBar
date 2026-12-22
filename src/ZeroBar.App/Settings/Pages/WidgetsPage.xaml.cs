@@ -34,7 +34,7 @@ namespace ZeroBar.App.Settings.Pages;
 /// </summary>
 public partial class WidgetsPage : Page
 {
-    private const string DragFormat = "ZeroBar.WidgetId";
+    internal const string DragFormat = "ZeroBar.WidgetId";
 
     private static readonly BarZone[] AllZones = [BarZone.Left, BarZone.Center, BarZone.Right];
 

@@ -44,6 +44,7 @@ se desactiva o se desinstala.
 | Widgets de PLAN §T17 | Comando personalizado: una ejecución cada intervalo elegido (10 s a 1 h, mínimo 10 s; máximo 10 s por ejecución, nunca dos a la vez); Monitor de servidores: una tanda cada intervalo elegido (30 s a 15 min, mínimo 30 s; 5 s por destino, en paralelo); ambos solo con la vista cargada y la barra visible, fuera del hilo de UI, y el panel de servidores solo escucha abierto; el resto de los widgets de T17 no tienen timers |
 | Actualizaciones (T17f) | Cada 6 h (sin red: Windows Update `Online=false`, winget y Scoop locales; la primera, 2 min después de arrancar), solo con la vista cargada y la barra visible, en hilos del pool con plazo por fuente (Windows Update 10 s, winget 30 s, Scoop 10 s) y sin solaparse; en línea solo a pedido del botón "Buscar ahora" (60 s). Notificaciones (T17d): sin timers, suscripción WNF solo con la vista cargada |
 | Fondos de pantalla (T17g) | Un DispatcherTimer de un disparo con el intervalo elegido (15 min a 24 h) solo si "Cambiar solo" no es Nunca y la vista está cargada (no necesita la barra visible: es una acción, no un sondeo); se rearma tras cada cambio, también los manuales; el cambio corre fuera del hilo de UI (COM en su STA, plazo de 3 s). VS Code (T17g): sin timers ni vigilantes, la lista se lee al abrir el panel (máx. 2 s, fuera del hilo de UI) |
+| Arrastres sobre la barra | Un DispatcherTimer de un disparo (500 ms; 800 ms para una carpeta) solo mientras se arrastra algo encima de un botón. Bandeja: una espera del pool por proceso dueño de un ícono, sin polling |
 | Reinicio del Explorador | Sin polling: la muerte del Explorador vigilado se espera con una espera del pool (sin hilo ni timer propios). El hook global de `EVENT_OBJECT_SHOW` existe solo entre esa muerte y la aparición del `Shell_TrayWnd` nuevo (tope de 30 s, un timer de un disparo); el resto del tiempo no hay hook global |
 | Progreso del panel de multimedia | Un tick de 1 s solo con el panel abierto y la sesión reproduciendo; detenido al pausar y al cerrar el panel |
 | Vista previa de ventanas (T18) | Sin polling: solo dos timers de un disparo (400 ms de espera con el mouse quieto y 300 ms de cierre al salir) y solo con el mouse sobre un botón con ventanas; abierta, DWM actualiza las miniaturas en vivo (nosotros no capturamos nada ni hay tick); al cerrar se desregistran y la ventana (opaca, reusada) queda oculta |
@@ -149,7 +150,8 @@ Acrílico, CPU 0 en reposo y animación fluida. La decisión se anota en §Decis
   celdas de 40×40, indicador de app abierta (raya de 3×16 px abajo, acento si está en primer plano, gris si no).
 - Botón Zero: glifo de ZeroStart, 40×40, hover con relleno 8 %. Clic → `toggle-at`.
 - Tareas: clic activa / minimiza si ya está activa; clic del medio abre otra instancia; clic derecho → menú
-  (Abrir nueva ventana, Fijar/Desfijar, Cerrar ventana[s]). Arrastrar reordena las fijadas.
+  (Abrir nueva ventana, Fijar/Desfijar, Cerrar ventana[s]). Arrastrar reordena las fijadas. Arrastrar algo de otra ventana y quedarse
+  500 ms sobre un botón trae su ventana al frente (con varias, la vista previa para elegir); soltar archivos en el botón los abre con esa app.
 - Reloj: hora (y fecha si el alto ≥ 44); clic abre el centro de notificaciones (`ms-actioncenter:`).
 - Clic derecho en un lugar vacío: Configuración de ZeroBar, Administrador de tareas, Restaurar barra de Windows (sale).
 - **Configuración**: ventana FluentWindow como la de ZeroStart (mismo NavigationView, `PageHeader`, `SettingCard`,

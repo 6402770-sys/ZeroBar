@@ -57,6 +57,7 @@ public sealed class AutoHideController
         _touch = new WindowTouchWatcher(action => window.Dispatcher.BeginInvoke(action, DispatcherPriority.Background));
         _touch.Changed += OnTouchChanged;
         _window.Pointer += OnPointer;
+        _window.DragPresence += OnDragPresence;
     }
 
     /// <summary>Si la barra está oculta o ocultándose.</summary>
@@ -148,6 +149,7 @@ public sealed class AutoHideController
         _grace.Stop();
         _touch.Detach();
         _window.Pointer -= OnPointer;
+        _window.DragPresence -= OnDragPresence;
     }
 
     // ---- Eventos ----
@@ -159,20 +161,38 @@ public sealed class AutoHideController
         {
             case PointerMessage.Move:
                 if (!_tracking) _tracking = NativeWindow.TrackMouseLeave(_window.Handle);
-                if (_pointerOver && !_grace.IsEnabled) return; // lo más común: el mouse se mueve sobre la barra visible
-                _pointerOver = true;
-                _grace.Stop();
-                Evaluate(animate: true);
+                PointerEntered();
                 break;
             case PointerMessage.Leave:
                 _tracking = false;
-                if (!_pointerOver) return;
-                _pointerOver = false;
-                if (_mode == AutoHideMode.Never) return;
-                _grace.Stop();
-                _grace.Start(); // la gracia cuenta como "mouse encima" hasta que vence
+                PointerLeft();
                 break;
         }
+    }
+
+    // Un arrastre de otra ventana cuenta como el mouse encima, sin TrackMouseLeave: el mouse es del origen y avisaría la salida en el acto.
+    private void OnDragPresence(bool over)
+    {
+        if (_stopped) return;
+        if (over) PointerEntered();
+        else PointerLeft();
+    }
+
+    private void PointerEntered()
+    {
+        if (_pointerOver && !_grace.IsEnabled) return; // lo más común: el mouse se mueve sobre la barra visible
+        _pointerOver = true;
+        _grace.Stop();
+        Evaluate(animate: true);
+    }
+
+    private void PointerLeft()
+    {
+        if (!_pointerOver) return;
+        _pointerOver = false;
+        if (_mode == AutoHideMode.Never) return;
+        _grace.Stop();
+        _grace.Start(); // la gracia cuenta como "mouse encima" hasta que vence
     }
 
     private void OnTouchChanged(bool touched)

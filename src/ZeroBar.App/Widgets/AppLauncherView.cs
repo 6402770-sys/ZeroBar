@@ -10,6 +10,8 @@ using ZeroBar.Core.Layout;
 using ZeroBar.Core.Localization;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Status;
+using ZeroBar.Core.Tasks;
+using ZeroBar.Platform.Shell;
 
 namespace ZeroBar.App.Widgets;
 
@@ -18,13 +20,15 @@ namespace ZeroBar.App.Widgets;
 /// shell del archivo (20 px, <see cref="TasksModel.LoadFileIconAsync"/>: se pide fuera del hilo de UI y aparece al llegar), un globo para
 /// direcciones y un símbolo de sistema para comandos; un programa cuyo archivo no existe muestra una página atenuada. El tooltip es el nombre.
 /// Sin ítems queda una sola celda con el glifo del catálogo atenuado que abre Configuración → Widgets. El ancho solo cambia al cambiar la
-/// lista, y entonces la barra reconstruye la vista. El clic lanza con el shell (<c>UseShellExecute</c>) en un hilo aparte.
+/// lista, y entonces la barra reconstruye la vista. El clic lanza con el shell (<c>UseShellExecute</c>) en un hilo aparte. Los archivos
+/// soltados en un programa se abren con él; un arrastre que se queda sobre una carpeta la abre.
 /// </summary>
 internal sealed class AppLauncherView : WidgetView
 {
     private const double ButtonWidth = 32, IconSize = 20;
 
     private readonly TasksModel _tasks;
+    private readonly DragSpring _spring = new();
 
     public AppLauncherView(WidgetInstance instance, WidgetContext context) : base(instance, context)
     {
@@ -44,6 +48,7 @@ internal sealed class AppLauncherView : WidgetView
             foreach (LauncherItem item in items) row.Children.Add(CreateButton(item, context.CellHeight));
         }
         Child = row;
+        Unloaded += (_, _) => _spring.Cancel();
     }
 
     private Border CreateButton(LauncherItem item, double height)
@@ -78,7 +83,55 @@ internal sealed class AppLauncherView : WidgetView
         cell.Opacity = opacity;
         cell.ToolTip = item.Name;
         Cells.OnClick(cell, () => Launch(item, kind));
+        if (Directory.Exists(item.Target)) OpenOnDragHover(cell, () => Launch(item, kind));
+        else if (kind == LauncherKind.Program && FileDrop.IsLauncher(item.Target)) AcceptFiles(cell, item);
         return cell;
+    }
+
+    // Un arrastre quieto sobre una carpeta la abre, para soltar adentro (soltar en el botón no hace nada).
+    private void OpenOnDragHover(Border cell, Action open)
+    {
+        cell.AllowDrop = true;
+        cell.DragEnter += (_, e) =>
+        {
+            Reject(e);
+            if (DragPayload.IsOwnWidget(e.Data)) return;
+            _spring.Start(DragSpring.OpenFolder, () =>
+            {
+                NativeWindow.ClaimLastInput();
+                open();
+            });
+        };
+        cell.DragOver += (_, e) => Reject(e);
+        cell.DragLeave += (_, _) => _spring.Cancel();
+        static void Reject(DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+        }
+    }
+
+    private void AcceptFiles(Border cell, LauncherItem item)
+    {
+        IReadOnlyList<string> files = [];
+        cell.AllowDrop = true;
+        cell.DragEnter += (_, e) =>
+        {
+            files = DragPayload.Files(e.Data);
+            Answer(e);
+        };
+        cell.DragOver += (_, e) => Answer(e);
+        cell.Drop += (_, e) =>
+        {
+            Answer(e);
+            if (e.Effects == DragDropEffects.None) return;
+            _tasks.OpenDropped([new FileOpen(new PinnedApp { Name = item.Name, Path = item.Target, Arguments = item.Arguments }, files)]);
+        };
+        void Answer(DragEventArgs e)
+        {
+            e.Effects = DragPayload.EffectFor(e, files.Count > 0);
+            e.Handled = true;
+        }
     }
 
     private async Task LoadIcon(Image image, string path)

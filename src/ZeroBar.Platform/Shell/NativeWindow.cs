@@ -154,6 +154,17 @@ public static class NativeWindow
     /// </summary>
     public static bool BringToForeground(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    /// <summary>
+    /// Durante un arrastre el último input es del programa de origen, así que Windows no deja que la barra cambie el primer plano (la ventana
+    /// solo parpadearía). Un evento de mouse vacío (sin movimiento ni botones: no le llega a nadie) hace que el último input sea de este
+    /// proceso. Llamarlo justo antes de activar una ventana o abrir algo desde un arrastre. false si no entró.
+    /// </summary>
+    public static unsafe bool ClaimLastInput()
+    {
+        var input = new INPUT { type = INPUT_TYPE.INPUT_MOUSE };
+        return PInvoke.SendInput(1, &input, sizeof(INPUT)) == 1;
+    }
+
     /// <summary>La ventana en primer plano es de este proceso (p. ej. para saber si <see cref="BringToForeground"/> funcionó).</summary>
     public static unsafe bool IsOwnProcessForeground()
     {

@@ -250,6 +250,74 @@ public class TasksTests
     }
 
     [Fact]
+    public void Drag_hover_brings_the_window_to_front_and_never_minimizes_or_launches()
+    {
+        TaskActions.OnDragHover(Button(W(5, Code)), canPreview: true).Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+        TaskActions.OnDragHover(Button(W(5, Code, active: true, min: true)), canPreview: true).Should().Be(new TaskAction(TaskActionKind.Activate, 5));
+        TaskActions.OnDragHover(Button(W(5, Code, active: true)), canPreview: true).Should().Be(TaskAction.None);
+        TaskActions.OnDragHover(Button(W(5, Code)), canPreview: true, foreground: 5).Should().Be(TaskAction.None);
+        TaskActions.OnDragHover(new TaskButton("k", 0, Pin("Code", Code), []), canPreview: true).Should().Be(TaskAction.None);
+    }
+
+    [Fact]
+    public void Drag_hover_on_a_group_shows_the_preview_or_the_most_recent_window()
+    {
+        var group = Button(W(1, Code, last: 4), W(2, Code, last: 9), W(3, Code, last: 20, normal: false));
+        TaskActions.OnDragHover(group, canPreview: true).Kind.Should().Be(TaskActionKind.Preview);
+        TaskActions.OnDragHover(group, canPreview: false).Should().Be(new TaskAction(TaskActionKind.Activate, 2));
+        // La más reciente ya está al frente: no salta a otra (un clic sí ciclaría).
+        TaskActions.OnDragHover(Button(W(1, Code), W(2, Code, active: true, last: 9)), canPreview: false).Should().Be(TaskAction.None);
+    }
+
+    // ---- Soltar archivos en un botón ----
+
+    [Fact]
+    public void Dropped_files_open_with_the_app_of_the_button()
+    {
+        string[] files = [@"C:\a b\uno.txt", @"D:\dos.png"];
+        var pin = Pin("Code", Code);
+        FileOpen open = FileDrop.Plan(new TaskButton("k", 0, pin, []), files, _ => false).Should().ContainSingle().Subject;
+        open.App.Should().Be(pin.App);
+        open.Files.Should().Equal(files);
+
+        // Abierta sin fijar: por su exe. App de la Tienda: por su AUMID. Sin exe ni AUMID: no se acepta.
+        FileDrop.Plan(Button(W(1, Code)), files, _ => false).Single().App.Path.Should().Be(Code);
+        FileDrop.Plan(Button(W(1, "", "Fam_x!App", uwp: true)), files, _ => false).Single().App.AppUserModelId.Should().Be("Fam_x!App");
+        FileDrop.Plan(Button(W(1)), files, _ => false).Should().BeEmpty();
+        FileDrop.Plan(new TaskButton("k", 0, Pin("X", aumid: "Escritorio.Sin.Ruta"), []), files, _ => false).Should().BeEmpty();
+        FileDrop.Plan(Button(W(1, Code)), [], _ => false).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Explorer_only_accepts_folders_one_window_each()
+    {
+        FileDrop.Plan(Button(W(1, Explorer)), [@"C:\x", @"C:\y"], _ => true).Select(o => o.Files.Single()).Should().Equal(@"C:\x", @"C:\y");
+        FileDrop.Plan(Button(W(1, Explorer)), [@"C:\x", @"C:\f.txt"], f => f == @"C:\x").Should().BeEmpty();
+        // La fijada es un .lnk sin destino de archivo: se la reconoce por su AUMID y no se lanza el .lnk.
+        var pin = Pin("Explorador", aumid: "Microsoft.Windows.Explorer", path: @"C:\p\File Explorer.lnk");
+        FileDrop.Plan(new TaskButton("k", 0, pin, []), [@"C:\x"], _ => true).Single().App.Path.Should().EndWithEquivalentOf("explorer.exe");
+    }
+
+    [Fact]
+    public void Drop_arguments_are_quoted_after_the_ones_of_the_app()
+    {
+        FileDrop.Arguments("", [@"C:\a b\uno.txt"]).Should().Be("\"C:\\a b\\uno.txt\"");
+        FileDrop.Arguments(" --new ", [@"C:\a.txt", @"C:\b.txt"]).Should().Be("--new \"C:\\a.txt\" \"C:\\b.txt\"");
+        FileDrop.Arguments("", [@"D:\"]).Should().Be("\"D:\\\\\""); // la barra final va doble: si no, escapa la comilla
+        string[] many = Enumerable.Repeat(@"C:\" + new string('x', 200), 200).ToArray();
+        FileDrop.Arguments("", many).Should().BeNull();
+        FileDrop.Plan(Button(W(1, Code)), many, _ => false).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(@"C:\a\App.EXE", true)]
+    [InlineData(@"C:\a\App.lnk", true)]
+    [InlineData(@"C:\a\doc.pdf", false)]
+    [InlineData(null, false)]
+    public void Only_programs_and_shortcuts_take_dropped_files(string? path, bool expected) =>
+        FileDrop.IsLauncher(path).Should().Be(expected);
+
+    [Fact]
     public void Middle_and_shift_click_launch_another_instance()
     {
         var pin = Pin("Code", Code);

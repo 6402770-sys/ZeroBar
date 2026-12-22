@@ -6,6 +6,7 @@ using ZeroBar.Core.Geometry;
 using ZeroBar.Core.Settings;
 using ZeroBar.Core.Tasks;
 using ZeroBar.Platform.Apps;
+using ZeroBar.Platform.Shell;
 using ShellTasks = ManagedShell.WindowsTasks.Tasks;
 
 namespace ZeroBar.App.Tasks;
@@ -323,6 +324,38 @@ public sealed class TasksModel : IDisposable
 
     /// <summary>Pide cerrar la ventana por su handle (el mismo <c>Close</c> de "Cerrar ventana" del menú de un botón). Lo usa el selector de ventanas.</summary>
     public void CloseWindow(long handle) => _source?.Close(handle);
+
+    // ---- Arrastrar algo de otra ventana sobre un botón ----
+
+    /// <summary>Qué hacer con un arrastre quieto sobre el botón (ver <see cref="TaskActions.OnDragHover"/>).</summary>
+    public TaskAction DragHover(TaskButton button, bool canPreview) =>
+        TaskActions.OnDragHover(button, canPreview, _source?.ForegroundWindow() ?? 0);
+
+    /// <summary>Trae la ventana al frente en medio de un arrastre de otro programa.</summary>
+    public void ActivateFromDrag(long handle)
+    {
+        NativeWindow.ClaimLastInput();
+        ActivateWindow(handle);
+        Log.Info($"tareas: arrastre sobre un botón -> activar 0x{handle:X}");
+    }
+
+    /// <summary>Qué se abre si se sueltan <paramref name="files"/> en el botón; vacío si no se aceptan.</summary>
+    public static IReadOnlyList<FileOpen> PlanDrop(TaskButton button, IReadOnlyList<string> files) =>
+        FileDrop.Plan(button, files, System.IO.Directory.Exists);
+
+    /// <summary>Abre lo que se soltó en un botón, según <see cref="PlanDrop"/>.</summary>
+    public void OpenDropped(IReadOnlyList<FileOpen> plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (_disposed || plan.Count == 0) return;
+        try
+        {
+            Log.Info($"tareas: se soltaron {plan.Sum(p => p.Files.Count)} archivo(s) en '{plan[0].App.Name}'");
+            NativeWindow.ClaimLastInput();
+            foreach (FileOpen open in plan) _shell.OpenFiles(open.App, open.Files);
+        }
+        catch (Exception ex) { Log.Error("tareas: no se pudieron abrir los archivos soltados", ex); }
+    }
 
     public void Execute(TaskButton button, TaskMenuItem item)
     {

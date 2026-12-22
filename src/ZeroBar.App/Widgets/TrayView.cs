@@ -192,6 +192,7 @@ internal sealed class TrayView : WidgetView, ITrayDragOwner
             _popup.IsOpen = false;
             return;
         }
+        _model.RemoveDead();
         if (_overflow.Count == 0) return;
 
         EnsurePopup();

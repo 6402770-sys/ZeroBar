@@ -25,6 +25,20 @@ public partial class BarWindow : Window
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
         StateChanged += OnStateChanged;
+
+        // La ventana entera recibe los arrastres para avisar que hay uno encima; solo los botones que lo digan aceptan soltar.
+        AllowDrop = true;
+        PreviewDragEnter += (_, _) => DragPresence?.Invoke(true);
+        PreviewDragLeave += (_, _) => DragPresence?.Invoke(false);
+        PreviewDrop += (_, _) => DragPresence?.Invoke(false);
+        DragEnter += RejectDrop;
+        DragOver += RejectDrop;
+    }
+
+    private static void RejectDrop(object sender, DragEventArgs e)
+    {
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
     }
 
     public nint Handle => new WindowInteropHelper(this).Handle;
@@ -43,6 +57,12 @@ public partial class BarWindow : Window
 
     /// <summary><c>WM_MOUSEMOVE</c> / <c>WM_MOUSELEAVE</c> de la ventana (para el auto-ocultar; no se marcan como manejados).</summary>
     public event Action<PointerMessage>? Pointer;
+
+    /// <summary>
+    /// Un arrastre de otra ventana (OLE) entró a la barra (true) o salió (false). Mientras dura, el mouse es del origen y
+    /// <see cref="Pointer"/> no avisa: lo usa el auto-ocultar.
+    /// </summary>
+    public event Action<bool>? DragPresence;
 
     /// <summary>
     /// La ventana cambió de lugar, de tamaño o de orden Z (<c>WM_WINDOWPOSCHANGED</c>; el argumento dice si cambió el orden Z). La

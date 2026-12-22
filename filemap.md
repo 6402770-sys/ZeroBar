@@ -63,7 +63,8 @@ src/ZeroBar.Core/Tasks/AppIdentity.cs — identidad de una app (AUMID efectivo, 
 src/ZeroBar.Core/Tasks/VersionedExe.cs — exe en carpeta por versión (Squirrel, Discord\app-x.y.z): ruta del lanzador y con qué archivo abrir hoy la app
 src/ZeroBar.Core/Tasks/BrowserProfile.cs — si dos AUMID de un navegador Chromium son la misma app con distinto perfil
 src/ZeroBar.Core/Tasks/TaskList.cs — arma los botones: fijadas primero y después las abiertas, un botón por app
-src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar) y menú de clic derecho de un botón; PinFor y LaunchTarget
+src/ZeroBar.Core/Tasks/TaskActions.cs — clic (lanzar, activar, minimizar, ciclar), arrastre quieto encima (OnDragHover) y menú de clic derecho de un botón; PinFor y LaunchTarget
+src/ZeroBar.Core/Tasks/FileDrop.cs — soltar archivos sobre un botón (puro): con qué se abren (el Explorador solo carpetas), argumentos entre comillas y qué rutas son programas
 src/ZeroBar.Core/Tasks/PinList.cs — operaciones puras sobre las fijadas (normalizar, agregar, quitar, mover, destino del arrastre)
 src/ZeroBar.Core/Tasks/PreviewLayout.cs — cuentas puras de la vista previa de ventanas (T18): tarjetas o lista (más de 6), cómo entra la miniatura en su hueco (FitThumbnail) y dónde va el panel (Place: centrado en el botón, arriba o abajo de la barra, dentro del área de trabajo)
 src/ZeroBar.Core/Tasks/TaskServices.cs — interfaces ITaskWindows e IAppShell y TaskMetrics (celdas de 40, desborde de 32, reparto visibles/escondidos)
@@ -103,6 +104,7 @@ src/ZeroBar.Platform/Apps/TaskEnder.cs — "Finalizar tarea": mata el proceso du
 src/ZeroBar.Platform/Apps/JumpListReader.cs — IJumpLists: resuelve el AUMID (paquete del proceso, índice de accesos directos del Inicio), lee CustomDestinations con caché por fecha (IPersistStream.Load de cada link, título/separador de IPropertyStore, ícono 16 px) y ejecuta entradas (ShellExecuteEx del IDList o activación de app empaquetada)
 src/ZeroBar.Platform/Apps/PackagedApps.cs — AUMID de la app empaquetada dueña de una ventana (GetApplicationUserModelId) y carpeta de instalación de un paquete
 src/ZeroBar.Platform/Tray/TraySource.cs — TrayItem (con OwnerProcessId) y TraySource sobre ManagedShell NotificationArea.TrayIcons (íconos en vivo, Placement y reenvío de mouse down/up/enter/leave/move)
+src/ZeroBar.Platform/Tray/TrayOwnerWatcher.cs — avisa cuando termina un proceso dueño de un ícono de la bandeja (OpenProcess(SYNCHRONIZE) + espera del pool, sin polling); lo usa TraySource.RemoveDead
 src/ZeroBar.Platform/Tray/NotifyIconSettingsWatcher.cs — lee y vigila HKCU\Control Panel\NotifyIconSettings (RegNotifyChangeKeyValue + RegisterWaitForSingleObject, sin polling)
 src/ZeroBar.Platform/Tray/TrayMenuWatcher.cs — hook global temporal (EVENT_SYSTEM_FOREGROUND..MENUPOPUPEND, fuera de contexto, sin polling) que solo vive durante el modo menú del desplegable: avisa primer plano e inicio/fin de menús por proceso
 src/ZeroBar.Platform/Tray/KnownFolders.cs — carpetas conocidas por GUID (SHGetKnownFolderPath) con caché
@@ -276,6 +278,7 @@ src/ZeroBar.App/Widgets/Flyouts/ToggleSwitch.cs — interruptor plano propio (F3
 src/ZeroBar.App/Widgets/Flyouts/ThinScrollViewer.cs — lista con barra de desplazamiento fina propia superpuesta (pulgar 4 px, hover, arrastre, rueda de 3 filas animada); la usan Wi-Fi y Volumen
 src/ZeroBar.App/Widgets/Flyouts/FlatCheckBox.cs — casilla plana propia (caja 18×18, acento al marcar, Pop del check, Toggled solo por el usuario); "Conectar automáticamente" del panel de Wi-Fi
 src/ZeroBar.App/Widgets/TasksView.cs — widget de tareas (T6): TasksView (ajuste, desborde con popup) y TaskButtonView (clics, menú, arrastre de fijadas)
+src/ZeroBar.App/Widgets/DragHover.cs — arrastres de otra ventana sobre la barra: DragSpring (espera de un disparo: 500 ms activar, 800 ms abrir carpeta) y DragPayload (archivos del arrastre, efecto a devolver: nunca Move)
 src/ZeroBar.App/Widgets/TaskPreview.cs — vista previa de ventanas de Tareas (T18): TaskPreviewController (espera de 400 ms, cierre 300 ms, un panel por TasksView, retiene la barra) y TaskPreviewWindow (ventana WPF opaca NOACTIVATE con tarjetas, miniaturas DWM, lista si hay más de 6)
 src/ZeroBar.App/Widgets/TrayView.cs — widget de bandeja (T8): TrayView (chevron, íconos de la barra, desplegable con popup, resolución del soltado), ITrayDragOwner y TrayCellView (reenvío de clics y hover a la app dueña, arrastre con fantasma)
 src/ZeroBar.App/Widgets/StartView.cs — botón Zero (T7): ícono de ZeroStart, clic → toggle-at (o Inicio nativo si no responde); publica su anclaje en StartAnchorCache tras cada render; clic derecho abre QuickLinksMenu

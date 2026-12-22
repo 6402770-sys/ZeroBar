@@ -89,6 +89,11 @@ public sealed class TrayItem
 /// <summary>
 /// Los íconos de <c>NotificationArea.TrayIcons</c> (ManagedShell), solo por eventos: los cambios de la colección y el
 /// <c>PropertyChanged</c> de cada ícono (<c>Icon</c>, <c>Title</c>, <c>IsHidden</c>). El filtro y el agrupado los hace quien la usa.
+/// <para>
+/// ManagedShell solo saca un ícono si la app lo borra o si el mouse le pasa por encima con su ventana ya destruida: una app que se
+/// cierra sin borrarlo (Spotify) lo deja, y al reabrirla suma otro. Acá se vigilan los procesos dueños (<see cref="TrayOwnerWatcher"/>)
+/// y <see cref="RemoveDead"/> saca los que quedaron sin ventana.
+/// </para>
 /// Hilo de UI (ManagedShell vive ahí); <see cref="Changed"/> puede dispararse en el hilo que ManagedShell use.
 /// </summary>
 public sealed class TraySource : IDisposable
@@ -96,12 +101,14 @@ public sealed class TraySource : IDisposable
     private readonly System.Collections.ObjectModel.ObservableCollection<NotifyIcon>? _icons;
     private readonly Dictionary<NotifyIcon, TrayItem> _items = [];
     private readonly PropertyChangedEventHandler _onIconChanged;
-    private bool _disposed;
+    private readonly TrayOwnerWatcher _owners;
+    private bool _removing, _disposed;
 
     public TraySource(NotificationArea area)
     {
         ArgumentNullException.ThrowIfNull(area);
         _onIconChanged = OnIconChanged;
+        _owners = new TrayOwnerWatcher(() => { if (!_disposed) Changed?.Invoke(); });
         _icons = area.TrayIcons;
         if (_icons is not null)
         {
@@ -123,11 +130,37 @@ public sealed class TraySource : IDisposable
         return list;
     }
 
+    /// <summary>
+    /// Saca los íconos cuya ventana ya no existe (como el Explorador) y deja vigilados a los procesos dueños del resto. Devuelve cuántos
+    /// sacó; no dispara <see cref="Changed"/>. No llamar desde un evento de la colección: no se la puede modificar ahí adentro.
+    /// </summary>
+    public int RemoveDead()
+    {
+        if (_disposed || _icons is null) return 0;
+        // Primero vigilar y después mirar: el que muere en el medio avisa, y el que ya había muerto no tiene ventana.
+        _owners.Sync(_items.Values.Select(i => i.OwnerProcessId).ToHashSet());
+        int removed = 0;
+        _removing = true;
+        try
+        {
+            for (int i = _icons.Count - 1; i >= 0; i--)
+            {
+                NotifyIcon icon = _icons[i];
+                if (PInvoke.IsWindow(new Windows.Win32.Foundation.HWND((nint)icon.HWnd))) continue;
+                Log.Info($"bandeja: '{icon.Title}' quedó sin ventana (la app se cerró sin borrarlo); se saca");
+                _icons.RemoveAt(i);
+                removed++;
+            }
+        }
+        finally { _removing = false; }
+        return removed;
+    }
+
     private void OnCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         if (_disposed) return;
         Rewatch();
-        Changed?.Invoke();
+        if (!_removing) Changed?.Invoke();
     }
 
     // Reconcilia los íconos vigentes con los que se están escuchando (pocos: no hace falta más fino).
@@ -162,5 +195,6 @@ public sealed class TraySource : IDisposable
         if (_icons is not null) _icons.CollectionChanged -= OnCollectionChanged;
         foreach (NotifyIcon icon in _items.Keys) icon.PropertyChanged -= _onIconChanged;
         _items.Clear();
+        _owners.Dispose();
     }
 }
